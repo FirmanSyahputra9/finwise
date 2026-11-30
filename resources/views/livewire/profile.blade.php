@@ -37,7 +37,7 @@
             <p class="text-[13px] font-semibold text-ink">{{ __('ui.account_id') }}: {{ $user->profileId() }}</p>
         </div>
 
-        <details class="card-3d group mt-6 rounded-[24px] bg-white/70 p-4">
+        <details id="appearance-settings" @if(request()->query('section') === 'appearance') open @endif class="card-3d group mt-6 rounded-[24px] bg-white/70 p-4">
             <summary class="flex cursor-pointer list-none items-center justify-between gap-3">
                 <span><span class="block text-base font-semibold text-ink">{{ __('ui.appearance') }}</span><span class="mt-1 block text-xs text-dark/60">{{ __('ui.appearance_hint') }}</span></span>
                 <span class="text-dark/60 transition-transform group-open:rotate-180">⌄</span>

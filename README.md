@@ -3,49 +3,42 @@
 
   <h1>finWise</h1>
 
-  <p><strong>Catat uang dengan lebih jelas. Rencanakan langkah berikutnya dengan percaya diri.</strong></p>
+  <p><strong>Keuangan lebih tertata. Keputusan terasa lebih mudah.</strong></p>
+  <p>Aplikasi keuangan pribadi untuk mencatat transaksi, membaca arus uang, dan menjaga target tetap di jalur.</p>
 
-  <p>Aplikasi keuangan pribadi untuk mencatat transaksi, memahami arus uang, dan memantau target simpanan.</p>
+  <p>
+    <img alt="PHP 8.3+" src="https://img.shields.io/badge/PHP-8.3%2B-777BB4?style=for-the-badge&logo=php&logoColor=white">
+    <img alt="Laravel 13" src="https://img.shields.io/badge/Laravel-13-FF2D20?style=for-the-badge&logo=laravel&logoColor=white">
+    <img alt="Livewire 4" src="https://img.shields.io/badge/Livewire-4-FB70A9?style=for-the-badge&logo=livewire&logoColor=white">
+    <img alt="Tailwind CSS 4" src="https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white">
+  </p>
 
-  <img alt="PHP 8.3+" src="https://img.shields.io/badge/PHP-8.3%2B-777BB4?style=flat-square&logo=php&logoColor=white">
-  <img alt="Laravel 13" src="https://img.shields.io/badge/Laravel-13-FF2D20?style=flat-square&logo=laravel&logoColor=white">
-  <img alt="Livewire 4" src="https://img.shields.io/badge/Livewire-4-FB70A9?style=flat-square&logo=livewire&logoColor=white">
-  <img alt="Tailwind CSS 4" src="https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white">
-  <img alt="SQLite" src="https://img.shields.io/badge/SQLite-local-003B57?style=flat-square&logo=sqlite&logoColor=white">
-
-  <br>
-  <sub>Antarmuka tersedia dalam Bahasa Indonesia, English, dan 日本語</sub>
-  <br><br>
-  <a href="#yang-bisa-kamu-lakukan">Fitur</a> ·
-  <a href="#mulai-dalam-beberapa-langkah">Instalasi</a> ·
-  <a href="#perintah-yang-sering-dipakai">Perintah</a> ·
-  <a href="#menjalankan-di-produksi">Produksi</a>
+  <p><sub>Bahasa Indonesia · English · 日本語</sub></p>
+  <p><a href="#fitur">Fitur</a> · <a href="#mulai">Mulai</a> · <a href="#perintah">Perintah</a> · <a href="#produksi">Produksi</a></p>
 </div>
 
 ---
 
-## Tentang finWise
+## Tentang
 
-finWise membantu mengelola keuangan harian dalam satu tempat. Catat pemasukan, pengeluaran, dan transfer; lihat ringkasan saldo; lalu gunakan analisis, anggaran, dan target simpanan untuk memahami kebiasaan finansial.
+finWise menyatukan pencatatan pemasukan, pengeluaran, transfer, anggaran, dan target simpanan. Analisis membantu melihat kebiasaan finansial; mode offline menjaga transaksi baru tetap bisa dicatat saat koneksi terputus.
 
-Dibangun dengan **Laravel 13**, **Livewire 4**, **Blade**, **Tailwind CSS 4**, dan **Vite Plus**.
+**Teknologi:** Laravel 13 · PHP 8.3+ · Livewire 4 · Blade · Tailwind CSS 4 · Vite Plus.
 
-## Yang bisa kamu lakukan
+## Fitur
 
-|  | Fitur | Detail |
-|---|---|---|
-| 💸 | **Catat transaksi** | Pemasukan, pengeluaran, dan transfer antarakun dengan pencarian serta filter riwayat. |
-| 📊 | **Pahami arus uang** | Grafik tren batang/garis atau komposisi kategori donat. Pilih gaya grafik di Profil; grafik mengikuti periode dan filter kategori. |
-| 🎯 | **Atur rencana** | Kelola anggaran kategori dan pantau target simpanan. |
-| 🗂️ | **Pulihkan data** | Item yang dihapus masuk trash dan dapat dipulihkan selama tiga hari. |
-| 💬 | **Tetap terhubung** | Chat pribadi dan grup, stiker, foto, posisi baca, retensi pesan, serta panggilan suara WebRTC. |
-| 📲 | **Lanjutkan saat offline** | Baca snapshot terakhir dan catat transaksi baru di perangkat untuk disinkronkan kemudian. |
-| 🔔 | **Terima notifikasi** | Notifikasi aplikasi dan Web Push untuk aktivitas finansial. Push tidak memuat isi chat atau nominal sensitif. |
-| 🎨 | **Atur tampilanmu** | Tema terang/gelap, aksen, font, ukuran teks, pola, gaya grafik, dan bahasa Indonesia, Inggris, atau Jepang. |
+| Fitur | Yang bisa dilakukan |
+|---|---|
+| Transaksi | Catat pemasukan, pengeluaran, dan transfer antarakun. Cari serta filter riwayat. |
+| Analisis | Lihat tren batang atau garis, maupun komposisi kategori. Pilih jenis grafik di Profil. |
+| Rencana keuangan | Kelola anggaran kategori dan pantau target simpanan. |
+| Offline | Baca snapshot terakhir dan antrekan transaksi baru untuk sinkronisasi. |
+| Chat dan panggilan | Gunakan chat pribadi/grup, foto, stiker, status baca, dan panggilan suara. |
+| Sudoku | Mainkan game 9x9 di ruang game terpisah, ikuti tutorial klik interaktif, pilih tingkat kesulitan, raih skor, dan lihat peringkat. Tidak perlu worker atau WebSocket. |
+| Personalisasi | Atur tema, aksen, font, ukuran teks, pola, bahasa, dan grafik. |
+| Privasi | Data finansial dibatasi per akun. Foto chat disimpan privat untuk peserta percakapan. |
 
-> **Privasi:** data keuangan dibatasi per pengguna. Foto chat disimpan privat dan hanya dapat diakses oleh peserta percakapan.
-
-## Mulai dalam beberapa langkah
+## Mulai
 
 ### Kebutuhan
 
@@ -54,17 +47,16 @@ Dibangun dengan **Laravel 13**, **Livewire 4**, **Blade**, **Tailwind CSS 4**, d
 - Node.js dan npm
 - SQLite
 
-### Instalasi
+### Instalasi lokal
 
-1. Pasang dependensi backend:
+1. Pasang dependensi:
 
    ```sh
    composer install
+   npm install
    ```
 
-2. Buat `.env` dan database SQLite jika belum tersedia.
-
-   Jika salah satu berkas sudah ada, lewati perintah pembuatannya agar konfigurasi atau data lokal tidak tertimpa.
+2. Siapkan `.env` dan database SQLite. Jika berkas sudah ada, jangan menimpanya.
 
    **Windows PowerShell**
 
@@ -80,68 +72,45 @@ Dibangun dengan **Laravel 13**, **Livewire 4**, **Blade**, **Tailwind CSS 4**, d
    touch database/database.sqlite
    ```
 
-3. Siapkan aplikasi dan aset:
+3. Siapkan aplikasi:
 
    ```sh
    php artisan key:generate
-   npm install
    php artisan migrate
+   npm run build
    ```
 
-4. Jalankan server dan frontend dalam dua terminal:
+4. Jalankan `composer dev`. Buka alamat lokal yang ditampilkan, lalu buat akun.
 
-   ```sh
-   php artisan serve
-   ```
+Untuk data demo lokal, jalankan `php artisan db:seed`. Akun demo: `test@example.com` / `password`; jangan gunakan kredensial ini di produksi.
 
-   ```sh
-   npm run dev
-   ```
-
-   Atau jalankan seluruh layanan pengembangan sekaligus dengan `composer dev`.
-
-5. Buka alamat yang ditampilkan Artisan, biasanya <http://127.0.0.1:8000>, lalu buat akun.
-
-### Data demo
-
-Jalankan `php artisan db:seed` untuk membuat pengguna lokal `test@example.com` (kata sandi `password`), kategori bawaan, dan akun Dompet. Kredensial ini hanya untuk pengembangan lokal.
-
-## Perintah yang sering dipakai
+## Perintah
 
 | Perintah | Kegunaan |
 |---|---|
 | `composer dev` | Menjalankan server, queue listener, log viewer, dan Vite Plus. |
-| `composer test` | Pemeriksaan Pint, PHPStan, dan tes aplikasi. |
+| `composer test` | Menjalankan Pint, PHPStan, dan tes aplikasi. |
 | `php artisan test` | Menjalankan tes Pest/PHPUnit. |
-| `composer lint:check` | Memeriksa format PHP tanpa mengubah file. |
+| `composer lint:check` | Memeriksa format PHP. |
 | `composer types:check` | Menjalankan analisis statis PHPStan. |
-| `npm run dev` | Menjalankan Vite Plus untuk pengembangan frontend. |
-| `npm run build` | Membangun aset frontend untuk produksi. |
+| `npm run build` | Membangun aset frontend. |
 
-## Menjalankan di produksi
+## Produksi
 
-### Build dan migrasi
+Bangun aset dan jalankan migrasi:
 
 ```sh
 npm run build
 php artisan migrate --force
 ```
 
-Gunakan HTTPS untuk fitur browser seperti Web Push dan mikrofon panggilan suara.
+Gunakan HTTPS untuk fitur browser seperti Web Push dan mikrofon. finWise mendukung shared hosting; Sudoku berjalan langsung melalui Laravel dan tidak mensyaratkan queue worker, scheduler, atau WebSocket.
 
 ### Web Push
 
-Buat pasangan kunci VAPID:
+Buat kunci VAPID dengan `php artisan webpush:generate-keys`, lalu simpan `PUSH_VAPID_PUBLIC_KEY`, `PUSH_VAPID_PRIVATE_KEY`, dan `PUSH_VAPID_SUBJECT` di `.env`. Jaga private key tetap rahasia. Di iPhone/iPad, Web Push memerlukan PWA yang dipasang ke Home Screen dan iOS/iPadOS 16.4 atau lebih baru.
 
-```sh
-php artisan webpush:generate-keys
-```
-
-Simpan nilai `PUSH_VAPID_PUBLIC_KEY`, `PUSH_VAPID_PRIVATE_KEY`, dan `PUSH_VAPID_SUBJECT` pada `.env`. Jaga private key tetap rahasia. Pengguna mengaktifkan notifikasi melalui browser. Di iPhone/iPad, pasang PWA ke Home Screen; Web Push memerlukan iOS/iPadOS 16.4 atau lebih baru.
-
-### Mode maintenance
-
-Mode maintenance aplikasi dapat dikendalikan dari `.env`; middleware membaca berkas tersebut pada setiap request, termasuk saat konfigurasi Laravel dicache.
+### Maintenance
 
 ```dotenv
 APP_MAINTENANCE=true
@@ -149,28 +118,17 @@ APP_MAINTENANCE_MESSAGE=
 APP_MAINTENANCE_RETRY=60
 ```
 
-Gunakan `APP_MAINTENANCE=false` untuk membuka aplikasi kembali. Pesan kosong memakai teks terjemahan bawaan. Mode maintenance Artisan juga didukung:
+Atur `APP_MAINTENANCE=false` untuk membuka aplikasi kembali.
 
-```sh
-php artisan down --render=errors::maintenance --retry=60
-php artisan up
-```
-
-## Catatan penggunaan
+## Catatan
 
 - Nominal disimpan sebagai integer Rupiah; tanggal transaksi menggunakan tanggal kalender.
-- Snapshot offline memuat maksimal 200 transaksi terakhir. Transaksi offline disimpan dalam antrean lokal dan dikirim saat koneksi pulih. Jangan hapus data browser sebelum sinkronisasi selesai.
-- Chat suara memakai WebRTC peer-to-peer tanpa relay media bawaan. Koneksi dapat gagal pada jaringan yang memerlukan TURN.
-- Foto profil disimpan sebagai WebP 1024 × 1024 dengan batas ukuran 1,5 MB. Berkas unggahan lokal berada di `public/profile-photos/`.
-- Preferensi tampilan disimpan di browser; pilihan bahasa disimpan di sesi.
+- Snapshot offline memuat maksimal 200 transaksi terbaru. Pastikan antrean tersinkron sebelum menghapus data browser.
+- Panggilan suara WebRTC peer-to-peer dapat gagal pada jaringan yang memerlukan TURN.
+- Foto profil disimpan sebagai WebP 1024x1024 dengan batas 1,5 MB di `public/profile-photos/`.
+- Preferensi tampilan disimpan di browser.
 
-<details>
-  <summary><strong>Status batas anggaran</strong></summary>
-
-  Batas bulanan dan alokasi kategori saat ini berfungsi sebagai ringkasan serta pemicu notifikasi. Transaksi yang melewati batas masih dapat disimpan, termasuk ketika transaksi offline disinkronkan.
-</details>
-
-## Struktur proyek
+## Struktur
 
 ```text
 app/                 Logika aplikasi, Livewire, model, dan layanan

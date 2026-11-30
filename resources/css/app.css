@@ -448,6 +448,34 @@ html[data-theme="dark"] .border-light {
     border-color: rgb(195 215 219 / 38%);
 }
 .chat-composer { border-color: #dfe3e5; background-color: #f0f2f5; }
+.sudoku-cell { border-style: solid; border-color: #9aa8ad; }
+.sudoku-cell-focus-line { background-color: #dcefeb; }
+.sudoku-cell-right { border-right-width: 1px; }
+.sudoku-cell-bottom { border-bottom-width: 1px; }
+.sudoku-set-right { border-right-width: 4px; border-right-color: #0e3e3e; }
+.sudoku-set-bottom { border-bottom-width: 4px; border-bottom-color: #0e3e3e; }
+.game-mode-shell { background: radial-gradient(ellipse at 50% -18%, color-mix(in srgb, var(--color-main) 30%, #071c22) 0, #0b3038 44%, #071c22 100%); }
+html[data-theme="light"] .game-mode-shell { background: radial-gradient(ellipse at 50% -18%, color-mix(in srgb, var(--color-main) 20%, #fff) 0, #f1f7f5 54%, #e5eeec 100%); color: var(--color-ink); }
+html[data-pattern="fuzzy-duck-40"] .game-mode-shell,
+html[data-pattern="rare-snake-68"] .game-mode-shell { background: transparent; }
+html[data-theme="light"] .game-mode-shell > header { color: var(--color-ink); }
+html[data-theme="light"] .game-mode-shell > header .text-white\/80 { color: color-mix(in srgb, var(--color-ink) 78%, transparent); }
+html[data-theme="light"] .game-mode-shell > header .border-white\/20 { border-color: color-mix(in srgb, var(--color-ink) 18%, transparent); }
+.game-panel { background: rgb(255 255 255 / 96%); color: var(--color-ink); box-shadow: 0 18px 45px rgb(0 0 0 / 18%); }
+html[data-theme="dark"] .game-panel { background: #1a292e; color: #e5eff0; box-shadow: 0 18px 45px rgb(0 0 0 / 42%); }
+.game-bottom-nav { border-top: 1px solid rgb(255 255 255 / 14%); background: rgb(5 21 27 / 94%); backdrop-filter: blur(16px); }
+html[data-theme="light"] .game-bottom-nav { border-color: rgb(14 62 62 / 12%); background: rgb(255 255 255 / 92%); }
+.game-nav-item { display: inline-flex; min-height: 40px; align-items: center; justify-content: center; border-radius: 9999px; padding: .5rem .85rem; color: rgb(239 248 246 / 84%); font-size: .75rem; font-weight: 600; }
+html[data-theme="light"] .game-nav-item { color: rgb(14 62 62 / 76%); }
+.game-nav-item[aria-current="page"] { background: rgb(255 255 255 / 12%); color: var(--color-main); }
+.game-nav-item[aria-current="page"]:hover { color: var(--color-main); }
+.game-nav-item:hover { background: rgb(255 255 255 / 9%); color: #fff; }
+.game-loading-screen { position: fixed; inset: 0; z-index: 200; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #071c22; color: #eff8f6; transition: opacity .2s ease; }
+html[data-theme="light"] .game-loading-screen { background: #f1f7f5; color: var(--color-ink); }
+.game-loading-screen-hidden { pointer-events: none; opacity: 0; }
+.game-loader-spinner { width: 2.5rem; height: 2.5rem; border: 4px solid rgb(255 255 255 / 25%); border-top-color: var(--color-main); border-radius: 9999px; animation: game-spinner .75s linear infinite; }
+html[data-theme="light"] .game-loader-spinner { border-color: rgb(14 62 62 / 18%); border-top-color: var(--color-main); }
+@keyframes game-spinner { to { transform: rotate(360deg); } }
 .chat-composer-action { color: #54656f; }
 .chat-composer-action:hover { background-color: rgb(0 0 0 / 5%); }
 .chat-composer-input { background-color: #fff; color: #111b21; }
@@ -456,6 +484,10 @@ html[data-theme="dark"] .border-light {
 .chat-sticker-option { background-color: #fff; }
 .chat-sticker-option:hover { background-color: #e4e9eb; }
 html[data-theme="dark"] .chat-composer { border-color: rgb(195 215 219 / 24%); background-color: #202c33; }
+html[data-theme="dark"] .sudoku-cell { border-color: #60747b; }
+html[data-theme="dark"] .sudoku-cell-focus-line { background-color: #29434b; }
+html[data-theme="dark"] .sudoku-set-right,
+html[data-theme="dark"] .sudoku-set-bottom { border-color: #e5eff0; }
 html[data-theme="dark"] .chat-composer-action { color: #aebac1; }
 html[data-theme="dark"] .chat-composer-action:hover { background-color: rgb(255 255 255 / 8%); }
 html[data-theme="dark"] .chat-composer-input { border: 0; background-color: #2a3942; color: #e9edef; }

@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta name="theme-color" content="#071c22">
+    <script>
+        (() => {
+            const defaults = { theme: 'light', accent: 'green', textColor: 'default', font: 'poppins', size: '16', pattern: 'none', analysisChart: 'bar' };
+            const allowed = {
+                theme: ['light', 'dark'],
+                accent: ['green', 'blue', 'pink', 'purple', 'orange', 'red'],
+                textColor: ['default', 'black', 'white', 'blue', 'pink', 'green'],
+                font: ['poppins', 'system', 'arial', 'georgia'],
+                size: ['14', '16', '18', '20'],
+                pattern: ['none', 'fuzzy-duck-40', 'rare-snake-68'],
+                analysisChart: ['bar', 'line', 'pie'],
+            };
+            const normalize = (value = {}) => Object.fromEntries(
+                Object.keys(defaults).map((key) => [key, allowed[key].includes(value[key]) ? value[key] : defaults[key]])
+            );
+            const root = document.documentElement;
+            const apply = (value) => {
+                const settings = normalize(value);
+                root.dataset.theme = settings.theme;
+                root.dataset.accent = settings.accent;
+                root.dataset.textColor = settings.textColor;
+                root.dataset.font = settings.font;
+                root.dataset.fontSize = settings.size;
+                root.dataset.pattern = settings.pattern;
+                return settings;
+            };
+            window.finwiseAppearance = {
+                read() {
+                    try { return normalize(JSON.parse(localStorage.getItem('finwise-appearance') || '{}')); }
+                    catch (_) { return { ...defaults }; }
+                },
+                save(value) {
+                    const settings = apply(value);
+                    try { localStorage.setItem('finwise-appearance', JSON.stringify(settings)); } catch (_) {}
+                    return settings;
+                },
+                apply,
+            };
+            apply(window.finwiseAppearance.read());
+            window.addEventListener('storage', (event) => {
+                if (event.key === 'finwise-appearance') {
+                    try { apply(JSON.parse(event.newValue || '{}')); } catch (_) { apply(defaults); }
+                }
+            });
+            const appearanceAttributes = ['data-theme', 'data-accent', 'data-text-color', 'data-font', 'data-font-size', 'data-pattern'];
+            new MutationObserver(() => {
+                const settings = window.finwiseAppearance.read();
+                const values = [settings.theme, settings.accent, settings.textColor, settings.font, settings.size, settings.pattern];
+                if (appearanceAttributes.some((attribute, index) => root.getAttribute(attribute) !== values[index])) apply(settings);
+            }).observe(root, { attributes: true, attributeFilter: appearanceAttributes });
+        })();
+    </script>
+    <link rel="manifest" href="{{ route('pwa.manifest') }}">
+    <title>{{ __('ui.sudoku_title') }} · finWise</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=League+Spartan:wght@300;400;500;600&family=Poppins:ital,wght@0,300;0,400;0,500;0,600;0,700;1,500&display=swap" rel="stylesheet">
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    <link rel="stylesheet" href="{{ asset('pattern/fuzzy-duck-40/style.css') }}?v=3">
+    <link rel="stylesheet" href="{{ asset('pattern/rare-snake-68/style.css') }}?v=3">
+    @livewireStyles
+</head>
+<body class="min-h-dvh bg-slate-200 font-poppins">
+    <div class="relative mx-auto min-h-dvh max-w-[430px] bg-main shadow-xl">
+    <div id="game-loading-screen" class="game-loading-screen" role="status" aria-live="polite">
+        <span class="game-loader-spinner" aria-hidden="true"></span>
+        <p class="mt-4 text-sm font-medium">{{ __('ui.sudoku_loading') }}</p>
+    </div>
+
+    {{ $slot }}
+
+    <div id="app-confirm-modal" class="fixed inset-0 z-[120] hidden items-center justify-center bg-black/60 p-5" role="presentation" aria-hidden="true" inert data-confirm-modal>
+        <section class="w-full max-w-sm rounded-3xl bg-white p-6 text-dark shadow-2xl" role="alertdialog" aria-modal="true" aria-labelledby="app-confirm-title" aria-describedby="app-confirm-message">
+            <h2 id="app-confirm-title" class="text-lg font-semibold">{{ __('ui.confirmation') }}</h2>
+            <p id="app-confirm-message" class="mt-3 text-sm leading-relaxed text-dark/70"></p>
+            <div class="mt-6 flex justify-end gap-3">
+                <button type="button" data-confirm-cancel class="rounded-full bg-light px-5 py-2 text-sm font-medium text-dark">{{ __('ui.cancel') }}</button>
+                <button type="button" data-confirm-accept class="rounded-full bg-main px-5 py-2 text-sm font-semibold text-dark">{{ __('ui.confirm') }}</button>
+            </div>
+        </section>
+    </div>
+    </div>
+
+    @livewireScripts
+    <script>
+        (() => {
+            const splash = document.getElementById('game-loading-screen');
+            if (splash) {
+                const hide = () => {
+                    splash.classList.add('game-loading-screen-hidden');
+                    window.setTimeout(() => splash.remove(), 250);
+                };
+                window.addEventListener('load', hide, { once: true });
+                window.setTimeout(hide, 5000);
+            }
+
+            if ('serviceWorker' in navigator) {
+                window.addEventListener('load', () => {
+                    navigator.serviceWorker.register('/service-worker.js').catch(() => {});
+                }, { once: true });
+            }
+        })();
+    </script>
+</body>
+</html>
