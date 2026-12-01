@@ -1,18 +1,14 @@
-<!doctype html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
-<head>
-    <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-    <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="any">
-    <link rel="icon" href="{{ asset('icons/finwise.svg') }}" type="image/svg+xml">
-    <title>{{ __('ui.register') }} · finWise</title>
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
-</head>
-<body class="min-h-dvh bg-mint font-poppins text-ink">
-    <main class="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-6 py-12">
-        <p class="text-sm font-semibold uppercase tracking-[.2em] text-ocean">finWise</p>
-        <h1 class="mt-3 text-3xl font-bold">{{ __('ui.create_account') }}</h1>
-        <p class="mt-2 text-sm text-nav/70">{{ __('ui.register_intro') }}</p>
-        <form method="post" action="{{ route('register.store') }}" class="mt-8 space-y-4 rounded-3xl bg-white p-6 shadow-sm">
+@extends('layouts.guest')
+
+@section('title', __('ui.register').' · finWise')
+
+@section('content')
+    <main class="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-6 py-12 text-ink">
+        <a href="{{ route('home') }}" class="auth-home-link mb-6 grid size-11 place-items-center self-start rounded-full border" aria-label="{{ __('ui.home') }}" title="{{ __('ui.home') }}"><x-icon name="home" class="size-5" /></a>
+        <p class="auth-brand text-sm font-semibold uppercase tracking-[.2em]">finWise</p>
+        <h1 class="auth-title mt-3 text-3xl font-bold">{{ __('ui.create_account') }}</h1>
+        <p class="auth-muted mt-2 text-sm">{{ __('ui.register_intro') }}</p>
+        <form method="post" action="{{ route('register.store') }}" class="auth-card card-3d mt-8 space-y-4 rounded-3xl bg-white p-6">
             @csrf
             <label class="block text-sm font-medium">{{ __('ui.name') }}<input class="field mt-2" name="name" value="{{ old('name') }}" required autocomplete="name"></label>
             @error('name')<p class="text-sm text-red-600">{{ $message }}</p>@enderror
@@ -25,7 +21,6 @@
             <x-password-input id="password_confirmation" name="password_confirmation" required autocomplete="new-password" class="field mt-2 w-full" />
             <button class="btn w-full">{{ __('ui.register') }}</button>
         </form>
-        <p class="mt-6 text-center text-sm">{{ __('ui.already_account') }} <a class="font-semibold text-ocean" href="{{ route('login') }}">{{ __('ui.login') }}</a></p>
+        <p class="auth-muted mt-6 text-center text-sm">{{ __('ui.already_account') }} <a class="auth-link font-semibold" href="{{ route('login') }}">{{ __('ui.login') }}</a></p>
     </main>
-</body>
-</html>
+@endsection

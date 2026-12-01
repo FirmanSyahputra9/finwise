@@ -20,7 +20,6 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', fn () => view('landing', ['userCount' => \App\Models\User::query()->count()]))->name('home');
-
 Route::get('/manifest.webmanifest', fn () => response()->json(config('pwa.manifest'))
     ->header('Content-Type', 'application/manifest+json; charset=utf-8')
     ->header('Cache-Control', 'no-cache, must-revalidate'))

@@ -75,7 +75,7 @@
     @livewireStyles
 </head>
 <body class="min-h-dvh bg-slate-200 font-poppins">
-    <div class="relative mx-auto min-h-dvh max-w-[430px] bg-main shadow-xl">
+    <div class="app-shell relative mx-auto min-h-dvh max-w-[430px] bg-main shadow-xl">
     <div id="game-loading-screen" class="game-loading-screen" role="status" aria-live="polite">
         <span class="game-loader-spinner" aria-hidden="true"></span>
         <p class="mt-4 text-sm font-medium">{{ __('ui.sudoku_loading') }}</p>

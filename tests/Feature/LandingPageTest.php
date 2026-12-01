@@ -1,6 +1,8 @@
 <?php
 
 use App\Models\User;
+use App\Livewire\LandingLanguage;
+use Livewire\Livewire;
 
 it('shows the public landing page and registered user count', function () {
     User::factory()->count(3)->create();
@@ -19,4 +21,21 @@ it('shows the landing page to signed-in users with a dashboard link', function (
         ->assertSee(__('ui.landing_headline'))
         ->assertSee(__('ui.landing_dashboard'))
         ->assertSee(route('dashboard'));
+});
+
+it('lets guests change the landing language', function () {
+    Livewire::test(LandingLanguage::class)
+        ->set('language', 'en')
+        ->assertRedirect(route('home'));
+
+    $this->withSession(['locale' => 'en'])->get(route('home'))
+        ->assertOk()
+        ->assertSee('Your money. Your goals. Clearer.');
+});
+
+it('rejects unsupported landing languages', function () {
+    Livewire::test(LandingLanguage::class)
+        ->set('language', 'fr')
+        ->assertSet('language', 'id')
+        ->assertNoRedirect();
 });

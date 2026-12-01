@@ -81,7 +81,7 @@
     @livewireStyles
 </head>
 <body class="bg-slate-200 font-poppins">
-    <div class="relative mx-auto min-h-dvh max-w-[430px] bg-main shadow-xl">
+    <div class="app-shell relative mx-auto min-h-dvh max-w-[430px] bg-main shadow-xl">
         {{ $slot }}
         <livewire:deletion-undo />
         <div id="app-confirm-modal" class="fixed inset-0 z-[80] hidden items-center justify-center bg-black/50 p-5" role="presentation" aria-hidden="true" inert data-confirm-modal>

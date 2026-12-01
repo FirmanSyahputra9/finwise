@@ -2,6 +2,7 @@
 @php
     $paths = [
         'home' => 'M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z',
+        'menu' => 'M4 6h16M4 12h16M4 18h16',
         'analysis' => 'M4 20V10M10 20V4M16 20v-8M22 20H2',
         'sudoku' => 'M3 3h18v18H3zM9 3v18M15 3v18M3 9h18M3 15h18',
         'more' => 'M5 12h.01M12 12h.01M19 12h.01',
