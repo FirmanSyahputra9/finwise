@@ -7,6 +7,7 @@
         'more' => 'M5 12h.01M12 12h.01M19 12h.01',
         'transactions' => 'M7 7h13l-3-3M17 17H4l3 3',
         'send' => 'M22 2 11 13M22 2l-7 20-4-9-9-4z',
+        'arrow-right' => 'M5 12h14m-7-7 7 7-7 7',
         'category' => 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
         'profile' => 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 21c0-4 4-6 8-6s8 2 8 6',
         'bell' => 'M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 0 0 4 0',
@@ -37,6 +38,7 @@
         'download' => 'M12 3v12m0 0 5-5m-5 5-5-5M5 21h14',
         'close' => 'M18 6 6 18M6 6l12 12',
         'chevron-down' => 'm6 9 6 6 6-6',
+        'calendar' => 'M8 2v4m8-4v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14H3V6a2 2 0 0 1 2-2z',
     ];
 @endphp
 <svg {{ $attributes }} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

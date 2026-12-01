@@ -49,7 +49,7 @@ class ChatAttachmentController
             'X-Content-Type-Options' => 'nosniff',
         ];
         if ($request->boolean('download')) {
-            $headers['Content-Disposition'] = 'attachment; filename="putraganteng-'.$uuid.'.webp"';
+            $headers['Content-Disposition'] = 'attachment; filename="put-'.$uuid.'.webp"';
         }
 
         return response()->stream(function () use ($disk, $path): void {

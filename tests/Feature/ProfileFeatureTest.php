@@ -37,6 +37,16 @@ it('lets the user choose Indonesian, English, or Japanese for the current sessio
     expect(app()->getLocale())->toBe('en');
 });
 
+it('shows the device zoom lock switch in appearance settings', function () {
+    $this->actingAs(User::factory()->create())
+        ->get(route('profile'))
+        ->assertOk()
+        ->assertSee('role="switch"', false)
+        ->assertSee(__('ui.disable_zoom'))
+        ->assertSee(__('ui.disable_zoom_hint'))
+        ->assertSee('disableZoom: true', false);
+});
+
 it('shows selectable click effects, particle counts, and colors in profile appearance settings', function () {
     $this->actingAs(User::factory()->create());
 

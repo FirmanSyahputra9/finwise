@@ -14,7 +14,7 @@
             <button type="button" x-on:click="categoryFilterOpen = !categoryFilterOpen" x-bind:aria-expanded="categoryFilterOpen" aria-controls="analysis-category-filter-options" class="card-3d flex w-full cursor-pointer list-none items-center justify-between rounded-2xl bg-white/70 px-4 py-3 text-left text-sm font-medium text-ink">
                 @php($selectedCategoryCount = count($analysisIncomeCategoryIds) + count($analysisExpenseCategoryIds))
                 <span>{{ __('ui.category_filter') }} <span class="font-normal text-dark/60">({{ $selectedCategoryCount ? $selectedCategoryCount.' '.__('ui.selected') : __('ui.all_categories') }})</span></span>
-                <span x-bind:class="categoryFilterOpen ? 'rotate-180' : ''" class="text-dark/60 transition">&#8964;</span>
+                <x-icon name="chevron-down" x-bind:class="categoryFilterOpen ? 'rotate-180' : ''" class="size-4 text-dark/60 transition-transform" />
             </button>
             <div x-show="categoryFilterOpen" x-cloak id="analysis-category-filter-options" class="card-3d mt-2 max-h-80 overflow-y-auto rounded-2xl bg-white p-2">
                 <div role="group" aria-label="{{ __('ui.category_type') }}" class="segmented-control grid grid-cols-2 gap-1 rounded-full bg-light p-1">

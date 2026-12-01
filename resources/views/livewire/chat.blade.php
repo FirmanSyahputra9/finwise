@@ -36,7 +36,9 @@
                         <h2 class="text-sm font-semibold text-dark">{{ __('ui.chat_requests') }}</h2>
                         <div class="mt-3 space-y-2">
                             @foreach ($pending as $request)
-                                @php($requester = $request->otherUser(auth()->id()))
+                                @php
+                                    $requester = $request->otherUser(auth()->id());
+                                @endphp
                                 <div wire:key="chat-request-{{ $request->id }}" class="rounded-xl bg-light p-3"><p class="truncate text-sm font-medium text-dark">{{ $requester?->name }}</p><div class="mt-2 flex gap-2"><button type="button" wire:click="respond({{ $request->id }}, true)" class="btn inline-flex flex-1 items-center justify-center gap-1 px-2 py-2 text-xs"><span wire:loading wire:target="respond" class="app-spinner size-3"></span>{{ __('ui.accept') }}</button><button type="button" wire:click="respond({{ $request->id }}, false)" class="btn-soft inline-flex flex-1 items-center justify-center gap-1 px-2 py-2 text-xs"><span wire:loading wire:target="respond" class="app-spinner size-3"></span>{{ __('ui.decline') }}</button></div></div>
                             @endforeach
                         </div>
@@ -54,7 +56,9 @@
                         <div class="max-h-48 space-y-1 overflow-y-auto rounded-2xl bg-light p-2">
                             <p class="px-2 py-1 text-xs font-medium text-dark/60">{{ __('ui.chat_group_invite_hint') }} ({{ count($selectedInviteIds) }})</p>
                             @forelse ($filteredConnectedUsers as $invitePerson)
-                                @php($selected = in_array($invitePerson->id, array_map('intval', $selectedInviteIds), true))
+                                @php
+                                    $selected = in_array($invitePerson->id, array_map('intval', $selectedInviteIds), true);
+                                @endphp
                                 <button type="button" wire:key="group-invite-contact-{{ $invitePerson->id }}" wire:click="toggleInviteContact({{ $invitePerson->id }})" aria-pressed="{{ $selected ? 'true' : 'false' }}" class="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm hover:bg-white"><span class="grid size-5 place-items-center rounded border {{ $selected ? 'border-dark bg-dark text-white' : 'border-dark/30' }}">{{ $selected ? '✓' : '' }}</span><span class="min-w-0 flex-1 truncate text-ink">{{ $invitePerson->name }}</span></button>
                             @empty
                                 <p class="p-3 text-sm text-dark/60">{{ __('ui.chat_group_no_contacts') }}</p>
@@ -75,23 +79,36 @@
 
             <section class="card-3d rounded-2xl bg-white p-3">
                 <h2 class="mb-2 text-sm font-semibold text-dark">{{ __('ui.chat_conversations') }}</h2>
-                @if ($filteredConnectedUsers->isEmpty() && $filteredGroups->isEmpty())
+                @if ($conversationItems->isEmpty())
                     <p class="py-3 text-center text-sm text-dark/60">{{ $contactSearch === '' ? __('ui.chat_empty') : __('ui.chat_no_search_results') }}</p>
                 @else
                     <div class="max-h-[48dvh] space-y-2 overflow-y-auto">
-                        @foreach ($filteredGroups as $item)
-                            <button type="button" wire:key="chat-search-group-{{ $item->id }}" wire:click="openGroup({{ $item->id }})" class="flex w-full items-center gap-3 rounded-2xl bg-light p-3 text-left">
-                                <span class="grid size-10 shrink-0 place-items-center rounded-full bg-dark font-semibold text-mint">{{ mb_strtoupper(mb_substr($item->name, 0, 1)) }}</span>
-                                <span class="min-w-0 flex-1 truncate text-sm {{ $item->unread_count > 0 ? 'font-semibold' : 'font-medium' }} text-dark">{{ $item->name }}<span class="ml-2 text-[10px] font-normal text-dark/50">{{ __('ui.chat_groups') }}</span></span>
-                                @if ($item->unread_count > 0)<span title="{{ __('ui.chat_unread_messages') }}" class="grid size-6 shrink-0 place-items-center rounded-full bg-red-600 px-1 text-[10px] font-semibold text-white">{{ min($item->unread_count, 99) }}{{ $item->unread_count > 99 ? '+' : '' }}</span>@endif
-                                <x-icon name="chat" class="size-4 text-nav" />
+                        @foreach ($conversationItems as $row)
+                            @php
+                                $item = $row['conversation'];
+                                $person = $row['person'];
+                                $latestMessage = $item->latestMessage;
+                                $preview = !$latestMessage
+                                    ? __('ui.chat_preview_empty')
+                                    : ($latestMessage->imageAttachments() !== []
+                                        ? __('ui.chat_preview_photo')
+                                        : ($latestMessage->sticker() ?? $latestMessage->body));
+                                $title = $row['type'] === 'group' ? $item->name : $person->name;
+                                $unreadCount = (int) ($item->unread_count ?? 0);
+                            @endphp
+                            <button type="button" wire:key="chat-{{ $row['type'] }}-{{ $item->id }}" wire:click="{{ $row['type'] === 'group' ? 'openGroup('.$item->id.')' : 'open('.$item->id.')' }}" class="flex w-full items-center gap-3 rounded-2xl bg-light p-3 text-left">
+                                @if ($row['type'] === 'group')
+                                    <span class="grid size-10 shrink-0 place-items-center rounded-full bg-dark font-semibold text-mint">{{ mb_strtoupper(mb_substr($title, 0, 1)) }}</span>
+                                @else
+                                    <span class="grid size-10 shrink-0 place-items-center overflow-hidden rounded-full bg-sky font-semibold text-white">@if ($person->profile_photo_path)<img src="{{ Storage::disk('public')->url($person->profile_photo_path) }}" alt="" class="h-full w-full object-cover">@else{{ mb_strtoupper(mb_substr($title ?? '?', 0, 1)) }}@endif</span>
+                                @endif
+                                <span class="min-w-0 flex-1">
+                                    <span class="block truncate text-sm {{ $unreadCount > 0 ? 'font-semibold' : 'font-medium' }} text-dark">{{ $title }}@if ($row['type'] === 'group')<span class="ml-2 text-[10px] font-normal text-dark/50">{{ __('ui.chat_groups') }}</span>@endif</span>
+                                    <span class="block truncate text-xs text-dark/60">@if ($row['type'] === 'group' && $latestMessage?->sender){{ $latestMessage->sender->name }}: @endif{{ $preview }}</span>
+                                </span>
+                                @if ($unreadCount > 0)<span title="{{ __('ui.chat_unread_messages') }}" class="grid size-6 shrink-0 place-items-center rounded-full bg-red-600 px-1 text-[10px] font-semibold text-white">{{ min($unreadCount, 99) }}{{ $unreadCount > 99 ? '+' : '' }}</span>@endif
+                                <x-icon name="chat" class="size-4 shrink-0 text-nav" />
                             </button>
-                        @endforeach
-                        @foreach ($connections as $item)
-                            @php($person = $item->otherUser(auth()->id()))
-                            @if ($person && $filteredConnectedUsers->contains('id', $person->id))
-                                <button type="button" wire:key="chat-person-{{ $item->id }}" wire:click="open({{ $item->id }})" class="flex w-full items-center gap-3 rounded-2xl bg-light p-3 text-left"><span class="grid size-10 shrink-0 place-items-center overflow-hidden rounded-full bg-sky font-semibold text-white">@if ($person->profile_photo_path)<img src="{{ Storage::disk('public')->url($person->profile_photo_path) }}" alt="" class="h-full w-full object-cover">@else{{ mb_strtoupper(mb_substr($person->name ?? '?', 0, 1)) }}@endif</span><span class="min-w-0 flex-1 truncate text-sm {{ $item->unread_count > 0 ? 'font-semibold' : 'font-medium' }} text-dark">{{ $person->name }}</span>@if ($item->unread_count > 0)<span title="{{ __('ui.chat_unread_messages') }}" class="grid size-6 shrink-0 place-items-center rounded-full bg-red-600 px-1 text-[10px] font-semibold text-white">{{ min($item->unread_count, 99) }}{{ $item->unread_count > 99 ? '+' : '' }}</span>@endif<x-icon name="chat" class="size-4 text-nav" /></button>
-                            @endif
                         @endforeach
                     </div>
                 @endif

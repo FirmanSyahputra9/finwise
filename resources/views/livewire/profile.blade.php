@@ -1,4 +1,4 @@
-            <div x-data="{ open: false, edit: false, security: false, help: false, appearance: { theme: 'light', accent: 'green', textColor: 'default', font: 'poppins', size: '16', pattern: 'none', analysisChart: 'bar' }, init() { this.appearance = window.finwiseAppearance.read() }, saveAppearance() { this.appearance = window.finwiseAppearance.save(this.appearance); window.dispatchEvent(new CustomEvent('app-toast', { detail: { message: @js(__('ui.saved')), type: 'success' } })) } }" x-on:profile-updated.window="edit = false" x-on:password-updated.window="security = false">
+            <div x-data="{ open: false, edit: false, security: false, help: false, appearance: { theme: 'light', accent: 'green', textColor: 'default', font: 'poppins', size: '16', pattern: 'none', analysisChart: 'bar', disableZoom: true }, init() { this.appearance = window.finwiseAppearance.read() }, saveAppearance() { this.appearance = window.finwiseAppearance.save(this.appearance); window.dispatchEvent(new CustomEvent('app-toast', { detail: { message: @js(__('ui.saved')), type: 'success' } })) } }" x-on:profile-updated.window="edit = false" x-on:password-updated.window="security = false">
     <x-screen :title="__('ui.profile')">
         <x-slot:top>
             <div class="mt-6 flex justify-center" data-profile-photo-area>
@@ -40,7 +40,7 @@
         <details id="appearance-settings" @if(request()->query('section') === 'appearance') open @endif class="card-3d group mt-6 rounded-[24px] bg-white/70 p-4">
             <summary class="flex cursor-pointer list-none items-center justify-between gap-3">
                 <span><span class="block text-base font-semibold text-ink">{{ __('ui.appearance') }}</span><span class="mt-1 block text-xs text-dark/60">{{ __('ui.appearance_hint') }}</span></span>
-                <span class="text-dark/60 transition-transform group-open:rotate-180">⌄</span>
+                <x-icon name="chevron-down" class="size-4 text-dark/60 transition-transform group-open:rotate-180" />
             </summary>
             <div class="sticky top-2 z-20 mt-4 flex items-center justify-between rounded-2xl bg-white p-3 shadow-md ring-1 ring-dark/10">
                 <div>
@@ -132,6 +132,12 @@
                         @endforeach
                     </div>
                 </div>
+                <div class="card-3d flex items-center justify-between gap-3 rounded-2xl bg-mint px-4 py-3">
+                    <span class="min-w-0"><span class="block text-sm font-medium text-dark">{{ __('ui.disable_zoom') }}</span><span class="mt-1 block text-xs text-dark/60">{{ __('ui.disable_zoom_hint') }}</span></span>
+                    <button type="button" role="switch" aria-label="{{ __('ui.disable_zoom') }}" x-bind:aria-checked="appearance.disableZoom.toString()" x-bind:class="appearance.disableZoom ? 'bg-blue' : 'bg-dark/20'" x-on:click="appearance.disableZoom = !appearance.disableZoom; saveAppearance()" class="relative grid h-7 w-12 shrink-0 place-items-center rounded-full transition-colors">
+                        <span x-bind:class="appearance.disableZoom ? 'translate-x-5' : 'translate-x-0'" class="absolute left-1 size-5 rounded-full bg-white shadow transition-transform"></span>
+                    </button>
+                </div>
             </div>
             <div class="card-3d mt-4 divide-y divide-dark/10 rounded-2xl bg-mint px-4">
                 <div class="flex items-center justify-between gap-3 py-3">
@@ -209,11 +215,11 @@
     <div x-show="security" x-cloak class="fixed inset-0 z-40 grid place-items-center bg-black/50 px-6" x-on:keydown.escape.window="security = false">
         <form wire:submit="updatePassword" x-on:click.outside="security = false" class="card-3d w-full max-w-[339px] rounded-[20px] bg-white p-7">
             <h2 class="text-center text-xl font-bold text-dark">{{ __('ui.security') }}</h2>
-            <label for="current-password" class="label">{{ __('ui.current_password') }}</label><input id="current-password" name="current_password" type="password" autocomplete="current-password" wire:model="currentPassword" class="field">
+            <label for="current-password" class="label">{{ __('ui.current_password') }}</label><x-password-input id="current-password" name="current_password" autocomplete="current-password" wire:model="currentPassword" class="field w-full" />
             @error('currentPassword') <p class="text-xs text-red-500">{{ $message }}</p> @enderror
-            <label for="new-password" class="label">{{ __('ui.new_password') }}</label><input id="new-password" name="new_password" type="password" autocomplete="new-password" wire:model="newPassword" class="field">
+            <label for="new-password" class="label">{{ __('ui.new_password') }}</label><x-password-input id="new-password" name="new_password" autocomplete="new-password" wire:model="newPassword" class="field w-full" />
             @error('newPassword') <p class="text-xs text-red-500">{{ $message }}</p> @enderror
-            <label for="new-password-confirmation" class="label">{{ __('ui.repeat_password') }}</label><input id="new-password-confirmation" name="new_password_confirmation" type="password" autocomplete="new-password" wire:model="newPassword_confirmation" class="field">
+            <label for="new-password-confirmation" class="label">{{ __('ui.repeat_password') }}</label><x-password-input id="new-password-confirmation" name="new_password_confirmation" autocomplete="new-password" wire:model="newPassword_confirmation" class="field w-full" />
             <div class="mt-6 flex flex-col items-center gap-3"><button class="btn inline-flex items-center justify-center gap-2 w-full max-w-[218px]"><span wire:loading wire:target="updatePassword" class="app-spinner"></span>{{ __('ui.update') }}</button><button type="button" x-on:click="security = false" class="btn-soft w-full max-w-[218px]">{{ __('ui.cancel') }}</button></div>
         </form>
     </div>

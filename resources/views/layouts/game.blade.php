@@ -7,7 +7,7 @@
     <meta name="theme-color" content="#071c22">
     <script>
         (() => {
-            const defaults = { theme: 'light', accent: 'green', textColor: 'default', font: 'poppins', size: '16', pattern: 'none', analysisChart: 'bar' };
+            const defaults = { theme: 'light', accent: 'green', textColor: 'default', font: 'poppins', size: '16', pattern: 'none', analysisChart: 'bar', disableZoom: true };
             const allowed = {
                 theme: ['light', 'dark'],
                 accent: ['green', 'blue', 'pink', 'purple', 'orange', 'red'],
@@ -16,6 +16,7 @@
                 size: ['14', '16', '18', '20'],
                 pattern: ['none', 'fuzzy-duck-40', 'rare-snake-68'],
                 analysisChart: ['bar', 'line', 'pie'],
+                disableZoom: [true, false],
             };
             const normalize = (value = {}) => Object.fromEntries(
                 Object.keys(defaults).map((key) => [key, allowed[key].includes(value[key]) ? value[key] : defaults[key]])
@@ -29,6 +30,12 @@
                 root.dataset.font = settings.font;
                 root.dataset.fontSize = settings.size;
                 root.dataset.pattern = settings.pattern;
+                root.dataset.disableZoom = String(settings.disableZoom);
+                root.style.touchAction = settings.disableZoom ? 'pan-x pan-y' : '';
+                const viewport = document.querySelector('meta[name="viewport"]');
+                if (viewport) viewport.content = settings.disableZoom
+                    ? 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no'
+                    : 'width=device-width, initial-scale=1';
                 return settings;
             };
             window.finwiseAppearance = {
@@ -89,6 +96,7 @@
     </div>
 
     @livewireScripts
+    <script src="{{ asset('offline.js') }}" defer></script>
     <script>
         (() => {
             const splash = document.getElementById('game-loading-screen');
@@ -101,11 +109,6 @@
                 window.setTimeout(hide, 5000);
             }
 
-            if ('serviceWorker' in navigator) {
-                window.addEventListener('load', () => {
-                    navigator.serviceWorker.register('/service-worker.js').catch(() => {});
-                }, { once: true });
-            }
         })();
     </script>
 </body>

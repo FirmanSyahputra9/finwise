@@ -1,4 +1,4 @@
-const CACHE_NAME = 'finwise-shell-v1.0.0.1';
+const CACHE_NAME = 'finwise-shell-v1';
 const APP_SHELL = ['/offline.html', '/offline.js', '/manifest.webmanifest', '/favicon.ico', '/icons/finwise.svg'];
 
 self.addEventListener('install', (event) => {
@@ -17,12 +17,26 @@ self.addEventListener('fetch', (event) => {
 
     if (request.method !== 'GET' || url.origin !== self.location.origin) return;
 
+    // Daily freshness checks are initiated by the open page, never by the worker.
+    if (url.pathname === '/offline.js' && url.searchParams.has('__finwise_daily_check')) return;
+
     if (request.mode === 'navigate') {
         event.respondWith(fetch(request).catch(async () => (await caches.match('/offline.html')) || Response.error()));
         return;
     }
 
     if (APP_SHELL.includes(url.pathname)) {
+        if (url.pathname === '/offline.js') {
+            event.respondWith(caches.open(CACHE_NAME).then(async (cache) => {
+                const cached = await cache.match(request);
+                if (cached) return cached;
+                const response = await fetch(request);
+                if (response.ok) await cache.put(request, response.clone());
+                return response;
+            }));
+            return;
+        }
+
         event.respondWith(caches.match(request).then((cached) => cached || fetch(request)));
     }
 });
@@ -68,7 +82,13 @@ self.addEventListener('notificationclick', (event) => {
 
 async function readStore(storeName, requestName) {
     const db = await new Promise((resolve, reject) => {
-        const request = indexedDB.open('finwise-offline', 2);
+        const request = indexedDB.open('finwise-offline');
+        request.onupgradeneeded = () => {
+            const db = request.result;
+            if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta', { keyPath: 'id' });
+            if (!db.objectStoreNames.contains('queue')) db.createObjectStore('queue', { keyPath: 'client_id' });
+            if (!db.objectStoreNames.contains('snapshot')) db.createObjectStore('snapshot', { keyPath: 'id' });
+        };
         request.onsuccess = () => resolve(request.result);
         request.onerror = () => reject(request.error);
     });

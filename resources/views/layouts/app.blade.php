@@ -8,7 +8,7 @@
     <script>
         (() => {
             if (window.finwiseAppearance) return;
-            const defaults = { theme: 'light', accent: 'green', textColor: 'default', font: 'poppins', size: '16', pattern: 'none', analysisChart: 'bar' };
+            const defaults = { theme: 'light', accent: 'green', textColor: 'default', font: 'poppins', size: '16', pattern: 'none', analysisChart: 'bar', disableZoom: true };
             const allowed = {
                 theme: ['light', 'dark'],
                 accent: ['green', 'blue', 'pink', 'purple', 'orange', 'red'],
@@ -17,6 +17,7 @@
                 size: ['14', '16', '18', '20'],
                 pattern: ['none', 'fuzzy-duck-40', 'rare-snake-68'],
                 analysisChart: ['bar', 'line', 'pie'],
+                disableZoom: [true, false],
             };
             const normalize = (value = {}) => Object.fromEntries(
                 Object.keys(defaults).map((key) => [key, allowed[key].includes(value[key]) ? value[key] : defaults[key]])
@@ -30,6 +31,12 @@
                 root.dataset.font = settings.font;
                 root.dataset.fontSize = settings.size;
                 root.dataset.pattern = settings.pattern;
+                root.dataset.disableZoom = String(settings.disableZoom);
+                root.style.touchAction = settings.disableZoom ? 'pan-x pan-y' : '';
+                const viewport = document.querySelector('meta[name="viewport"]');
+                if (viewport) viewport.content = settings.disableZoom
+                    ? 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no'
+                    : 'width=device-width, initial-scale=1';
                 return settings;
             };
             window.finwiseAppearance = {
@@ -91,7 +98,7 @@
         <button id="pwa-install-button" type="button" class="fixed right-4 top-3 z-40 hidden rounded-full bg-dark px-4 py-2 text-xs font-medium text-mint shadow">{{ __('ui.install_app') }}</button>
         @auth
         @if ($pushPublicKey = app(\App\Support\WebPushSettings::class)->publicKey())
-        <div data-push-first-prompt hidden class="fixed inset-0 z-[90] flex items-end justify-center bg-black/50 p-4 sm:items-center" role="dialog" aria-modal="true" aria-labelledby="push-first-title">
+        <div data-push-first-prompt hidden class="fixed inset-0 z-[90] flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="push-first-title">
             <section class="w-full max-w-sm rounded-3xl bg-white p-6 text-dark shadow-2xl">
                 <div class="mx-auto grid size-14 place-items-center rounded-2xl bg-emerald-100 text-2xl" aria-hidden="true">🔔</div>
                 <h2 id="push-first-title" class="mt-4 text-center text-lg font-semibold">{{ __('ui.push_prompt_title') }}</h2>

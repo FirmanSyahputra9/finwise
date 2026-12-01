@@ -6,7 +6,7 @@
                     <span class="block text-sm font-semibold text-ink">{{ __('ui.recently_deleted') }}</span>
                     <span class="mt-1 block text-xs text-dark/60">{{ __('ui.undo_period') }}</span>
                 </span>
-                <span class="text-dark/60 transition-transform group-open:rotate-180">⌄</span>
+                <x-icon name="chevron-down" class="size-4 text-dark/60 transition-transform group-open:rotate-180" />
             </summary>
             <div class="mt-3 flex justify-end">
                 <button type="button" wire:click="permanentlyDeleteAll" data-confirm="{{ __('ui.permanent_delete_all_confirm') }}" wire:loading.attr="disabled" wire:target="permanentlyDeleteAll" aria-label="{{ __('ui.permanent_delete_all') }}" title="{{ __('ui.permanent_delete_all') }}" class="grid size-9 place-items-center rounded-full bg-red-100 text-red-700 disabled:opacity-50"><x-icon name="trash-stack" class="size-5" /></button>

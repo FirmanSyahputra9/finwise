@@ -1,9 +1,17 @@
 <?php
 
 return [
+    'landing_dashboard' => 'ダッシュボードを開く',
+    'landing_features_eyebrow' => '必要な機能', 'landing_features_title' => '家計をひとつの場所で。', 'landing_steps_eyebrow' => '簡単にスタート', 'landing_steps_title' => '3つのシンプルなステップ。', 'landing_step_1' => 'アカウントを作成', 'landing_step_1_text' => '登録して、自分の家計スペースを準備します。', 'landing_step_2' => '日々の取引を記録', 'landing_step_2_text' => '収入、支出、予算を入力します。', 'landing_step_3' => '進捗を確認', 'landing_step_3_text' => '概要を使って家計の流れを把握します。', 'landing_final_title' => '今日からお金を整えましょう。', 'landing_final_text' => 'finWiseに登録して、家計をもっと分かりやすく確認しましょう。',
+    'landing_title' => 'finWise · お金をもっと分かりやすく管理', 'landing_eyebrow' => '個人のお金をすっきり管理', 'landing_headline' => 'お金も目標も、もっと明確に。', 'landing_intro' => '収入と支出を記録し、予算を管理して、家計の進捗をひと目で確認できます。', 'landing_cta' => '無料で始める', 'landing_users' => '登録ユーザー', 'landing_preview_label' => '家計の概要', 'landing_preview_title' => '今月', 'landing_balance' => '総残高', 'landing_income' => '収入', 'landing_expense' => '支出', 'landing_feature_transactions' => '取引を記録', 'landing_feature_transactions_text' => '毎日の取引を記録し、自分に合った形で整理できます。', 'landing_feature_analysis' => '家計の傾向を確認', 'landing_feature_analysis_text' => '概要やグラフを見て、より良い判断に役立てます。', 'landing_feature_security' => 'データはあなたのもの', 'landing_feature_security_text' => 'アカウントと家計の記録はログイン後にのみアクセスできます。',
+    'disable_zoom' => 'ズームを無効化', 'disable_zoom_hint' => 'ピンチ操作を無効にして、アプリに近い操作感にします。',
     'sudoku' => '数独', 'sudoku_title' => '数独ゲーム', 'sudoku_subtitle' => '数独を解いてスコアを獲得し、ランキングを上げましょう。',
     'sudoku_loading' => 'ゲームを読み込み中…', 'sudoku_resume' => '続ける', 'sudoku_back_home' => '戻る', 'sudoku_home' => 'ゲームホーム', 'sudoku_exit_app' => 'アプリへ',
     'more_subtitle' => 'その他の機能へのショートカット。', 'more_games' => 'ゲーム', 'more_communication' => 'コミュニケーション', 'more_management' => '管理',
+    'admin_users' => 'ユーザー管理', 'admin_users_subtitle' => 'ユーザーアカウントを管理します。', 'admin_user_search' => '名前またはメールで検索', 'admin_user_edit' => 'ユーザーを編集', 'admin_user_count' => ':count人', 'admin_user_joined' => '登録日 :date', 'admin_user_saved' => 'プロフィールを更新しました。', 'admin_user_empty' => 'ユーザーが見つかりません。',
+    'admin_user_create' => 'ユーザーを追加', 'admin_user_created' => 'ユーザーを追加しました。', 'admin_user_password' => 'パスワード', 'admin_user_password_confirmation' => 'パスワードを確認', 'admin_user_password_hint' => '変更しない場合は空欄にします。', 'admin_user_verified' => 'メール確認済み', 'admin_user_unverified' => 'メール未確認', 'admin_user_delete_confirm' => ':name と関連データを完全に削除しますか？', 'admin_user_deleted' => 'ユーザーと関連データを削除しました。',
+    'admin_user_marked_verified' => 'メールを確認済みにしました。', 'admin_user_marked_unverified' => 'メール確認を解除しました。', 'admin_user_verify_action' => '確認済みにする', 'admin_user_unverify_action' => '確認を解除', 'show_password' => 'パスワードを表示', 'hide_password' => 'パスワードを非表示',
+    'admin_management_short' => '管理',
     'appearance_settings' => '表示',
     'sudoku_tutorial_explanation_1' => '先にマスを選ぶと、入力した数字が意図した場所に入ります。',
     'sudoku_tutorial_explanation_2' => '同じ数字は行・列・3x3ブロックに重複できません。この例の2は、どの範囲にもありません。',
@@ -40,7 +48,7 @@ return [
     'sudoku_ranking' => 'プレイヤーランキング', 'sudoku_rank' => '順位', 'sudoku_player' => 'プレイヤー', 'sudoku_points' => 'スコア', 'sudoku_games_played' => '完了数', 'sudoku_best_score' => '最高',
     'sudoku_no_players' => 'まだプレイヤーはいません。最初のゲームをクリアしてランキングを始めましょう。', 'sudoku_you' => 'あなた', 'sudoku_cell_label' => '行 :row、列 :column、:value', 'sudoku_cell_empty' => '空',
     'push_prompt_title' => "\u{901a}\u{77e5}\u{3092}\u{6709}\u{52b9}\u{306b}\u{3057}\u{307e}\u{3059}\u{304b}", 'push_prompt_message' => "\u{30a2}\u{30d7}\u{30ea}\u{5916}\u{3067}\u{3082}\u{901a}\u{77e5}\u{3092}\u{53d7}\u{3051}\u{53d6}\u{308c}\u{307e}\u{3059}", 'push_prompt_allow' => "\u{901a}\u{77e5}\u{3092}\u{8a31}\u{53ef}", 'push_prompt_later' => "\u{5f8c}\u{3067}",
-    'chat_search_contacts' => '相手やグループを検索…', 'chat_conversations' => '会話', 'chat_no_search_results' => '相手やグループが見つかりません。',
+    'chat_search_contacts' => '相手やグループを検索…', 'chat_conversations' => '会話', 'chat_no_search_results' => '相手やグループが見つかりません。', 'chat_preview_empty' => 'メッセージはありません', 'chat_preview_photo' => '写真を送信しました', 'chat_mention_all' => '全員', 'chat_mention_title' => '新しいメンション', 'chat_mention_message' => ':sender さんが :conversation であなたにメンションしました。',
     'chat_group_no_contacts' => '招待できる接続済みの連絡先はありません。', 'chat_group_search_contacts' => '接続済みの連絡先を検索…',
     'chat_group_create' => 'グループを作成', 'chat_group_name' => 'グループ名', 'chat_group_invite_hint' => '接続済みの連絡先を招待（任意）', 'chat_groups' => 'グループ', 'chat_groups_empty' => 'グループはまだありません。', 'chat_group_members_short' => '人', 'chat_group_invite_connected_only' => 'グループに招待できるのは接続済みの連絡先のみです。', 'chat_group_created' => 'グループを作成しました。', 'chat_group_manage' => 'メンバーを管理', 'chat_group_choose_invite' => '招待する連絡先を選択', 'chat_group_invite' => '招待', 'chat_group_admin' => '管理者', 'chat_group_remove' => '削除', 'chat_group_remove_confirm' => 'このメンバーをグループから削除しますか？', 'chat_group_last_admin' => 'グループには少なくとも1人の管理者が必要です。', 'chat_group_delete' => 'グループを削除', 'chat_group_delete_confirm' => 'すべてのメッセージとメンバーを含めてグループを削除しますか？', 'chat_group_deleted' => 'グループとそのデータを削除しました。',
     'app_tagline' => 'お金を整えて、暮らしを軽やかに。', 'error_back_home' => 'ホームに戻る',

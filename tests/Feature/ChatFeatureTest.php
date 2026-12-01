@@ -34,6 +34,81 @@ it('sends a connection request using the formatted account ID', function () {
     expect(ChatConnection::query()->where('requested_by', $sender->id)->where('status', 'pending')->exists())->toBeTrue();
 });
 
+it('shows the latest message preview and sorts mixed conversations by newest message', function () {
+    $owner = User::factory()->create();
+    $contact = User::factory()->create();
+    $connection = ChatConnection::create([
+        'user_one_id' => min($owner->id, $contact->id),
+        'user_two_id' => max($owner->id, $contact->id),
+        'requested_by' => $owner->id,
+        'status' => 'accepted',
+    ]);
+    $group = ChatGroup::create(['name' => 'Keluarga', 'creator_id' => $owner->id]);
+    $group->members()->attach($owner->id, ['role' => 'admin']);
+    ChatMessage::create(['group_id' => $group->id, 'sender_id' => $owner->id, 'body' => 'Pesan grup lama']);
+    $photoPath = 'chat-attachments/'.Str::uuid().'.webp';
+    ChatMessage::create([
+        'connection_id' => $connection->id,
+        'sender_id' => $contact->id,
+        'body' => json_encode(['__finwise_attachment' => 'images', 'items' => [$photoPath], 'caption' => ''], JSON_THROW_ON_ERROR),
+    ]);
+
+    Livewire::actingAs($owner)->test(Chat::class)
+        ->assertSee(__('ui.chat_preview_photo'))
+        ->assertViewHas('conversationItems', fn ($items) => $items->pluck('conversation.id')->all() === [$connection->id, $group->id]);
+});
+
+it('offers only group members and an everyone option for message mentions', function () {
+    $owner = User::factory()->create();
+    $member = User::factory()->create(['name' => 'Mira Putri']);
+    $outsider = User::factory()->create(['name' => 'Budi Santoso']);
+    $group = ChatGroup::create(['name' => 'Keluarga', 'creator_id' => $owner->id]);
+    $group->members()->attach([$owner->id => ['role' => 'admin'], $member->id => ['role' => 'member']]);
+
+    Livewire::actingAs($owner)->test(Chat::class)
+        ->set('selectedGroup', $group->id)
+        ->assertViewHas('mentionOptions', fn ($options) => $options->pluck('token')->all() === ['@all', '@'.$member->name]
+            && ! $options->pluck('token')->contains('@'.$outsider->name));
+});
+
+it('adds in-app notifications for individually mentioned and all group members', function () {
+    $owner = User::factory()->create();
+    $mira = User::factory()->create(['name' => 'Mira Putri']);
+    $budi = User::factory()->create(['name' => 'Budi Santoso']);
+    $outsider = User::factory()->create();
+    $group = ChatGroup::create(['name' => 'Keluarga', 'creator_id' => $owner->id]);
+    $group->members()->attach([
+        $owner->id => ['role' => 'admin'],
+        $mira->id => ['role' => 'member'],
+        $budi->id => ['role' => 'member'],
+    ]);
+
+    Livewire::actingAs($owner)->test(Chat::class)
+        ->set('selectedGroup', $group->id)
+        ->set('message', 'Halo @Mira Putri')
+        ->call('send')
+        ->assertHasNoErrors();
+
+    expect($mira->notifications()->count())->toBe(1)
+        ->and($mira->notifications()->first()->data)->toMatchArray([
+            'title_key' => 'chat_mention_title',
+            'message_key' => 'chat_mention_message',
+            'message_params' => ['sender' => $owner->name, 'conversation' => $group->name],
+        ])
+        ->and($budi->notifications()->count())->toBe(0);
+
+    Livewire::actingAs($owner)->test(Chat::class)
+        ->set('selectedGroup', $group->id)
+        ->set('message', 'Halo @all')
+        ->call('send')
+        ->assertHasNoErrors();
+
+    expect($mira->notifications()->count())->toBe(2)
+        ->and($budi->notifications()->count())->toBe(1)
+        ->and($owner->notifications()->count())->toBe(0)
+        ->and($outsider->notifications()->count())->toBe(0);
+});
+
 it('allows text chat only after the recipient accepts the connection', function () {
     $sender = User::factory()->create();
     $receiver = User::factory()->create();
@@ -234,9 +309,15 @@ it('creates a group with connected contacts and allows members to send encrypted
     expect($group->members()->whereKey($admin->id)->first()->pivot->role)->toBe('admin')
         ->and($group->members()->whereKey($member->id)->exists())->toBeTrue();
 
+    $groupUuid = ChatConversationUuid::from('group', $group->id);
+
     Livewire::actingAs($member)
         ->test(Chat::class)
         ->call('openGroup', $group->id)
+        ->assertRedirect(route('chat.conversation', ['type' => 'group', 'id' => $groupUuid]));
+
+    Livewire::actingAs($member)
+        ->test(Chat::class, ['type' => 'group', 'id' => $groupUuid])
         ->set('message', 'Pesan rahasia grup')
         ->call('send')
         ->assertHasNoErrors()
@@ -359,7 +440,7 @@ it('opens direct chats and groups on their own authorized routes', function () {
     $this->actingAs($owner)->get('/chat/group/'.$group->id)->assertNotFound();
 });
 
-it('opens at the first unread incoming message and advances the participant read position', function () {
+it('marks all existing conversation messages read as soon as the conversation opens', function () {
     $owner = User::factory()->create();
     $other = User::factory()->create();
     $connection = ChatConnection::create([
@@ -390,21 +471,24 @@ it('opens at the first unread incoming message and advances the participant read
     $component = Livewire::actingAs($owner)->test(Chat::class, [
         'type' => 'direct',
         'id' => ChatConversationUuid::from('direct', $connection->id),
-    ])->assertViewHas('unreadMessageId', $unread->id)
-        ->assertSee('Belum dibaca');
+    ])->assertSet('openedAtUnreadMessageId', null)
+        ->assertViewHas('unreadMessageId', null);
+
+    expect(ChatReadPosition::query()->where('user_id', $owner->id)->where('connection_id', $connection->id)->value('last_read_message_id'))
+        ->toBe($laterUnread->id);
 
     $component->call('markMessagesRead', [$unread->id, $ownMessage->id]);
     expect(ChatReadPosition::query()->where('user_id', $owner->id)->where('connection_id', $connection->id)->value('last_read_message_id'))
-        ->toBe($unread->id);
+        ->toBe($laterUnread->id);
 
     Livewire::actingAs($owner)->test(Chat::class, [
         'type' => 'direct',
         'id' => ChatConversationUuid::from('direct', $connection->id),
-    ])->assertViewHas('unreadMessageId', $laterUnread->id);
+    ])->assertViewHas('unreadMessageId', null);
 
     $component->call('markMessagesRead', [$foreignMessage->id]);
     expect(ChatReadPosition::query()->where('user_id', $owner->id)->where('connection_id', $connection->id)->value('last_read_message_id'))
-        ->toBe($unread->id);
+        ->toBe($laterUnread->id);
 
     $group = ChatGroup::create(['name' => 'Grup baca', 'creator_id' => $owner->id]);
     $group->members()->attach($owner->id, ['role' => 'admin']);
@@ -413,11 +497,37 @@ it('opens at the first unread incoming message and advances the participant read
     Livewire::actingAs($owner)->test(Chat::class, [
         'type' => 'group',
         'id' => ChatConversationUuid::from('group', $group->id),
-    ])->assertViewHas('unreadMessageId', $groupUnread->id)
+    ])->assertViewHas('unreadMessageId', null)
         ->call('markMessagesRead', [$groupUnread->id]);
 
     expect(ChatReadPosition::query()->where('user_id', $owner->id)->where('group_id', $group->id)->value('last_read_message_id'))
         ->toBe($groupUnread->id);
+});
+
+it('opens at the latest message when there are no unread messages, including its own last message', function () {
+    $owner = User::factory()->create();
+    $other = User::factory()->create();
+    $connection = ChatConnection::create([
+        'user_one_id' => min($owner->id, $other->id),
+        'user_two_id' => max($owner->id, $other->id),
+        'requested_by' => $owner->id,
+        'status' => 'accepted',
+    ]);
+    $readMessage = ChatMessage::create(['connection_id' => $connection->id, 'sender_id' => $other->id, 'body' => 'Sudah dibaca']);
+    $latestMessage = ChatMessage::create(['connection_id' => $connection->id, 'sender_id' => $owner->id, 'body' => 'Pesan terakhir saya']);
+    ChatReadPosition::create([
+        'user_id' => $owner->id,
+        'connection_id' => $connection->id,
+        'last_read_message_id' => $readMessage->id,
+    ]);
+
+    Livewire::actingAs($owner)->test(Chat::class, [
+        'type' => 'direct',
+        'id' => ChatConversationUuid::from('direct', $connection->id),
+    ])
+        ->assertSet('openedAtUnreadMessageId', null)
+        ->assertViewHas('messages', fn ($messages) => $messages->last()?->id === $latestMessage->id)
+        ->assertSee('Pesan terakhir saya');
 });
 
 it('sends private encrypted photo messages and only serves them to conversation members', function () {
@@ -442,6 +552,8 @@ it('sends private encrypted photo messages and only serves them to conversation 
     $attachment = $message->imageAttachment();
     expect($attachment)->not->toBeNull()
         ->and(str_ends_with($attachment['path'], '.webp'))->toBeTrue()
+        ->and($attachment['width'])->toBeInt()->toBeGreaterThan(0)
+        ->and($attachment['height'])->toBeInt()->toBeGreaterThan(0)
         ->and($attachment['caption'])->toBe('Lihat ini')
         ->and(DB::table('chat_messages')->where('id', $message->id)->value('body'))->not->toContain($attachment['path']);
     Storage::disk('local')->assertExists($attachment['path']);
@@ -459,7 +571,7 @@ it('sends private encrypted photo messages and only serves them to conversation 
         ->assertHeader('Cache-Control', 'no-store, private');
     $this->actingAs($receiver)->get(route('chat.attachment', $attachmentUuid).'?download=1')
         ->assertOk()
-        ->assertHeader('Content-Disposition', 'attachment; filename="putraganteng-'.$attachmentUuid.'.webp"');
+        ->assertHeader('Content-Disposition', 'attachment; filename="put-'.$attachmentUuid.'.webp"');
     $this->actingAs($outsider)->get(route('chat.attachment', $attachmentUuid))->assertNotFound();
     $this->actingAs($receiver)->get('/chat/attachments/'.$message->id)->assertNotFound();
     Livewire::actingAs($receiver)->test(Chat::class)->call('disconnect', $connection->id)->assertHasNoErrors();
@@ -533,7 +645,19 @@ it('sends photo batches and shows three photos plus an overflow tile after four'
     $fifthImageUuid = ChatConversationUuid::from('attachment', $message->id, 4);
     $this->actingAs($receiver)->get(route('chat.attachment', $fifthImageUuid).'?download=1')
         ->assertOk()
-        ->assertHeader('Content-Disposition', 'attachment; filename="putraganteng-'.$fifthImageUuid.'.webp"');
+        ->assertHeader('Content-Disposition', 'attachment; filename="put-'.$fifthImageUuid.'.webp"');
+});
+
+it('reads dimensions from stored legacy chat photos', function () {
+    Storage::fake('local');
+    $path = 'chat-attachments/'.Str::uuid().'.webp';
+    Storage::disk('local')->put($path, base64_decode('UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEAAUAmJaQAA3AA/v89WAAAAA==', true));
+    $message = ChatMessage::make([
+        'body' => json_encode(['__finwise_attachment' => 'images', 'items' => [$path], 'caption' => 'old'], JSON_THROW_ON_ERROR),
+    ]);
+
+    expect($message->imageAttachment()['width'])->toBeInt()->toBeGreaterThan(0)
+        ->and($message->imageAttachment()['height'])->toBeInt()->toBeGreaterThan(0);
 });
 
 it('purges expired direct messages and their photos when a participant opens the chat', function () {

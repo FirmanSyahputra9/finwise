@@ -3,6 +3,7 @@
 use App\Livewire\NotificationsMenu;
 use App\Models\DatabaseNotification;
 use App\Models\User;
+use App\Notifications\ChatMentionNotification;
 use App\Notifications\FinanceActivityNotification;
 use Livewire\Livewire;
 
@@ -26,6 +27,16 @@ it('formats notification time in the application timezone before rendering', fun
     Livewire::test(NotificationsMenu::class)
         ->assertSee('12:07')
         ->assertSee('datetime="'.$notification->created_at->toIso8601String().'"', false);
+});
+
+it('shows chat mentions in the global notifications menu', function () {
+    $user = User::factory()->create();
+    $user->notify(new ChatMentionNotification(['sender' => 'Mira', 'conversation' => 'Keluarga']));
+    $this->actingAs($user);
+
+    Livewire::test(NotificationsMenu::class)
+        ->assertSee(__('ui.chat_mention_title'))
+        ->assertSee(__('ui.chat_mention_message', ['sender' => 'Mira', 'conversation' => 'Keluarga']));
 });
 
 it('moves all of the current user notifications to soft delete', function () {

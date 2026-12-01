@@ -6,6 +6,7 @@ use App\Http\Controllers\ChatCallController;
 use App\Http\Controllers\OfflineTransactionSyncController;
 use App\Http\Controllers\ProfilePhotoController;
 use App\Http\Controllers\PushSubscriptionController;
+use App\Livewire\Admin\Users as AdminUsers;
 use App\Livewire\Analysis;
 use App\Livewire\Categories;
 use App\Livewire\Chat;
@@ -18,9 +19,7 @@ use App\Livewire\Transactions\Index as TransactionsIndex;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', fn () => Auth::check()
-    ? redirect()->route('dashboard')
-    : redirect()->route('login'))->name('home');
+Route::get('/', fn () => view('landing', ['userCount' => \App\Models\User::query()->count()]))->name('home');
 
 Route::get('/manifest.webmanifest', fn () => response()->json(config('pwa.manifest'))
     ->header('Content-Type', 'application/manifest+json; charset=utf-8')
@@ -45,6 +44,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/sudoku', Sudoku::class)->name('sudoku');
     Route::get('/profile', Profile::class)->name('profile');
     Route::get('/more', More::class)->name('more');
+    Route::get('/admin/users', AdminUsers::class)->name('admin.users');
     Route::get('/chat', Chat::class)->name('chat');
     Route::get('/chat/{type}/{id}', Chat::class)->whereIn('type', ['direct', 'group'])->whereUuid('id')->name('chat.conversation');
     Route::get('/chat/attachments/{uuid}', ChatAttachmentController::class)->whereUuid('uuid')->name('chat.attachment');

@@ -7,6 +7,7 @@ use App\Models\ChatGroup;
 use App\Models\ChatMessage;
 use App\Models\ChatReadPosition;
 use App\Models\User;
+use App\Notifications\ChatMentionNotification;
 use App\Support\ChatConversationUuid;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -76,8 +77,7 @@ class Chat extends Component
                 ->first(fn (ChatConnection $item) => hash_equals(ChatConversationUuid::from('direct', (int) $item->id), strtolower($id)));
             abort_unless($connection, 404);
             $this->selectedConnection = $connection->id;
-            $this->purgeExpiredMessages($connection);
-            $this->markExistingMessagesRead($connection);
+            $this->prepareConversation($connection);
 
             return;
         }
@@ -89,8 +89,7 @@ class Chat extends Component
             ->first(fn (ChatGroup $item) => hash_equals(ChatConversationUuid::from('group', (int) $item->id), strtolower($id)));
         abort_unless($group, 404);
         $this->selectedGroup = $group->id;
-        $this->purgeExpiredMessages($group);
-        $this->markExistingMessagesRead($group);
+        $this->prepareConversation($group);
     }
 
     public function connect(): void
@@ -151,8 +150,6 @@ class Chat extends Component
     public function open(int $connectionId): void
     {
         $this->authorizedConnection($connectionId);
-        $this->selectedConnection = $connectionId;
-        $this->selectedGroup = null;
         $this->redirectRoute('chat.conversation', ['type' => 'direct', 'id' => ChatConversationUuid::from('direct', $connectionId)], navigate: true);
     }
 
@@ -185,6 +182,10 @@ class Chat extends Component
 
         $this->selectedGroup = $group->id;
         $this->selectedConnection = null;
+        $this->openedAtUnreadMessageId = null;
+        $this->unreadMarkerVisible = true;
+        $this->olderMessageCount = 0;
+        $this->visibleMessageCount = 50;
         $this->reset('groupName', 'selectedInviteIds');
         $this->dispatch('app-toast', message: __('ui.chat_group_created'));
         $this->redirectRoute('chat.conversation', ['type' => 'group', 'id' => ChatConversationUuid::from('group', $group->id)], navigate: true);
@@ -207,9 +208,6 @@ class Chat extends Component
     public function openGroup(int $groupId): void
     {
         $this->authorizedGroup($groupId);
-        $this->authorizedGroup($groupId);
-        $this->selectedGroup = $groupId;
-        $this->selectedConnection = null;
         $this->redirectRoute('chat.conversation', ['type' => 'group', 'id' => ChatConversationUuid::from('group', $groupId)], navigate: true);
     }
 
@@ -310,27 +308,21 @@ class Chat extends Component
         }
     }
 
-    private function markExistingMessagesRead(ChatConnection|ChatGroup $conversation): void
+    private function prepareConversation(ChatConnection|ChatGroup $conversation): void
     {
-        $latestIncomingId = $conversation->messages()
-            ->where('sender_id', '!=', auth()->id())
-            ->max('id');
-
-        if (! $latestIncomingId) {
-            $this->openedAtUnreadMessageId = null;
-
-            return;
-        }
-
+        $this->purgeExpiredMessages($conversation);
         $identity = ['user_id' => auth()->id()];
         $identity[$conversation instanceof ChatConnection ? 'connection_id' : 'group_id'] = $conversation->id;
+        $latestMessageId = (int) ($conversation->messages()->max('id') ?? 0);
         $position = ChatReadPosition::query()->firstOrNew($identity);
-        if ((int) ($position->last_read_message_id ?? 0) < (int) $latestIncomingId) {
-            $position->last_read_message_id = $latestIncomingId;
+        if ($latestMessageId > (int) ($position->last_read_message_id ?? 0)) {
+            $position->last_read_message_id = $latestMessageId;
             $position->save();
         }
-
         $this->openedAtUnreadMessageId = null;
+        $this->unreadMarkerVisible = false;
+        $this->olderMessageCount = 0;
+        $this->visibleMessageCount = 50;
     }
 
     public function updateRetentionDays(int $days): void
@@ -384,25 +376,30 @@ class Chat extends Component
         }
 
         if ($this->selectedConnection) {
-            $this->authorizedConnection($this->selectedConnection);
+            $conversation = $this->authorizedConnection($this->selectedConnection);
         } else {
-            $this->authorizedGroup($this->selectedGroup);
+            $conversation = $this->authorizedGroup($this->selectedGroup);
         }
 
         $body = $this->message;
         if ($this->photos !== []) {
             $paths = [];
+            $dimensions = [];
             foreach ($this->photos as $photo) {
                 $extension = strtolower($photo->extension() ?: '');
                 abort_unless($extension === 'webp', 422);
+                $imageSize = @getimagesize($photo->getRealPath());
+                abort_unless(is_array($imageSize) && $imageSize[0] > 0 && $imageSize[1] > 0, 422);
                 $path = 'chat-attachments/'.Str::uuid().'.webp';
                 $storedPath = $photo->storeAs('chat-attachments', basename($path), 'local');
                 abort_unless($storedPath !== false, 500);
                 $paths[] = $storedPath;
+                $dimensions[] = ['width' => $imageSize[0], 'height' => $imageSize[1]];
             }
             $body = json_encode([
                 '__finwise_attachment' => 'images',
                 'items' => $paths,
+                'dimensions' => $dimensions,
                 'caption' => $this->message,
             ], JSON_THROW_ON_ERROR);
         }
@@ -417,8 +414,38 @@ class Chat extends Component
             $data['group_id'] = $this->selectedGroup;
         }
         ChatMessage::create($data);
+        $this->notifyMentionedUsers($this->message, $conversation);
         $this->reset('message', 'photos');
         $this->dispatch('chat-photos-sent');
+    }
+
+    private function notifyMentionedUsers(string $message, ChatConnection|ChatGroup $conversation): void
+    {
+        $isGroup = $conversation instanceof ChatGroup;
+        $mentionsEveryone = $isGroup && preg_match('/(?<![\pL\pN_])@all(?![\pL\pN_])/u', $message) === 1;
+        if ($mentionsEveryone) {
+            $recipients = $conversation->members;
+        } elseif ($isGroup) {
+            $recipients = $conversation->members->filter(fn (User $member) => preg_match(
+                '/(?<![\pL\pN_])@'.preg_quote($member->name, '/').'(?![\pL\pN_])/u',
+                $message,
+            ) === 1);
+        } else {
+            $person = $conversation->otherUser((int) auth()->id());
+            $recipients = $person && preg_match(
+                '/(?<![\pL\pN_])@'.preg_quote($person->name, '/').'(?![\pL\pN_])/u',
+                $message,
+            ) === 1 ? collect([$person]) : collect();
+        }
+
+        $sender = auth()->user();
+        $conversationName = $conversation instanceof ChatGroup ? $conversation->name : __('ui.chat');
+        $recipients->reject(fn (User $recipient) => $recipient->is($sender))
+            ->unique('id')
+            ->each(fn (User $recipient) => $recipient->notify(new ChatMentionNotification([
+                'sender' => $sender->name,
+                'conversation' => $conversationName,
+            ])));
     }
 
     public function toggleStickerPicker(): void
@@ -511,8 +538,8 @@ class Chat extends Component
         $me = (int) auth()->id();
         $connections = ChatConnection::query()->where('status', 'accepted')
             ->where(fn ($query) => $query->where('user_one_id', $me)->orWhere('user_two_id', $me))
-            ->with(['userOne', 'userTwo'])->withMax('messages', 'created_at')
-            ->orderByDesc('messages_max_created_at')->get();
+            ->with(['userOne', 'userTwo', 'latestMessage.sender'])->withMax('messages', 'id')
+            ->orderByDesc('messages_max_id')->get();
         $pending = ChatConnection::query()->where('status', 'pending')
             ->where('requested_by', '!=', $me)
             ->where(fn ($query) => $query->where('user_one_id', $me)->orWhere('user_two_id', $me))
@@ -522,8 +549,8 @@ class Chat extends Component
             ->with(['userOne', 'userTwo'])->latest()->get();
 
         $groups = ChatGroup::query()->whereHas('members', fn ($query) => $query->where('users.id', $me))
-            ->withCount('members')->withMax('messages', 'created_at')
-            ->orderByDesc('messages_max_created_at')->get();
+            ->withCount('members')->with(['latestMessage.sender'])->withMax('messages', 'id')
+            ->orderByDesc('messages_max_id')->get();
 
         if (! $this->selectedConnection && ! $this->selectedGroup) {
             $connectionUnreadCounts = DB::table('chat_messages as messages')
@@ -569,11 +596,11 @@ class Chat extends Component
                 $olderQuery = (clone $messageQuery)->where('id', '<', $this->openedAtUnreadMessageId);
                 $olderTotal = (clone $olderQuery)->count();
                 $olderMessages = $this->olderMessageCount > 0
-                    ? $olderQuery->with('sender')->latest()->limit($this->olderMessageCount)->get()->reverse()->values()
+                    ? $olderQuery->with('sender')->orderByDesc('id')->limit($this->olderMessageCount)->get()->reverse()->values()
                     : collect();
                 $unreadMessages = (clone $messageQuery)->where('id', '>=', $this->openedAtUnreadMessageId)
                     ->with('sender')->orderBy('id')->limit($this->visibleMessageCount)->get();
-                $latestMessages = (clone $messageQuery)->with('sender')->latest()->limit(50)->get()->reverse()->values();
+                $latestMessages = (clone $messageQuery)->with('sender')->orderByDesc('id')->limit(50)->get()->reverse()->values();
                 $messages = $olderMessages->concat($unreadMessages)->concat($latestMessages)->unique('id')->sortBy('id')->values();
                 $hasOlderMessages = $this->olderMessageCount < $olderTotal;
                 $lastLoadedAfterUnreadId = $unreadMessages->last()?->id ?? $this->openedAtUnreadMessageId;
@@ -585,7 +612,7 @@ class Chat extends Component
         }
 
         if ($messageQuery && $this->openedAtUnreadMessageId === null) {
-            $messages = (clone $messageQuery)->with('sender')->latest()->limit($this->visibleMessageCount)->get()->reverse()->values();
+            $messages = (clone $messageQuery)->with('sender')->orderByDesc('id')->limit($this->visibleMessageCount)->get()->reverse()->values();
             $hasOlderMessages = $messages->count() < $totalMessageCount;
         }
         $messages ??= collect();
@@ -596,12 +623,44 @@ class Chat extends Component
         $filteredGroups = trim($this->contactSearch) === ''
             ? $groups
             : $groups->filter(fn (ChatGroup $chatGroup) => mb_stripos($chatGroup->name, trim($this->contactSearch)) !== false)->values();
+        $conversationItems = collect();
+        foreach ($filteredGroups as $chatGroup) {
+            $conversationItems->push([
+                'type' => 'group',
+                'conversation' => $chatGroup,
+                'person' => null,
+                'latest_message_id' => (int) ($chatGroup->messages_max_id ?? 0),
+            ]);
+        }
+        foreach ($connections as $chatConnection) {
+            $person = $chatConnection->otherUser($me);
+            if ($person && $filteredConnectedUsers->contains('id', $person->id)) {
+                $conversationItems->push([
+                    'type' => 'direct',
+                    'conversation' => $chatConnection,
+                    'person' => $person,
+                    'latest_message_id' => (int) ($chatConnection->messages_max_id ?? 0),
+                ]);
+            }
+        }
+        $conversationItems = $conversationItems->sortByDesc('latest_message_id')->values();
         $inviteableUsers = $group
             ? $connectedUsers->reject(fn (User $user) => $group->members->contains('id', $user->id))->values()
             : collect();
+        $mentionOptions = collect();
+        if ($group) {
+            $mentionOptions->push(['label' => __('ui.chat_mention_all'), 'token' => '@all', 'search' => 'all']);
+            $group->members->where('id', '!=', $me)->each(fn (User $member) => $mentionOptions->push([
+                'label' => $member->name,
+                'token' => '@'.$member->name,
+                'search' => $member->name,
+            ]));
+        } elseif ($connection && ($person = $connection->otherUser($me))) {
+            $mentionOptions->push(['label' => $person->name, 'token' => '@'.$person->name, 'search' => $person->name]);
+        }
 
         $view = $connection || $group ? 'livewire.chat-conversation' : 'livewire.chat';
 
-        return view($view, compact('connections', 'pending', 'outgoing', 'connection', 'group', 'groups', 'messages', 'totalMessageCount', 'unreadMessageId', 'hasOlderMessages', 'hasNewerMessages', 'connectedUsers', 'filteredConnectedUsers', 'filteredGroups', 'inviteableUsers'));
+        return view($view, compact('connections', 'pending', 'outgoing', 'connection', 'group', 'groups', 'messages', 'totalMessageCount', 'unreadMessageId', 'hasOlderMessages', 'hasNewerMessages', 'connectedUsers', 'filteredConnectedUsers', 'filteredGroups', 'conversationItems', 'inviteableUsers', 'mentionOptions'));
     }
 }

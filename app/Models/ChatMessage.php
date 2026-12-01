@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 
 class ChatMessage extends Model
@@ -19,7 +20,7 @@ class ChatMessage extends Model
         return ['body' => 'encrypted'];
     }
 
-    /** @return list<array{type: string, path: string, caption: string}> */
+    /** @return list<array{type: string, path: string, caption: string, width: int|null, height: int|null}> */
     public function imageAttachments(): array
     {
         $payload = json_decode($this->body, true);
@@ -29,8 +30,10 @@ class ChatMessage extends Model
 
         if (($payload['__finwise_attachment'] ?? null) === 'image') {
             $paths = [$payload['path'] ?? null];
+            $dimensions = [['width' => $payload['width'] ?? null, 'height' => $payload['height'] ?? null]];
         } elseif (($payload['__finwise_attachment'] ?? null) === 'images' && is_array($payload['items'] ?? null)) {
             $paths = $payload['items'];
+            $dimensions = is_array($payload['dimensions'] ?? null) ? $payload['dimensions'] : [];
         } else {
             return [];
         }
@@ -39,12 +42,37 @@ class ChatMessage extends Model
 
         return collect($paths)
             ->filter(fn ($path) => is_string($path) && preg_match('#^chat-attachments/[a-f0-9-]+\.webp$#i', $path))
-            ->map(fn (string $path) => ['type' => 'image', 'path' => $path, 'caption' => $caption])
+            ->map(function (string $path, int $index) use ($caption, $dimensions): array {
+                $dimension = is_array($dimensions[$index] ?? null) ? $dimensions[$index] : [];
+                $width = filter_var($dimension['width'] ?? null, FILTER_VALIDATE_INT);
+                $height = filter_var($dimension['height'] ?? null, FILTER_VALIDATE_INT);
+                if ($width === false || $width <= 0 || $height === false || $height <= 0) {
+                    [$width, $height] = Cache::rememberForever('chat-image-dimensions:'.$path, function () use ($path): array {
+                        try {
+                            $size = @getimagesize(Storage::disk('local')->path($path));
+                        } catch (\Throwable) {
+                            $size = false;
+                        }
+
+                        return is_array($size) && $size[0] > 0 && $size[1] > 0
+                            ? [min((int) $size[0], 10000), min((int) $size[1], 10000)]
+                            : [null, null];
+                    });
+                }
+
+                return [
+                    'type' => 'image',
+                    'path' => $path,
+                    'caption' => $caption,
+                    'width' => is_int($width) && $width > 0 ? min($width, 10000) : null,
+                    'height' => is_int($height) && $height > 0 ? min($height, 10000) : null,
+                ];
+            })
             ->values()
             ->all();
     }
 
-    /** @return array{type: string, path: string, caption: string}|null */
+    /** @return array{type: string, path: string, caption: string, width: int|null, height: int|null}|null */
     public function imageAttachment(): ?array
     {
         return $this->imageAttachments()[0] ?? null;

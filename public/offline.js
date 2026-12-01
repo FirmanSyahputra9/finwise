@@ -3,7 +3,7 @@ if (window.__finwiseOfflineInitialized) return;
 window.__finwiseOfflineInitialized = true;
 
 const DB_NAME = 'finwise-offline';
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 const text = {
     id: { income:'Pemasukan', expense:'Pengeluaran', transfer:'Transfer', waiting:'transaksi menunggu sinkronisasi', review:'perlu diperiksa', all:'Semua transaksi sudah tersinkron.', remove:'Hapus', removeOffline:'Hapus transaksi offline', online:'Online.', offline:'Anda sedang offline.', queue:'Kelola antrean', offlineForm:'Buka formulir offline', wrongUser:'Sinkronisasi dijeda karena akun aktif berbeda. Masuk dengan akun yang digunakan saat mencatat transaksi offline.', title:'Mode offline - finWise', heading:'Mode offline', intro:'Transaksi disimpan di perangkat ini dan akan dikirim saat koneksi kembali. Jangan hapus data browser sebelum sinkronisasi selesai.', pending:'Transaksi menunggu sinkronisasi', kind:'Jenis transaksi', amount:'Jumlah (IDR)', from:'Dari akun', category:'Kategori', to:'Ke akun', date:'Tanggal', note:'Catatan', save:'Simpan di perangkat', tryAgain:'Coba buka aplikasi lagi', choose:'Pilih kategori', onlineFirst:'Buka aplikasi saat online terlebih dahulu agar data akun tersimpan aman di perangkat.', complete:'Lengkapi jumlah, tanggal, akun, dan kategori atau akun tujuan.', invalidFormat:'Format transaksi offline tidak valid.', invalidData:'Data transaksi tidak valid. Periksa akun dan kategori.', expenseLimit:'Pengeluaran melewati batas budget bulanan. Sisa yang boleh dipakai IDR :amount.' },
     en: { income:'Income', expense:'Expense', transfer:'Transfer', waiting:'transactions waiting to sync', review:'need review', all:'All transactions are synced.', remove:'Remove', removeOffline:'Remove offline transaction', online:'Online.', offline:'Offline.', queue:'Manage queue', offlineForm:'Open offline form', wrongUser:'Sync paused because a different account is active. Sign in with the account used to record the offline transaction.', title:'Offline mode - finWise', heading:'Offline mode', intro:'Transactions are saved on this device and sent when you reconnect. Do not clear browser data before syncing is complete.', pending:'Transactions waiting to sync', kind:'Transaction type', amount:'Amount (IDR)', from:'From account', category:'Category', to:'To account', date:'Date', note:'Note', save:'Save on device', tryAgain:'Try opening the app again', choose:'Choose a category', onlineFirst:'Open the app while online first so account data can be safely saved on this device.', complete:'Enter the amount, date, account, and category or destination account.', invalidFormat:'The offline transaction format is invalid.', invalidData:'The transaction data is invalid. Check the account and category.', expenseLimit:'This expense exceeds the monthly budget. Remaining amount: IDR :amount.' },
@@ -131,19 +131,37 @@ function showOfflineView(name) {
     if (title) title.textContent = ui(name);
 }
 const openDb = () => new Promise((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, DB_VERSION);
-    request.onupgradeneeded = () => {
-        const db = request.result;
-        if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta', { keyPath: 'id' });
-        if (!db.objectStoreNames.contains('queue')) db.createObjectStore('queue', { keyPath: 'client_id' });
-        if (!db.objectStoreNames.contains('snapshot')) db.createObjectStore('snapshot', { keyPath: 'id' });
+    const open = (version) => {
+        const request = version === undefined ? indexedDB.open(DB_NAME) : indexedDB.open(DB_NAME, version);
+        request.onupgradeneeded = () => {
+            const db = request.result;
+            if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta', { keyPath: 'id' });
+            if (!db.objectStoreNames.contains('queue')) db.createObjectStore('queue', { keyPath: 'client_id' });
+            if (!db.objectStoreNames.contains('snapshot')) db.createObjectStore('snapshot', { keyPath: 'id' });
+        };
+        request.onsuccess = () => {
+            const db = request.result;
+            db.onversionchange = () => db.close();
+            resolve(db);
+        };
+        request.onerror = () => {
+            if (version !== undefined && request.error?.name === 'VersionError') {
+                open(undefined);
+                return;
+            }
+            reject(request.error);
+        };
     };
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
+    open(DB_VERSION);
 });
 const storeRequest = async (store, mode, action) => {
     const db = await openDb();
     return new Promise((resolve, reject) => {
+        if (!db.objectStoreNames.contains(store)) {
+            db.close();
+            reject(new DOMException(`Offline store "${store}" is unavailable.`, 'NotFoundError'));
+            return;
+        }
         const transaction = db.transaction(store, mode);
         const result = action(transaction.objectStore(store));
         transaction.oncomplete = () => { db.close(); resolve(result?.result); };
@@ -361,7 +379,67 @@ document.addEventListener('click', async (event) => {
     }
 }, true);
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('/service-worker.js').catch(() => {});
+const UPDATE_CHECK_KEY = 'finwise-offline-update-check-day';
+let updateCheckTimer;
+function currentLocalDay() {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
+function scheduleNextDailyUpdateCheck() {
+    clearTimeout(updateCheckTimer);
+    const now = new Date();
+    const nextDay = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 5);
+    updateCheckTimer = window.setTimeout(checkOfflineUpdatesOnceDaily, nextDay.getTime() - now.getTime());
+}
+async function checkOfflineUpdatesOnceDaily() {
+    if (!('serviceWorker' in navigator) || !navigator.onLine) return;
+
+    const day = currentLocalDay();
+    try {
+        if (localStorage.getItem(UPDATE_CHECK_KEY) === day) {
+            scheduleNextDailyUpdateCheck();
+            return;
+        }
+
+        let previousText = null;
+        for (const name of (await caches.keys()).filter((item) => item.startsWith('finwise-shell-'))) {
+            const cached = await (await caches.open(name)).match('/offline.js');
+            if (cached) {
+                previousText = await cached.text();
+                break;
+            }
+        }
+
+        let registration = await navigator.serviceWorker.getRegistration();
+        if (!registration) {
+            registration = await navigator.serviceWorker.register('/service-worker.js', { updateViaCache: 'none' });
+        } else {
+            await registration.update();
+        }
+
+        const response = await fetch(`/offline.js?__finwise_daily_check=${encodeURIComponent(day)}`, {
+            cache: 'no-store',
+            credentials: 'same-origin',
+        });
+        if (!response.ok) return;
+
+        const freshText = await response.clone().text();
+        const changed = previousText !== null && previousText !== freshText;
+        const shellNames = (await caches.keys()).filter((name) => name.startsWith('finwise-shell-'));
+        if (shellNames.length) await (await caches.open(shellNames[0])).put('/offline.js', response.clone());
+        localStorage.setItem(UPDATE_CHECK_KEY, day);
+        scheduleNextDailyUpdateCheck();
+
+        if (changed) window.location.reload();
+    } catch (_) {
+        // Retry on the next online event or page visit; keep using the current cache.
+    }
+}
+window.finwiseCheckOfflineUpdates = checkOfflineUpdatesOnceDaily;
+if ('serviceWorker' in navigator) {
+    checkOfflineUpdatesOnceDaily();
+    window.addEventListener('online', checkOfflineUpdatesOnceDaily);
+}
 window.finwisePushLinkedUsers = window.finwisePushLinkedUsers || new Set();
 function decodePushKey(value) {
     const normalized = value.replace(/-/g, '+').replace(/_/g, '/');
