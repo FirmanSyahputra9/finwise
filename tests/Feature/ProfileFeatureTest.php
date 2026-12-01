@@ -52,6 +52,9 @@ it('shows selectable click effects, particle counts, and colors in profile appea
 
     $this->get(route('profile'))
         ->assertOk()
+        ->assertSee('aria-label="'.__('ui.light').'"', false)
+        ->assertSee('aria-label="'.__('ui.dark').'"', false)
+        ->assertSee('aria-label="'.__('ui.pattern_none').'"', false)
         ->assertSee('data-sparkle-setting="type"', false)
         ->assertSee('data-screen-scroll', false)
         ->assertSee('data-screen-hero', false)

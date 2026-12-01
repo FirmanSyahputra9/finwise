@@ -80,8 +80,8 @@
                 <div class="card-3d flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-mint px-4 py-3">
                     <p class="text-sm font-medium text-dark">{{ __('ui.theme') }}</p>
                     <div class="flex gap-2" role="group" aria-label="{{ __('ui.theme') }}">
-                        <button type="button" class="appearance-choice" x-bind:aria-pressed="appearance.theme === 'light'" x-on:click="appearance.theme = 'light'; saveAppearance()">{{ __('ui.light') }}</button>
-                        <button type="button" class="appearance-choice" x-bind:aria-pressed="appearance.theme === 'dark'" x-on:click="appearance.theme = 'dark'; saveAppearance()">{{ __('ui.dark') }}</button>
+                        <button type="button" class="appearance-choice grid size-9 place-items-center p-0" aria-label="{{ __('ui.light') }}" title="{{ __('ui.light') }}" x-bind:aria-pressed="appearance.theme === 'light'" x-on:click="appearance.theme = 'light'; saveAppearance()"><x-icon name="sun" class="size-4" /></button>
+                        <button type="button" class="appearance-choice grid size-9 place-items-center p-0" aria-label="{{ __('ui.dark') }}" title="{{ __('ui.dark') }}" x-bind:aria-pressed="appearance.theme === 'dark'" x-on:click="appearance.theme = 'dark'; saveAppearance()"><x-icon name="moon" class="size-4" /></button>
                     </div>
                 </div>
                 <div class="card-3d flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-mint px-4 py-3">
@@ -95,7 +95,7 @@
                 <div class="card-3d flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-mint px-4 py-3">
                     <p class="text-sm font-medium text-dark">{{ __('ui.pattern') }}</p>
                     <div class="flex flex-wrap gap-2" role="group" aria-label="{{ __('ui.pattern') }}">
-                        <button type="button" class="appearance-choice" x-bind:aria-pressed="appearance.pattern === 'none'" x-on:click="appearance.pattern = 'none'; saveAppearance()">{{ __('ui.pattern_none') }}</button>
+                        <button type="button" class="appearance-choice grid size-9 place-items-center p-0" aria-label="{{ __('ui.pattern_none') }}" title="{{ __('ui.pattern_none') }}" x-bind:aria-pressed="appearance.pattern === 'none'" x-on:click="appearance.pattern = 'none'; saveAppearance()"><x-icon name="image-off" class="size-4" /></button>
                         <button type="button" class="appearance-choice flex items-center gap-2" x-bind:aria-pressed="appearance.pattern === 'fuzzy-duck-40'" x-on:click="appearance.pattern = 'fuzzy-duck-40'; saveAppearance()"><span aria-hidden="true" class="pattern-fuzzy-duck-40 size-7 rounded-md"></span>{{ __('ui.pattern_fuzzy_duck') }}</button>
                         <button type="button" class="appearance-choice flex items-center gap-2" x-bind:aria-pressed="appearance.pattern === 'rare-snake-68'" x-on:click="appearance.pattern = 'rare-snake-68'; saveAppearance()"><span aria-hidden="true" class="pattern-rare-snake-68 size-7 rounded-md"></span>{{ __('ui.pattern_rare_snake') }}</button>
                     </div>

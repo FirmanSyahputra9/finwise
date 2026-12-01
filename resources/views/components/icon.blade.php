@@ -40,6 +40,9 @@
         'close' => 'M18 6 6 18M6 6l12 12',
         'chevron-down' => 'm6 9 6 6 6-6',
         'calendar' => 'M8 2v4m8-4v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14H3V6a2 2 0 0 1 2-2z',
+        'sun' => 'M12 3v2m0 14v2M5.64 5.64l1.42 1.42m9.88 9.88 1.42 1.42M3 12h2m14 0h2M5.64 18.36l1.42-1.42m9.88-9.88 1.42-1.42M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0z',
+        'moon' => 'M20.9 13A9 9 0 0 1 11 3.1 9 9 0 1 0 20.9 13z',
+        'image-off' => 'M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9 5h10a2 2 0 0 1 2 2v10M5 5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10',
     ];
 @endphp
 <svg {{ $attributes }} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

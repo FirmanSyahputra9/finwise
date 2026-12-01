@@ -10,6 +10,9 @@ it('shows the public landing page and registered user count', function () {
     $this->get(route('home'))
         ->assertOk()
         ->assertSee(__('ui.landing_headline'))
+        ->assertSee('aria-label="'.__('ui.light').'"', false)
+        ->assertSee('aria-label="'.__('ui.dark').'"', false)
+        ->assertSee('aria-label="'.__('ui.pattern_none').'"', false)
         ->assertSee('3')
         ->assertSee(route('register'));
 });

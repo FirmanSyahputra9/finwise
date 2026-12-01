@@ -29,6 +29,7 @@ finWise menyatukan pencatatan pemasukan, pengeluaran, transfer, anggaran, dan ta
 
 | Fitur | Yang bisa dilakukan |
 |---|---|
+| Halaman landing | Pengunjung dapat masuk dari header dan membuat akun melalui tombol ajakan di halaman. |
 | Transaksi | Catat pemasukan, pengeluaran, dan transfer antarakun. Cari serta filter riwayat. |
 | Analisis | Lihat tren batang atau garis, maupun komposisi kategori. Pilih jenis grafik di Profil. |
 | Rencana keuangan | Kelola anggaran kategori dan pantau target simpanan. |
