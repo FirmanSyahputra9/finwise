@@ -46,6 +46,17 @@ function bindLandingDrawer() {
     const closeIcon = opener.querySelector('[data-landing-close-icon]');
     let previousOverflow = '';
     let closeTimer = null;
+    let idleTimer = null;
+    const wake = () => {
+        window.clearTimeout(idleTimer);
+        opener.classList.remove('is-idle');
+    };
+    const scheduleIdle = () => {
+        window.clearTimeout(idleTimer);
+        idleTimer = window.setTimeout(() => {
+            if (drawer.hidden && !opener.matches(':hover, :focus-visible')) opener.classList.add('is-idle');
+        }, 250);
+    };
     const close = () => {
         drawer.classList.remove('is-open');
         opener.setAttribute('aria-expanded', 'false');
@@ -57,8 +68,16 @@ function bindLandingDrawer() {
         window.clearTimeout(closeTimer);
         closeTimer = window.setTimeout(() => { drawer.hidden = true; }, 220);
         opener.focus({ preventScroll: true });
+        scheduleIdle();
     };
+    opener.addEventListener('pointerenter', wake);
+    opener.addEventListener('pointerleave', scheduleIdle);
+    opener.addEventListener('focus', wake);
+    opener.addEventListener('blur', scheduleIdle);
+    opener.addEventListener('touchstart', wake, { passive: true });
+    opener.addEventListener('touchend', scheduleIdle, { passive: true });
     opener.addEventListener('click', () => {
+        wake();
         if (!drawer.hidden && drawer.classList.contains('is-open')) {
             close();
             return;
@@ -74,7 +93,7 @@ function bindLandingDrawer() {
         closeIcon?.classList.remove('hidden');
         requestAnimationFrame(() => {
             drawer.classList.add('is-open');
-            drawer.querySelector('[data-landing-drawer-close]')?.focus({ preventScroll: true });
+            (panel.querySelector('select, button, a[href]') || panel).focus({ preventScroll: true });
         });
     });
     drawer.querySelectorAll('[data-landing-drawer-close]').forEach((button) => button.addEventListener('click', close));
@@ -98,6 +117,7 @@ function bindLandingDrawer() {
             first.focus();
         }
     });
+    scheduleIdle();
 }
 
 function bindLandingMotion() {

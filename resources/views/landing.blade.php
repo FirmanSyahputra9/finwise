@@ -22,8 +22,8 @@
     @livewireStyles
 </head>
 <body class="landing-page min-h-dvh bg-slate-200 font-poppins text-[#12342e]">
-    <div class="app-shell landing-shell relative mx-auto min-h-dvh w-[min(100dvw,430px)] bg-main shadow-xl">
-    <main class="min-h-dvh px-5 py-5">
+    <div class="app-shell landing-shell relative mx-auto min-h-dvh w-full max-w-[430px] bg-main shadow-xl">
+    <main class="min-h-dvh w-full px-5 py-5">
         <header data-screen-header class="sticky top-0 z-50 -mx-5 flex items-center justify-between border-b border-[#cfe2d9]/70 bg-[#eaf6f1]/90 px-5 py-3 text-[#12342e] shadow-sm backdrop-blur-xl">
             <a href="{{ route('home') }}" class="flex items-center gap-2 text-lg font-bold" aria-label="finWise">
                 <img src="{{ asset('icons/finwise.svg') }}" alt="" class="size-9">
@@ -31,7 +31,7 @@
             </a>
             <nav class="flex items-center gap-2">
                 @auth
-                    <a href="{{ route('dashboard') }}" class="rounded-full bg-[#116b56] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0d5747]">{{ __('ui.landing_dashboard') }}</a>
+                    <a href="{{ route('dashboard') }}" aria-label="{{ __('ui.landing_dashboard') }}" title="{{ __('ui.landing_dashboard') }}" class="grid size-10 place-items-center rounded-full bg-[#116b56] text-white hover:bg-[#0d5747]"><x-icon name="home" class="size-5" /></a>
                 @else
                     <a href="{{ route('login') }}" class="rounded-full px-4 py-2 text-sm font-semibold hover:bg-white/70">{{ __('ui.login') }}</a>
                     <a href="{{ route('register') }}" class="rounded-full bg-[#116b56] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0d5747]">{{ __('ui.register') }}</a>
@@ -43,7 +43,6 @@
             <aside class="landing-drawer-panel absolute inset-y-0 left-0 flex w-[min(340px,88vw)] flex-col p-5 shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="landing-settings-title" tabindex="-1">
                 <div class="mb-5 flex items-center justify-between gap-3">
                     <h2 id="landing-settings-title" class="text-lg font-semibold text-dark">{{ __('ui.appearance_settings') }}</h2>
-                    <button type="button" data-landing-drawer-close class="landing-drawer-close grid size-10 place-items-center rounded-full border border-dark/10" aria-label="{{ __('ui.close') }}"><x-icon name="close" class="size-5" /></button>
                 </div>
                 <div class="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
                     <div class="border-b border-dark/10 pb-3">@livewire('landing-language')</div>
