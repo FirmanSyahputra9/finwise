@@ -28,7 +28,7 @@
                 <p class="mt-2 text-center text-sm text-dark/60">{{ __('ui.sudoku_subtitle') }}</p>
                 <button type="button" wire:click="showDifficulty" class="btn mt-5 w-full">{{ __('ui.sudoku_start') }}</button>
                 @if ($game?->status === 'playing')
-                    <button type="button" wire:click="resumeGame" class="mt-2 w-full rounded-full bg-[#0e3e3e] px-4 py-3 text-sm font-semibold text-white shadow-md transition hover:bg-[#155653]">{{ __('ui.sudoku_resume') }} · {{ __('ui.sudoku_'.$game->difficulty) }}</button>
+                    <button type="button" wire:click="resumeGame" class="sudoku-resume-button mt-2 w-full rounded-full px-4 py-3 text-sm font-semibold shadow-md transition">{{ __('ui.sudoku_resume') }} · {{ __('ui.sudoku_'.$game->difficulty) }}</button>
                 @elseif ($game?->status === 'completed')
                     <p class="mt-3 text-center text-xs text-dark/60">{{ __('ui.sudoku_your_score') }}: <strong class="text-dark">{{ number_format($game->score) }}</strong></p>
                 @endif

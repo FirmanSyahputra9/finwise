@@ -20,7 +20,7 @@
                         <p class="mt-1 text-xs text-dark/60">{{ __('ui.photo_crop_hint') }}</p>
                         <canvas data-photo-crop-canvas width="280" height="280" class="mx-auto mt-4 touch-none rounded-2xl"></canvas>
                         <label class="mt-4 block text-sm text-dark">{{ __('ui.photo_zoom') }}
-                            <input data-photo-crop-zoom type="range" min="1" max="3" step="0.01" value="1" class="mt-2 w-full">
+                            <input id="photo-crop-zoom" name="photo_zoom" data-photo-crop-zoom type="range" min="1" max="3" step="0.01" value="1" class="mt-2 w-full">
                         </label>
                         <div class="mt-5 flex gap-3">
                             <button type="button" data-photo-crop-cancel class="btn-soft flex-1">{{ __('ui.cancel') }}</button>
@@ -68,7 +68,7 @@
             </div>
             <div class="mt-3">
                 <label class="card-3d block rounded-2xl bg-mint p-3 text-sm font-medium text-dark">{{ __('ui.language') }}
-                    <select wire:model.live="language" class="field mt-1" aria-label="{{ __('ui.language') }}">
+                    <select id="profile-language" name="language" wire:model.live="language" class="field mt-1" aria-label="{{ __('ui.language') }}">
                         <option value="id">Indonesia</option>
                         <option value="en">English</option>
                         <option value="ja">Japanese</option>

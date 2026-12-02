@@ -31,8 +31,8 @@
             <section class="card-3d mt-6 rounded-2xl bg-white/70 p-4">
                 <h2 class="font-semibold">{{ __('ui.transactions_for') }} {{ $selectedCategoryName }}</h2>
                 <div class="mt-3 grid grid-cols-2 gap-2">
-                    <select wire:model.live="typeFilter" class="transaction-control text-sm"><option value="">{{ __('ui.all_types') }}</option><option value="income">{{ __('ui.income') }}</option><option value="expense">{{ __('ui.expense') }}</option></select>
-                    <span></span><input type="date" wire:model.live="dateFrom" class="transaction-control text-sm" aria-label="{{ __('ui.from_date') }}"><input type="date" wire:model.live="dateTo" class="transaction-control text-sm" aria-label="{{ __('ui.to_date') }}">
+                    <select id="category-transaction-type" name="type_filter" wire:model.live="typeFilter" class="transaction-control text-sm"><option value="">{{ __('ui.all_types') }}</option><option value="income">{{ __('ui.income') }}</option><option value="expense">{{ __('ui.expense') }}</option></select>
+                    <span></span><input id="category-date-from" name="date_from" type="date" wire:model.live="dateFrom" class="transaction-control text-sm" aria-label="{{ __('ui.from_date') }}"><input id="category-date-to" name="date_to" type="date" wire:model.live="dateTo" class="transaction-control text-sm" aria-label="{{ __('ui.to_date') }}">
                 </div>
                 <ul class="mt-3 divide-y divide-dark/10">@forelse ($transactions as $transaction)<li class="flex justify-between gap-2 py-2 text-sm"><span class="min-w-0"><x-date-label :date="$transaction->date" /> · {{ $transaction->account->name }}</span><strong data-fit-amount class="max-w-[52%] text-right">{{ $transaction->type->value === 'income' ? '+' : '-' }}{{ \App\Support\Money::rp($transaction->amount) }}</strong></li>@empty<li class="py-3 text-sm text-dark/60">{{ __('ui.no_transactions_filter') }}</li>@endforelse</ul>
             </section>

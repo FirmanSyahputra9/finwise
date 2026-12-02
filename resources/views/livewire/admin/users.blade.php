@@ -12,8 +12,8 @@
         @if ($creating || $editingUserId)
             <form wire:submit="save" class="card-3d space-y-3 rounded-2xl bg-white p-4">
                 <h2 class="flex items-center gap-2 font-semibold"><x-icon name="{{ $creating ? 'user-plus' : 'edit' }}" class="size-4 text-nav" />{{ $creating ? __('ui.admin_user_create') : __('ui.admin_user_edit') }}</h2>
-                <label class="block text-sm">{{ __('ui.name') }}<input wire:model="name" class="field mt-1 w-full">@error('name')<span class="text-xs text-red-600">{{ $message }}</span>@enderror</label>
-                <label class="block text-sm">{{ __('ui.email') }}<input type="email" wire:model="email" class="field mt-1 w-full">@error('email')<span class="text-xs text-red-600">{{ $message }}</span>@enderror</label>
+                <label class="block text-sm">{{ __('ui.name') }}<input id="admin-edit-name" name="name" wire:model="name" class="field mt-1 w-full">@error('name')<span class="text-xs text-red-600">{{ $message }}</span>@enderror</label>
+                <label class="block text-sm">{{ __('ui.email') }}<input id="admin-edit-email" name="email" type="email" wire:model="email" class="field mt-1 w-full">@error('email')<span class="text-xs text-red-600">{{ $message }}</span>@enderror</label>
                 <div class="block text-sm"><label for="admin-user-password">{{ __('ui.admin_user_password') }}</label><x-password-input id="admin-user-password" wire:model="password" autocomplete="new-password" class="field mt-1 w-full" />@error('password')<span class="text-xs text-red-600">{{ $message }}</span>@enderror</div>
                 <div class="block text-sm"><label for="admin-user-password-confirmation">{{ __('ui.admin_user_password_confirmation') }}</label><x-password-input id="admin-user-password-confirmation" wire:model="passwordConfirmation" autocomplete="new-password" class="field mt-1 w-full" />@error('passwordConfirmation')<span class="text-xs text-red-600">{{ $message }}</span>@enderror</div>
                 @if ($editingUserId)<p class="text-xs text-dark/60">{{ __('ui.admin_user_password_hint') }}</p>@endif

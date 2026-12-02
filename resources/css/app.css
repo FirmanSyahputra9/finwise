@@ -572,7 +572,16 @@ html[data-theme="dark"] input:not(.transaction-amount):not([type="checkbox"]):no
 html[data-theme="dark"] select,
 html[data-theme="dark"] textarea {
     border: 1px solid rgb(195 215 219 / 30%);
+    background-color: #17252a;
+    color: #e5eff0;
+    caret-color: #e5eff0;
 }
+html[data-theme="dark"] .transaction-amount { color: #e5eff0; caret-color: #e5eff0; }
+html[data-theme="dark"] .field::placeholder,
+html[data-theme="dark"] .transaction-control::placeholder,
+html[data-theme="dark"] input:not(.transaction-amount):not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="range"])::placeholder,
+html[data-theme="dark"] textarea::placeholder { color: #9baeb2; opacity: 1; }
+html[data-theme="dark"] .transaction-amount::placeholder { color: #9baeb2; opacity: 1; }
 html[data-theme="dark"] #bottom-navigation {
     border: 1px solid rgb(195 215 219 / 38%);
     border-bottom: 0;
@@ -658,6 +667,15 @@ html[data-theme="light"] .game-mode-shell > header .text-white\/80 { color: colo
 html[data-theme="light"] .game-mode-shell > header .border-white\/20 { border-color: color-mix(in srgb, var(--color-ink) 18%, transparent); }
 .game-panel { background: rgb(255 255 255 / 96%); color: var(--color-ink); box-shadow: 0 18px 45px rgb(0 0 0 / 18%); }
 html[data-theme="dark"] .game-panel { background: #1a292e; color: #e5eff0; box-shadow: 0 18px 45px rgb(0 0 0 / 42%); }
+.chat-retention-control { color: #0e3e3e; }
+html[data-theme="dark"] .chat-retention-control { border-color: #91a9ad; background-color: #1b292e; color: #f1fff3; }
+html[data-theme="dark"] .chat-retention-options { border-color: #71868a; background-color: #1a292e; }
+html[data-theme="dark"] .chat-retention-option { color: #e5eff0; }
+html[data-theme="dark"] .chat-retention-option:hover,
+html[data-theme="dark"] .chat-retention-option[aria-selected="true"] { background-color: #b9efdf; color: #0b3530; }
+.sudoku-resume-button { border: 1px solid #0b3530; background-color: #b9efdf; color: #0b3530; }
+.sudoku-resume-button:hover { background-color: #9fe4ce; }
+.sudoku-resume-button:focus-visible { outline: 3px solid #0b6860; outline-offset: 3px; }
 .game-bottom-nav { border-top: 1px solid rgb(255 255 255 / 14%); background: rgb(5 21 27 / 94%); backdrop-filter: blur(16px); }
 html[data-theme="light"] .game-bottom-nav { border-color: rgb(14 62 62 / 12%); background: rgb(255 255 255 / 92%); }
 .game-nav-item { display: inline-flex; min-height: 40px; align-items: center; justify-content: center; border-radius: 9999px; padding: .5rem .85rem; color: rgb(239 248 246 / 84%); font-size: .75rem; font-weight: 600; }

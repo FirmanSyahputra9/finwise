@@ -25,7 +25,7 @@
                     <h2 class="text-sm font-semibold text-dark">{{ __('ui.chat_connect_title') }}</h2>
                     <p class="mt-1 text-xs leading-relaxed text-dark/60">{{ __('ui.chat_connect_hint') }}</p>
                     <form wire:submit="connect" class="mt-3 space-y-2">
-                        <input wire:model="accountId" type="text" inputmode="numeric" maxlength="20" class="field" placeholder="{{ __('ui.chat_account_placeholder') }}" autocomplete="off">
+                        <input id="chat-account-id" name="account_id" wire:model="accountId" type="text" inputmode="numeric" maxlength="20" class="field" placeholder="{{ __('ui.chat_account_placeholder') }}" autocomplete="off">
                         <button class="btn inline-flex w-full items-center justify-center gap-2 px-4"><span wire:loading wire:target="connect" class="app-spinner"></span>{{ __('ui.chat_connect') }}</button>
                     </form>
                     @error('accountId') <p class="mt-2 text-xs text-red-600">{{ $message }}</p> @enderror
@@ -52,7 +52,7 @@
                 <section class="card-3d rounded-2xl bg-white p-4">
                     <h2 class="text-sm font-semibold text-dark">{{ __('ui.chat_group_create') }}</h2>
                     <form wire:submit="createGroup" class="mt-3 space-y-3">
-                        <input wire:model="groupName" maxlength="80" class="field" placeholder="{{ __('ui.chat_group_name') }}">
+                        <input id="chat-group-name" name="group_name" wire:model="groupName" maxlength="80" class="field" placeholder="{{ __('ui.chat_group_name') }}">
                         <div class="max-h-48 space-y-1 overflow-y-auto rounded-2xl bg-light p-2">
                             <p class="px-2 py-1 text-xs font-medium text-dark/60">{{ __('ui.chat_group_invite_hint') }} ({{ count($selectedInviteIds) }})</p>
                             @forelse ($filteredConnectedUsers as $invitePerson)
