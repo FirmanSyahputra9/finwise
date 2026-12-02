@@ -47,6 +47,34 @@ it('shows the device zoom lock switch in appearance settings', function () {
         ->assertSee('disableZoom: true', false);
 });
 
+it('groups appearance controls without removing any settings', function () {
+    $this->actingAs(User::factory()->create())
+        ->get(route('profile'))
+        ->assertOk()
+        ->assertSee(__('ui.appearance_colors'))
+        ->assertSee(__('ui.appearance_text'))
+        ->assertSee(__('ui.appearance_controls'))
+        ->assertSee(__('ui.appearance_mascot'))
+        ->assertSee('appearanceGroup: null', false)
+        ->assertSee("appearanceGroup === 'colors'", false)
+        ->assertSee("appearanceGroup === 'text'", false)
+        ->assertSee("appearanceGroup === 'controls'", false)
+        ->assertSee("appearanceGroup === 'mascot'", false)
+        ->assertSee(__('ui.theme'))
+        ->assertSee(__('ui.accent'))
+        ->assertSee(__('ui.pattern'))
+        ->assertSee(__('ui.text_color'))
+        ->assertSee(__('ui.font'))
+        ->assertSee(__('ui.font_size'))
+        ->assertSee(__('ui.analysis_chart'))
+        ->assertSee(__('ui.disable_zoom'))
+        ->assertSee(__('ui.cat_color'))
+        ->assertSee(__('ui.ball_color'))
+        ->assertSee(__('ui.sparkle_style'))
+        ->assertSee(__('ui.sparkle_count'))
+        ->assertSee(__('ui.sparkle_color'));
+});
+
 it('shows selectable click effects, particle counts, and colors in profile appearance settings', function () {
     $this->actingAs(User::factory()->create());
 

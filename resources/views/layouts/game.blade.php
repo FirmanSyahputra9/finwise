@@ -77,9 +77,10 @@
 <body class="min-h-dvh bg-slate-200 font-poppins">
     <div class="app-shell relative mx-auto min-h-dvh max-w-[430px] bg-main shadow-xl">
     <div id="game-loading-screen" class="game-loading-screen" role="status" aria-live="polite">
-        <span class="game-loader-spinner" aria-hidden="true"></span>
-        <p class="mt-4 text-sm font-medium">{{ __('ui.sudoku_loading') }}</p>
+        <x-game.loader />
+        <span class="sr-only">{{ __('ui.sudoku_loading') }}</span>
     </div>
+    <audio id="game-loading-audio" src="{{ asset('games/audio/game-loader-sound.mp4') }}" preload="auto" playsinline aria-hidden="true" tabindex="-1"></audio>
 
     {{ $slot }}
 
@@ -100,13 +101,54 @@
     <script>
         (() => {
             const splash = document.getElementById('game-loading-screen');
-            if (splash) {
-                const hide = () => {
-                    splash.classList.add('game-loading-screen-hidden');
-                    window.setTimeout(() => splash.remove(), 250);
-                };
-                window.addEventListener('load', hide, { once: true });
-                window.setTimeout(hide, 5000);
+            if (!splash) return;
+
+            const audio = document.getElementById('game-loading-audio');
+            let pageReady = document.readyState === 'complete';
+            let audioDone = !audio;
+            let fallbackScheduled = false;
+            let hidden = false;
+            const hide = () => {
+                if (hidden) return;
+                hidden = true;
+                splash.classList.add('game-loading-screen-hidden');
+                window.setTimeout(() => splash.remove(), 250);
+            };
+            const hideWhenReady = () => {
+                if (pageReady && audioDone) hide();
+            };
+            window.setTimeout(hide, 12000);
+
+            const finishAfterTrackDuration = () => {
+                if (fallbackScheduled || audioDone) return;
+                fallbackScheduled = true;
+                const duration = Number.isFinite(audio?.duration) && audio.duration > 0 ? audio.duration : 3.2;
+                window.setTimeout(() => {
+                    audioDone = true;
+                    hideWhenReady();
+                }, duration * 1000 + 100);
+            };
+
+            if (!pageReady) {
+                window.addEventListener('load', () => {
+                    pageReady = true;
+                    hideWhenReady();
+                }, { once: true });
+            }
+
+            if (audio) {
+                audio.addEventListener('ended', () => {
+                    audioDone = true;
+                    hideWhenReady();
+                }, { once: true });
+                audio.addEventListener('error', finishAfterTrackDuration, { once: true });
+
+                try {
+                    const playback = audio.play();
+                    if (playback && typeof playback.catch === 'function') playback.catch(finishAfterTrackDuration);
+                } catch (_) {
+                    finishAfterTrackDuration();
+                }
             }
 
         })();

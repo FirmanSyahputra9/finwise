@@ -4,54 +4,72 @@
     <section class="mx-auto flex h-full min-h-0 w-full max-w-[430px] flex-col overflow-hidden bg-white" role="region" aria-label="{{ $group?->name ?? $person?->name }}">
         <header class="flex shrink-0 items-center gap-3 border-b border-dark/10 bg-white px-4 py-3">
             <a href="{{ route('chat') }}" wire:navigate aria-label="{{ __('ui.close') }}" class="grid size-10 shrink-0 place-items-center rounded-full bg-light text-dark"><x-icon name="back" class="size-5" /></a>
-            @if ($group)
-                <span class="grid size-11 shrink-0 place-items-center rounded-full bg-dark font-semibold text-mint">{{ mb_strtoupper(mb_substr($group->name, 0, 1)) }}</span>
-            @else
-                <span class="grid size-11 shrink-0 place-items-center overflow-hidden rounded-full bg-sky font-semibold text-white">@if ($person?->profile_photo_path)<img src="{{ Storage::disk('public')->url($person->profile_photo_path) }}" alt="" class="h-full w-full object-cover">@else{{ mb_strtoupper(mb_substr($person?->name ?? '?', 0, 1)) }}@endif</span>
-            @endif
-            <div class="min-w-0 flex-1"><h2 class="truncate font-semibold text-dark">{{ $group?->name ?? $person?->name }}</h2>
-                <p class="text-[11px] text-dark/50">{{ $group ? $group->members->count().' '.__('ui.chat_group_members_short') : __('ui.chat_text_only') }}</p></div>
-            @if ($group && $isGroupAdmin)
-                <button type="button" wire:click="deleteGroup({{ $group->id }})" data-confirm="{{ __('ui.chat_group_delete_confirm') }}" aria-label="{{ __('ui.chat_group_delete') }}" class="grid size-9 shrink-0 place-items-center rounded-full bg-red-100 text-red-700"><x-icon name="trash" class="size-4" /></button>
-            @elseif ($connection)
+            <button type="button" wire:click="openContactInfo" aria-label="{{ __('ui.chat_contact_info') }}" class="flex min-w-0 flex-1 items-center gap-3 rounded-xl text-left">
+                @if ($group)
+                    <span class="grid size-11 shrink-0 place-items-center rounded-full bg-dark font-semibold text-mint">{{ mb_strtoupper(mb_substr($group->name, 0, 1)) }}</span>
+                @else
+                    <span class="grid size-11 shrink-0 place-items-center overflow-hidden rounded-full bg-sky font-semibold text-white">@if ($person?->profile_photo_path)<img src="{{ Storage::disk('public')->url($person->profile_photo_path) }}" alt="" class="h-full w-full object-cover">@else{{ mb_strtoupper(mb_substr($person?->name ?? '?', 0, 1)) }}@endif</span>
+                @endif
+                <span class="min-w-0 flex-1"><span class="block truncate font-semibold text-dark">{{ $group?->name ?? $person?->name }}</span><span class="block text-[11px] text-dark/50">{{ $group ? $group->members->count().' '.__('ui.chat_group_members_short') : __('ui.chat_text_only') }}</span></span>
+            </button>
+            @if ($connection)
                 <button type="button" data-voice-call-start data-start-url="{{ route('chat.calls.start', $connection->id) }}" data-remote-name="{{ $person?->name }}" aria-label="{{ __('ui.chat_call_start') }}" title="{{ __('ui.chat_call_start') }}" class="grid size-9 shrink-0 place-items-center rounded-full bg-light text-nav">☎</button>
-                <button type="button" wire:click="disconnect({{ $connection->id }})" data-confirm="{{ __('ui.chat_disconnect_confirm') }}" aria-label="{{ __('ui.chat_disconnect') }}" title="{{ __('ui.chat_disconnect') }}" class="grid size-9 shrink-0 place-items-center rounded-full bg-red-100 text-red-700"><img src="{{ asset('icons/chat-disconnected.svg') }}" alt="" class="size-5" /></button>
             @endif
         </header>
 
-        @if ($group && $isGroupAdmin)
-            <details class="max-h-40 shrink-0 overflow-y-auto border-b border-dark/10 bg-white px-4 py-2">
-                <summary class="cursor-pointer text-xs font-medium text-nav">{{ __('ui.chat_group_manage') }}</summary>
-                @error('groupMembers')<p class="mt-2 text-xs text-red-600">{{ $message }}</p>@enderror
-                <form wire:submit="inviteToGroup({{ $group->id }})" class="mt-2 flex gap-2">
-                    <select wire:model="inviteUserId" class="field min-w-0 flex-1"><option value="">{{ __('ui.chat_group_choose_invite') }}</option>@foreach ($inviteableUsers as $inviteablePerson)<option value="{{ $inviteablePerson->id }}">{{ $inviteablePerson->name }}</option>@endforeach</select>
-                    <button class="btn shrink-0 px-3">{{ __('ui.chat_group_invite') }}</button>
-                </form>
-                @error('inviteUserId')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
-                <ul class="mt-2 max-h-28 space-y-1 overflow-y-auto">
-                    @foreach ($group->members as $member)
-                        <li wire:key="group-member-{{ $group->id }}-{{ $member->id }}" class="flex items-center justify-between gap-2 text-xs"><span class="truncate">{{ $member->name }} @if ($member->pivot->role === 'admin') · {{ __('ui.chat_group_admin') }} @endif</span>@if ($member->id !== auth()->id() || $group->members->where('pivot.role', 'admin')->count() > 1)<button type="button" wire:click="removeGroupMember({{ $group->id }}, {{ $member->id }})" data-confirm="{{ __('ui.chat_group_remove_confirm') }}" class="text-red-600">{{ __('ui.chat_group_remove') }}</button>@endif</li>
-                    @endforeach
-                </ul>
-            </details>
-        @endif
-
-        @if ($connection || ($group && $isGroupAdmin))
-            <details class="shrink-0 border-b border-dark/10 px-4 py-2">
-                <summary class="cursor-pointer text-xs font-medium text-nav">{{ __('ui.chat_retention') }} · {{ __('ui.chat_retention_days', ['days' => $connection?->retention_days ?? $group?->retention_days ?? 30]) }}</summary>
-                <div x-data="{ open: false }" x-on:keydown.escape.window="open = false" x-on:click.outside="open = false" class="relative mt-2">
-                    <span class="text-xs text-dark/70">{{ __('ui.chat_retention_label') }}</span>
-                    @php($currentRetentionDays = $connection?->retention_days ?? $group?->retention_days ?? 30)
-                    <button type="button" x-on:click="open = !open" aria-haspopup="listbox" x-bind:aria-expanded="open.toString()" class="field mt-1 flex h-8 min-h-0 w-full max-w-36 items-center justify-between px-3 py-1 text-left text-xs"><span>{{ __('ui.chat_retention_days', ['days' => $currentRetentionDays]) }}</span><x-icon name="chevron-down" class="size-3.5" /></button>
-                    <div x-cloak x-show="open" role="listbox" class="absolute inset-x-0 top-full z-30 mt-1 max-h-[7.5rem] overflow-y-auto overscroll-contain rounded-xl border border-dark/10 bg-white p-1 shadow-lg">
-                        @foreach ([1, 3, 5, 7, 15, 30] as $days)
-                            <button type="button" role="option" aria-selected="{{ $currentRetentionDays === $days ? 'true' : 'false' }}" wire:click="updateRetentionDays({{ $days }})" x-on:click="open = false" class="block w-full rounded-lg px-3 py-1.5 text-left text-xs hover:bg-light {{ $currentRetentionDays === $days ? 'bg-light font-semibold text-nav' : 'text-dark' }}">{{ __('ui.chat_retention_days', ['days' => $days]) }}</button>
-                        @endforeach
+        @if ($contactInfoOpen)
+            <div class="fixed inset-y-0 left-1/2 z-[70] flex w-full max-w-[430px] -translate-x-1/2 items-end bg-black/45" role="dialog" aria-modal="true" aria-label="{{ __('ui.chat_contact_info') }}" wire:click.self="closeContactInfo">
+                <section class="max-h-[88dvh] w-full overflow-y-auto rounded-t-3xl bg-white pb-[env(safe-area-inset-bottom)] shadow-2xl">
+                    <header class="flex items-center justify-between border-b border-dark/10 px-5 py-4"><h2 class="font-semibold text-dark">{{ __('ui.chat_contact_info') }}</h2><button type="button" wire:click="closeContactInfo" aria-label="{{ __('ui.close') }}" class="grid size-9 place-items-center rounded-full bg-light text-dark"><x-icon name="close" class="size-4" /></button></header>
+                    <div class="flex flex-col items-center border-b border-dark/10 px-5 py-6 text-center">
+                        @if ($group)
+                            <span class="mb-3 grid size-20 place-items-center rounded-full bg-dark text-2xl font-semibold text-mint">{{ mb_strtoupper(mb_substr($group->name, 0, 1)) }}</span>
+                        @else
+                            <span class="mb-3 grid size-20 place-items-center overflow-hidden rounded-full bg-sky text-2xl font-semibold text-white">@if ($person?->profile_photo_path)<img src="{{ Storage::disk('public')->url($person->profile_photo_path) }}" alt="" class="h-full w-full object-cover">@else{{ mb_strtoupper(mb_substr($person?->name ?? '?', 0, 1)) }}@endif</span>
+                        @endif
+                        <h3 class="text-lg font-semibold text-dark">{{ $group?->name ?? $person?->name }}</h3>
+                        <p class="mt-1 text-sm text-dark/60">{{ $group ? $group->members->count().' '.__('ui.chat_group_members_short') : __('ui.chat_text_only') }}</p>
                     </div>
-                </div>
-            </details>
+                    @if ($group)
+                        <section class="border-b border-dark/10 px-5 py-4">
+                            <h3 class="font-semibold text-dark">{{ $isGroupAdmin ? __('ui.chat_group_manage') : __('ui.chat_group_members') }}</h3>
+                            @if ($isGroupAdmin)
+                                @error('groupMembers')<p class="mt-2 text-xs text-red-600">{{ $message }}</p>@enderror
+                                <form wire:submit="inviteToGroup({{ $group->id }})" class="mt-3 flex gap-2">
+                                    <select wire:model="inviteUserId" class="field min-w-0 flex-1"><option value="">{{ __('ui.chat_group_choose_invite') }}</option>@foreach ($inviteableUsers as $inviteablePerson)<option value="{{ $inviteablePerson->id }}">{{ $inviteablePerson->name }}</option>@endforeach</select>
+                                    <button class="btn shrink-0 px-3">{{ __('ui.chat_group_invite') }}</button>
+                                </form>
+                                @error('inviteUserId')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+                            @endif
+                            <ul class="mt-3 space-y-1">
+                                @foreach ($group->members as $member)
+                                    <li wire:key="group-member-{{ $group->id }}-{{ $member->id }}" class="flex items-center justify-between gap-3 rounded-xl px-2 py-2 text-sm"><span class="min-w-0 truncate text-dark">{{ $member->name }} @if ($member->pivot->role === 'admin') <span class="text-xs text-dark/50">· {{ __('ui.chat_group_admin') }}</span> @endif</span>@if ($isGroupAdmin && ($member->id !== auth()->id() || $group->members->where('pivot.role', 'admin')->count() > 1))<button type="button" wire:click="removeGroupMember({{ $group->id }}, {{ $member->id }})" data-confirm="{{ __('ui.chat_group_remove_confirm') }}" class="shrink-0 text-xs font-medium text-red-600">{{ __('ui.chat_group_remove') }}</button>@endif</li>
+                                @endforeach
+                            </ul>
+                        </section>
+                    @endif
+                    @if ($connection || ($group && $isGroupAdmin))
+                        @php($currentRetentionDays = $connection?->retention_days ?? $group?->retention_days ?? 30)
+                        <section class="border-b border-dark/10 px-5 py-4">
+                            <h3 class="font-semibold text-dark">{{ __('ui.chat_retention') }}</h3><p class="mt-1 text-xs text-dark/60">{{ __('ui.chat_retention_label') }}</p>
+                            <div x-data="{ open: false }" x-on:keydown.escape.window="open = false" x-on:click.outside="open = false" class="relative mt-2">
+                                <button type="button" x-on:click="open = !open" aria-haspopup="listbox" x-bind:aria-expanded="open.toString()" class="field flex h-10 min-h-0 w-full items-center justify-between px-3 py-2 text-left text-sm"><span>{{ __('ui.chat_retention_days', ['days' => $currentRetentionDays]) }}</span><x-icon name="chevron-down" class="size-4" /></button>
+                                <div x-cloak x-show="open" role="listbox" class="absolute inset-x-0 top-full z-30 mt-1 max-h-40 overflow-y-auto overscroll-contain rounded-xl border border-dark/10 bg-white p-1 shadow-lg">
+                                    @foreach ([1, 3, 5, 7, 15, 30] as $days)
+                                        <button type="button" role="option" aria-selected="{{ $currentRetentionDays === $days ? 'true' : 'false' }}" wire:click="updateRetentionDays({{ $days }})" x-on:click="open = false" class="block w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-light {{ $currentRetentionDays === $days ? 'bg-light font-semibold text-nav' : 'text-dark' }}">{{ __('ui.chat_retention_days', ['days' => $days]) }}</button>
+                                    @endforeach
+                                </div>
+                            </div>
+                        </section>
+                    @endif
+                    @if ($group && $isGroupAdmin)
+                        <div class="px-5 py-4"><button type="button" wire:click="deleteGroup({{ $group->id }})" data-confirm="{{ __('ui.chat_group_delete_confirm') }}" class="w-full rounded-xl bg-red-50 px-4 py-3 text-left text-sm font-medium text-red-700">{{ __('ui.chat_group_delete') }}</button></div>
+                    @elseif ($connection)
+                        <div class="px-5 py-4"><button type="button" wire:click="disconnect({{ $connection->id }})" data-confirm="{{ __('ui.chat_disconnect_confirm') }}" class="w-full rounded-xl bg-red-50 px-4 py-3 text-left text-sm font-medium text-red-700">{{ __('ui.chat_disconnect') }}</button></div>
+                    @endif
+                </section>
+            </div>
         @endif
-
         <div id="chat-messages" data-chat-user-id="{{ auth()->id() }}" x-data="{}" x-init="if (!$el.querySelector('[data-chat-first-unread]')) requestAnimationFrame(() => { $el.scrollTop = $el.scrollHeight })" class="min-h-0 flex-1 space-y-2 overflow-y-auto px-4 py-3">
             @if ($hasOlderMessages)
                 <div class="py-1 text-center"><button type="button" wire:click="loadOlderMessages" class="rounded-full bg-light px-3 py-1.5 text-xs text-dark/70">{{ __('ui.chat_load_older') }}</button></div>

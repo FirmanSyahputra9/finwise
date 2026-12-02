@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@import './mario.css';
 @source '../views';
 @source '../../app/Livewire';
 
@@ -225,6 +226,8 @@ html[data-theme="dark"] #profile-cat-preview[data-coat="white"], html[data-theme
 .appearance-dot[aria-pressed="true"] { outline: 2px solid var(--color-dark); outline-offset: 2px; }
 .appearance-choice { min-height: 30px; border-radius: 9999px; background: white; padding: 0 .65rem; color: var(--color-dark); font-size: .7rem; font-weight: 500; }
 .appearance-choice[aria-pressed="true"] { background: var(--color-main); color: var(--color-ink); }
+#appearance-settings details > summary .appearance-section-chevron { transition: transform 180ms ease; }
+#appearance-settings details[open] > summary .appearance-section-chevron { transform: rotate(180deg); }
 
 @media (prefers-reduced-motion: reduce) {
     #dashboard-cat * { animation: none !important; }
@@ -661,12 +664,9 @@ html[data-theme="light"] .game-nav-item { color: rgb(14 62 62 / 76%); }
 .game-nav-item[aria-current="page"] { background: rgb(255 255 255 / 12%); color: var(--color-main); }
 .game-nav-item[aria-current="page"]:hover { color: var(--color-main); }
 .game-nav-item:hover { background: rgb(255 255 255 / 9%); color: #fff; }
-.game-loading-screen { position: fixed; inset: 0; z-index: 200; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #071c22; color: #eff8f6; transition: opacity .2s ease; }
+.game-loading-screen { position: absolute; inset: 0; z-index: 200; display: flex; align-items: center; justify-content: center; overflow: hidden; background: #071c22; color: #eff8f6; transition: opacity .25s ease; }
 html[data-theme="light"] .game-loading-screen { background: #f1f7f5; color: var(--color-ink); }
 .game-loading-screen-hidden { pointer-events: none; opacity: 0; }
-.game-loader-spinner { width: 2.5rem; height: 2.5rem; border: 4px solid rgb(255 255 255 / 25%); border-top-color: var(--color-main); border-radius: 9999px; animation: game-spinner .75s linear infinite; }
-html[data-theme="light"] .game-loader-spinner { border-color: rgb(14 62 62 / 18%); border-top-color: var(--color-main); }
-@keyframes game-spinner { to { transform: rotate(360deg); } }
 .chat-composer-action { color: #54656f; }
 .chat-composer-action:hover { background-color: rgb(0 0 0 / 5%); }
 .chat-composer-input { background-color: #fff; color: #111b21; }

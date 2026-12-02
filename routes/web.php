@@ -11,6 +11,7 @@ use App\Livewire\Analysis;
 use App\Livewire\Categories;
 use App\Livewire\Chat;
 use App\Livewire\Dashboard;
+use App\Livewire\Mario;
 use App\Livewire\More;
 use App\Livewire\Profile;
 use App\Livewire\SavingsGoals;
@@ -41,6 +42,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/categories', Categories::class)->name('categories');
     Route::get('/savings-goals', SavingsGoals::class)->name('savings-goals');
     Route::get('/sudoku', Sudoku::class)->name('sudoku');
+    Route::get('/mario', Mario::class)->name('mario');
     Route::get('/profile', Profile::class)->name('profile');
     Route::get('/more', More::class)->name('more');
     Route::get('/admin/users', AdminUsers::class)->name('admin.users');

@@ -1,4 +1,4 @@
-            <div x-data="{ open: false, edit: false, security: false, help: false, appearance: { theme: 'light', accent: 'green', textColor: 'default', font: 'poppins', size: '16', pattern: 'none', analysisChart: 'bar', disableZoom: true }, init() { this.appearance = window.finwiseAppearance.read() }, saveAppearance() { this.appearance = window.finwiseAppearance.save(this.appearance); window.dispatchEvent(new CustomEvent('app-toast', { detail: { message: @js(__('ui.saved')), type: 'success' } })) } }" x-on:profile-updated.window="edit = false" x-on:password-updated.window="security = false">
+            <div x-data="{ open: false, edit: false, security: false, help: false, appearanceGroup: null, appearance: { theme: 'light', accent: 'green', textColor: 'default', font: 'poppins', size: '16', pattern: 'none', analysisChart: 'bar', disableZoom: true }, init() { this.appearance = window.finwiseAppearance.read() }, saveAppearance() { this.appearance = window.finwiseAppearance.save(this.appearance); window.dispatchEvent(new CustomEvent('app-toast', { detail: { message: @js(__('ui.saved')), type: 'success' } })) } }" x-on:profile-updated.window="edit = false" x-on:password-updated.window="security = false">
     <x-screen :title="__('ui.profile')">
         <x-slot:top>
             <div class="mt-6 flex justify-center" data-profile-photo-area>
@@ -66,8 +66,8 @@
                     <g transform="translate(194 182)" class="cat-ball-spin"><circle r="12" class="cat-ball-fill" /><path d="M-9 -4 q9 6 18 0 M-10 3 q10 6 20 0" class="cat-ball-thread" stroke-width="1.8" stroke-linecap="round" fill="none" /><ellipse cx="-3" cy="-7" rx="3" ry="1.5" fill="white" opacity=".4" /></g>
                 </svg>
             </div>
-            <div class="mt-4 space-y-3">
-                <label class="block text-sm font-medium text-dark">{{ __('ui.language') }}
+            <div class="mt-3">
+                <label class="card-3d block rounded-2xl bg-mint p-3 text-sm font-medium text-dark">{{ __('ui.language') }}
                     <select wire:model.live="language" class="field mt-1" aria-label="{{ __('ui.language') }}">
                         <option value="id">Indonesia</option>
                         <option value="en">English</option>
@@ -76,15 +76,18 @@
                     <span class="mt-1 block text-xs text-dark/60">{{ __('ui.language_hint') }}</span>
                 </label>
             </div>
-            <div class="mt-4 space-y-3">
-                <div class="card-3d flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-mint px-4 py-3">
+            <div class="mt-3 space-y-2">
+                <details class="card-3d rounded-2xl bg-mint px-4" x-bind:open="appearanceGroup === 'colors'" x-on:toggle="if ($el.open) appearanceGroup = 'colors'; else if (appearanceGroup === 'colors') appearanceGroup = null">
+                    <summary class="flex cursor-pointer list-none items-center justify-between gap-3 py-3 text-sm font-semibold text-dark"><span>{{ __('ui.appearance_colors') }}</span><x-icon name="chevron-down" class="appearance-section-chevron size-4 text-dark/60" /></summary>
+                    <div class="divide-y divide-dark/10 border-t border-dark/10 px-1">
+                <div class="flex flex-wrap items-center justify-between gap-2 py-3">
                     <p class="text-sm font-medium text-dark">{{ __('ui.theme') }}</p>
                     <div class="flex gap-2" role="group" aria-label="{{ __('ui.theme') }}">
                         <button type="button" class="appearance-choice grid size-9 place-items-center p-0" aria-label="{{ __('ui.light') }}" title="{{ __('ui.light') }}" x-bind:aria-pressed="appearance.theme === 'light'" x-on:click="appearance.theme = 'light'; saveAppearance()"><x-icon name="sun" class="size-4" /></button>
                         <button type="button" class="appearance-choice grid size-9 place-items-center p-0" aria-label="{{ __('ui.dark') }}" title="{{ __('ui.dark') }}" x-bind:aria-pressed="appearance.theme === 'dark'" x-on:click="appearance.theme = 'dark'; saveAppearance()"><x-icon name="moon" class="size-4" /></button>
                     </div>
                 </div>
-                <div class="card-3d flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-mint px-4 py-3">
+                <div class="flex flex-wrap items-center justify-between gap-2 py-3">
                     <p class="text-sm font-medium text-dark">{{ __('ui.accent') }}</p>
                     <div class="flex gap-2" role="group" aria-label="{{ __('ui.accent') }}">
                         @foreach ([['green', '#00d09e', __('ui.theme_green')], ['blue', '#3984d8', __('ui.theme_blue')], ['pink', '#e779ad', __('ui.theme_pink')], ['purple', '#9272dc', __('ui.theme_purple')], ['orange', '#f0a24d', __('ui.theme_orange')], ['red', '#e66e70', __('ui.theme_red')]] as [$value, $color, $label])
@@ -92,7 +95,7 @@
                         @endforeach
                     </div>
                 </div>
-                <div class="card-3d flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-mint px-4 py-3">
+                <div class="flex flex-wrap items-center justify-between gap-2 py-3">
                     <p class="text-sm font-medium text-dark">{{ __('ui.pattern') }}</p>
                     <div class="flex flex-wrap gap-2" role="group" aria-label="{{ __('ui.pattern') }}">
                         <button type="button" class="appearance-choice grid size-9 place-items-center p-0" aria-label="{{ __('ui.pattern_none') }}" title="{{ __('ui.pattern_none') }}" x-bind:aria-pressed="appearance.pattern === 'none'" x-on:click="appearance.pattern = 'none'; saveAppearance()"><x-icon name="image-off" class="size-4" /></button>
@@ -100,7 +103,7 @@
                         <button type="button" class="appearance-choice flex items-center gap-2" x-bind:aria-pressed="appearance.pattern === 'rare-snake-68'" x-on:click="appearance.pattern = 'rare-snake-68'; saveAppearance()"><span aria-hidden="true" class="pattern-rare-snake-68 size-7 rounded-md"></span>{{ __('ui.pattern_rare_snake') }}</button>
                     </div>
                 </div>
-                <div class="card-3d flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-mint px-4 py-3">
+                <div class="flex flex-wrap items-center justify-between gap-2 py-3">
                     <p class="text-sm font-medium text-dark">{{ __('ui.text_color') }}</p>
                     <div class="flex gap-2" role="group" aria-label="{{ __('ui.text_color') }}">
                         @foreach ([['default', 'linear-gradient(135deg,#111827 50%,#f8fafc 50%)', __('ui.auto_theme')], ['black', '#111827', __('ui.black')], ['white', '#f8fafc', __('ui.white')], ['blue', '#1d4ed8', __('ui.theme_blue')], ['pink', '#be185d', __('ui.theme_pink')], ['green', '#047857', __('ui.theme_green')]] as [$value, $color, $label])
@@ -108,7 +111,12 @@
                         @endforeach
                     </div>
                 </div>
-                <div class="card-3d flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-mint px-4 py-3">
+                    </div>
+                </details>
+                <details class="card-3d rounded-2xl bg-mint px-4" x-bind:open="appearanceGroup === 'text'" x-on:toggle="if ($el.open) appearanceGroup = 'text'; else if (appearanceGroup === 'text') appearanceGroup = null">
+                    <summary class="flex cursor-pointer list-none items-center justify-between gap-3 py-3 text-sm font-semibold text-dark"><span>{{ __('ui.appearance_text') }}</span><x-icon name="chevron-down" class="appearance-section-chevron size-4 text-dark/60" /></summary>
+                    <div class="divide-y divide-dark/10 border-t border-dark/10 px-1">
+                <div class="flex flex-wrap items-center justify-between gap-2 py-3">
                     <p class="text-sm font-medium text-dark">{{ __('ui.font') }}</p>
                     <div class="flex gap-2" role="group" aria-label="{{ __('ui.font') }}">
                         @foreach ([['poppins', 'Poppins'], ['system', 'System'], ['arial', 'Arial'], ['georgia', 'Georgia']] as [$value, $label])
@@ -116,7 +124,7 @@
                         @endforeach
                     </div>
                 </div>
-                <div class="card-3d flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-mint px-4 py-3">
+                <div class="flex flex-wrap items-center justify-between gap-2 py-3">
                     <p class="text-sm font-medium text-dark">{{ __('ui.font_size') }}</p>
                     <div class="flex gap-2" role="group" aria-label="{{ __('ui.font_size') }}">
                         @foreach (['14', '16', '18', '20'] as $size)
@@ -124,7 +132,7 @@
                         @endforeach
                     </div>
                 </div>
-                <div class="card-3d flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-mint px-4 py-3">
+                <div class="flex flex-wrap items-center justify-between gap-2 py-3">
                     <p class="text-sm font-medium text-dark">{{ __('ui.analysis_chart') }}</p>
                     <div class="flex gap-2" role="group" aria-label="{{ __('ui.analysis_chart') }}">
                         @foreach ([['bar', __('ui.chart_bar')], ['line', __('ui.chart_line')], ['pie', __('ui.chart_pie')]] as [$value, $label])
@@ -132,14 +140,23 @@
                         @endforeach
                     </div>
                 </div>
-                <div class="card-3d flex items-center justify-between gap-3 rounded-2xl bg-mint px-4 py-3">
+                    </div>
+                </details>
+                <details class="card-3d rounded-2xl bg-mint px-4" x-bind:open="appearanceGroup === 'controls'" x-on:toggle="if ($el.open) appearanceGroup = 'controls'; else if (appearanceGroup === 'controls') appearanceGroup = null">
+                    <summary class="flex cursor-pointer list-none items-center justify-between gap-3 py-3 text-sm font-semibold text-dark"><span>{{ __('ui.appearance_controls') }}</span><x-icon name="chevron-down" class="appearance-section-chevron size-4 text-dark/60" /></summary>
+                    <div class="border-t border-dark/10 px-1">
+                <div class="flex items-center justify-between gap-3 py-3">
                     <span class="min-w-0"><span class="block text-sm font-medium text-dark">{{ __('ui.disable_zoom') }}</span><span class="mt-1 block text-xs text-dark/60">{{ __('ui.disable_zoom_hint') }}</span></span>
                     <button type="button" role="switch" aria-label="{{ __('ui.disable_zoom') }}" x-bind:aria-checked="appearance.disableZoom.toString()" x-bind:class="appearance.disableZoom ? 'bg-blue' : 'bg-dark/20'" x-on:click="appearance.disableZoom = !appearance.disableZoom; saveAppearance()" class="relative grid h-7 w-12 shrink-0 place-items-center rounded-full transition-colors">
                         <span x-bind:class="appearance.disableZoom ? 'translate-x-5' : 'translate-x-0'" class="absolute left-1 size-5 rounded-full bg-white shadow transition-transform"></span>
                     </button>
-                </div>
+                    </div>
+                    </div>
+                </details>
             </div>
-            <div class="card-3d mt-4 divide-y divide-dark/10 rounded-2xl bg-mint px-4">
+            <details class="card-3d mt-3 rounded-2xl bg-mint px-4" x-bind:open="appearanceGroup === 'mascot'" x-on:toggle="if ($el.open) appearanceGroup = 'mascot'; else if (appearanceGroup === 'mascot') appearanceGroup = null">
+                <summary class="flex cursor-pointer list-none items-center justify-between gap-3 py-3 text-sm font-semibold text-dark"><span>{{ __('ui.appearance_mascot') }}</span><x-icon name="chevron-down" class="appearance-section-chevron size-4 text-dark/60" /></summary>
+                <div class="divide-y divide-dark/10 border-t border-dark/10">
                 <div class="flex items-center justify-between gap-3 py-3">
                     <p class="text-sm font-medium text-dark">{{ __('ui.cat_color') }}</p>
                     <div class="flex gap-3" role="group" aria-label="{{ __('ui.cat_color') }}">
@@ -181,7 +198,8 @@
                         @endforeach
                     </div>
                 </div>
-            </div>
+                </div>
+            </details>
         </details>
 
         <livewire:deleted-items />

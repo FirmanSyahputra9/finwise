@@ -1,9 +1,20 @@
 <x-screen :title="__('ui.more')" :subtitle="__('ui.more_subtitle')">
-    <div class="space-y-5">
+    <div class="space-y-5"
+        x-data="{
+            launchCard: null,
+            launchGame(event) {
+                const link = event.currentTarget;
+                if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || this.launchCard) return;
+                event.preventDefault();
+                this.launchCard = { name: link.dataset.gameName, icon: link.dataset.gameIcon };
+                window.setTimeout(() => window.location.assign(link.href), 700);
+            }
+        }">
         <section>
             <h2 class="mb-3 font-semibold">{{ __('ui.more_games') }}</h2>
             <div class="grid grid-cols-2 gap-3">
-                <a href="{{ route('sudoku') }}" class="card-3d flex items-center gap-3 rounded-2xl bg-white p-4 text-sm font-medium text-dark"><x-icon name="sudoku" class="size-5 shrink-0 text-nav" />{{ __('ui.sudoku') }}</a>
+                <a href="{{ route('sudoku') }}" data-game-name="{{ __('ui.sudoku') }}" data-game-icon="sudoku" x-on:click="launchGame($event)" class="card-3d flex items-center gap-3 rounded-2xl bg-white p-4 text-sm font-medium text-dark"><x-icon name="sudoku" class="size-5 shrink-0 text-nav" />{{ __('ui.sudoku') }}</a>
+                <a href="{{ route('mario') }}" data-game-name="{{ __('ui.mario_game') }}" data-game-icon="mario" x-on:click="launchGame($event)" class="card-3d flex items-center gap-3 rounded-2xl bg-white p-4 text-sm font-medium text-dark"><x-icon name="gamepad" class="size-5 shrink-0 text-nav" />{{ __('ui.mario_game') }}</a>
             </div>
         </section>
         <section>
@@ -21,5 +32,12 @@
                 @endif
             </div>
         </section>
+        <div x-cloak x-show="launchCard" x-transition.opacity.duration.150ms class="fixed inset-y-0 left-1/2 z-[100] flex w-full max-w-[430px] -translate-x-1/2 items-center justify-center bg-[#071c22] p-6 text-white" role="status" aria-live="polite">
+            <div class="flex flex-col items-center text-center" x-transition.scale.duration.200ms>
+                <div x-show="launchCard && launchCard.icon === 'sudoku'" class="grid size-24 place-items-center rounded-[1.75rem] bg-mint text-dark shadow-xl shadow-black/20"><x-icon name="sudoku" class="size-12" /></div>
+                <div x-show="launchCard && launchCard.icon === 'mario'" class="size-24 overflow-hidden rounded-[1.75rem] bg-mint shadow-xl shadow-black/20"><img src="{{ asset('games/super-mario/images/icon.png') }}" alt="" class="size-full object-cover"></div>
+                <p class="mt-5 text-xl font-semibold tracking-wide" x-text="launchCard ? launchCard.name : ''"></p>
+            </div>
+        </div>
     </div>
 </x-screen>

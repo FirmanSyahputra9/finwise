@@ -704,10 +704,20 @@ it('limits retention settings to group admins and supports staged message loadin
     }
 
     Livewire::actingAs($member)->test(Chat::class, ['type' => 'group', 'id' => ChatConversationUuid::from('group', $group->id)])
+        ->assertDontSee(__('ui.chat_retention'))
+        ->call('openContactInfo')
+        ->assertSee(__('ui.chat_contact_info'))
+        ->assertSee(__('ui.chat_group_members'))
+        ->assertDontSee(__('ui.chat_retention'))
         ->call('updateRetentionDays', 7)
         ->assertForbidden();
 
     Livewire::actingAs($admin)->test(Chat::class, ['type' => 'group', 'id' => ChatConversationUuid::from('group', $group->id)])
+        ->assertDontSee(__('ui.chat_retention'))
+        ->call('openContactInfo')
+        ->assertSee(__('ui.chat_contact_info'))
+        ->assertSee(__('ui.chat_retention'))
+        ->assertSee(__('ui.chat_group_manage'))
         ->assertViewHas('messages', fn ($messages) => $messages->count() === 50)
         ->assertViewHas('totalMessageCount', 55)
         ->call('updateRetentionDays', 7)

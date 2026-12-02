@@ -5,6 +5,7 @@
         'menu' => 'M4 6h16M4 12h16M4 18h16',
         'analysis' => 'M4 20V10M10 20V4M16 20v-8M22 20H2',
         'sudoku' => 'M3 3h18v18H3zM9 3v18M15 3v18M3 9h18M3 15h18',
+        'gamepad' => 'M6 12h4m-2-2v4m6-2h.01M18 11h.01M5 7h14a3 3 0 0 1 3 3v6a2 2 0 0 1-2 2h-1l-3-3H8l-3 3H4a2 2 0 0 1-2-2v-6a3 3 0 0 1 3-3z',
         'more' => 'M5 12h.01M12 12h.01M19 12h.01',
         'transactions' => 'M7 7h13l-3-3M17 17H4l3 3',
         'send' => 'M22 2 11 13M22 2l-7 20-4-9-9-4z',

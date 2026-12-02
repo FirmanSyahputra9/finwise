@@ -1,4 +1,5 @@
 import './voice-calls.js';
+import './mario-game.js';
 
 function bindLandingAppearance() {
     const controls = [...document.querySelectorAll('[data-landing-appearance][data-value]')];

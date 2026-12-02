@@ -48,6 +48,8 @@ class Chat extends Component
 
     public string $activePanel = '';
 
+    public bool $contactInfoOpen = false;
+
     public int $visibleMessageCount = 50;
 
     public int $olderMessageCount = 0;
@@ -203,6 +205,24 @@ class Chat extends Component
     public function clearInviteContacts(): void
     {
         $this->selectedInviteIds = [];
+    }
+
+    public function openContactInfo(): void
+    {
+        if ($this->selectedConnection) {
+            $this->authorizedConnection($this->selectedConnection);
+        } elseif ($this->selectedGroup) {
+            $this->authorizedGroup($this->selectedGroup);
+        } else {
+            abort(404);
+        }
+
+        $this->contactInfoOpen = true;
+    }
+
+    public function closeContactInfo(): void
+    {
+        $this->contactInfoOpen = false;
     }
 
     public function openGroup(int $groupId): void

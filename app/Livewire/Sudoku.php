@@ -4,6 +4,7 @@ namespace App\Livewire;
 
 use App\Models\SudokuGame as SudokuGameModel;
 use App\Services\SudokuPuzzleGenerator;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
@@ -12,6 +13,8 @@ use Livewire\Component;
 class Sudoku extends Component
 {
     public string $screen = 'home';
+
+    public string $rankingType = 'single';
 
     public ?int $gameId = null;
 
@@ -104,7 +107,14 @@ class Sudoku extends Component
     public function showRanking(): void
     {
         $this->screen = 'ranking';
+        $this->rankingType = 'single';
         $this->notice = '';
+    }
+
+    public function selectRanking(string $type): void
+    {
+        abort_unless($this->screen === 'ranking' && in_array($type, ['single', 'cumulative'], true), 403);
+        $this->rankingType = $type;
     }
 
     public function showHelp(): void
@@ -350,22 +360,28 @@ class Sudoku extends Component
             }
         }
 
-        $leaderboard = DB::table('sudoku_games')
+        $players = DB::table('sudoku_games')
             ->join('users', 'users.id', '=', 'sudoku_games.user_id')
             ->where('sudoku_games.status', 'completed')
             ->select('users.id as user_id', 'users.name')
             ->selectRaw('SUM(sudoku_games.score) as total_score')
             ->selectRaw('COUNT(*) as games_played')
             ->selectRaw('MAX(sudoku_games.score) as best_score')
-            ->groupBy('users.id', 'users.name')
-            ->orderByDesc('total_score')->orderByDesc('best_score')->orderBy('users.name')
+            ->groupBy('users.id', 'users.name');
+        $scoreColumn = $this->rankingType === 'single' ? 'best_score' : 'total_score';
+        $tieBreakColumn = $this->rankingType === 'single' ? 'total_score' : 'best_score';
+        $leaderboard = (clone $players)
+            ->orderByDesc($scoreColumn)
+            ->orderByDesc($tieBreakColumn)
+            ->orderBy('users.name')
             ->get();
-        $playerRank = $leaderboard->search(fn ($player) => (int) $player->user_id === (int) auth()->id());
+        $playerRank = $leaderboard->search(fn ($player) => (int) $player->user_id === (int) Auth::id());
+        $currentUserId = Auth::id();
         $tutorialBoard = self::TUTORIAL_SOLUTION;
         foreach (self::TUTORIAL_EMPTY_CELLS as $index) {
             $tutorialBoard[$index] = $this->tutorialAnswers[$index] ?? 0;
         }
 
-        return view('livewire.sudoku', compact('game', 'elapsedSeconds', 'leaderboard', 'playerRank', 'difficultyOptions', 'symbols', 'disabledNumbers', 'tutorialBoard'));
+        return view('livewire.sudoku', compact('game', 'elapsedSeconds', 'leaderboard', 'playerRank', 'scoreColumn', 'currentUserId', 'difficultyOptions', 'symbols', 'disabledNumbers', 'tutorialBoard'));
     }
 }

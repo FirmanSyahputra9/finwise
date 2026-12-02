@@ -35,27 +35,29 @@
             </section>
 
         @elseif ($screen === 'ranking')
+            <div class="grid grid-cols-2 gap-2 rounded-2xl bg-black/15 p-1" role="group" aria-label="{{ __('ui.sudoku_ranking') }}">
+                <button type="button" wire:click="selectRanking('single')" aria-pressed="{{ $rankingType === 'single' ? 'true' : 'false' }}" class="rounded-xl px-3 py-2 text-xs font-semibold {{ $rankingType === 'single' ? 'bg-mint text-dark' : 'text-white/75' }}">{{ __('ui.sudoku_best_score') }}</button>
+                <button type="button" wire:click="selectRanking('cumulative')" aria-pressed="{{ $rankingType === 'cumulative' ? 'true' : 'false' }}" class="rounded-xl px-3 py-2 text-xs font-semibold {{ $rankingType === 'cumulative' ? 'bg-mint text-dark' : 'text-white/75' }}">{{ __('ui.sudoku_total_score') }}</button>
+            </div>
             <section class="game-panel rounded-3xl p-4 sm:p-5">
                 <div class="flex items-center justify-between gap-3">
                     <h1 class="font-semibold text-dark">{{ __('ui.sudoku_ranking') }}</h1>
                     @if ($playerRank !== false)
-                        <span class="rounded-full bg-mint px-3 py-1 text-xs font-semibold text-dark">#{{ $playerRank + 1 }} · {{ number_format($leaderboard[$playerRank]->total_score) }}</span>
+                        <span class="rounded-full bg-mint px-3 py-1 text-xs font-semibold text-dark">#{{ $playerRank + 1 }}</span>
                     @endif
                 </div>
                 @if ($leaderboard->isEmpty())
                     <p class="mt-3 text-sm text-dark/60">{{ __('ui.sudoku_no_players') }}</p>
                 @else
                     <div class="mt-3 overflow-x-auto">
-                        <table class="w-full min-w-[390px] border-collapse text-left text-xs">
-                            <thead><tr class="border-b border-dark/10 text-dark/50"><th class="py-2 pr-2">{{ __('ui.sudoku_rank') }}</th><th class="py-2 pr-2">{{ __('ui.sudoku_player') }}</th><th class="py-2 pr-2 text-right">{{ __('ui.sudoku_total_score') }}</th><th class="py-2 pr-2 text-right">{{ __('ui.sudoku_games_played') }}</th><th class="py-2 text-right">{{ __('ui.sudoku_best_score') }}</th></tr></thead>
+                        <table class="w-full min-w-[260px] border-collapse text-left text-xs">
+                            <thead><tr class="border-b border-dark/10 text-dark/50"><th class="py-2 pr-2">{{ __('ui.sudoku_rank') }}</th><th class="py-2 pr-2">{{ __('ui.sudoku_player') }}</th><th class="py-2 text-right">{{ __('ui.sudoku_points') }}</th></tr></thead>
                             <tbody>
                                 @foreach ($leaderboard as $index => $player)
-                                    <tr wire:key="sudoku-rank-{{ $player->user_id }}" class="border-b border-dark/5 {{ (int) $player->user_id === (int) auth()->id() ? 'bg-mint/60 font-semibold' : '' }}">
+                                    <tr wire:key="sudoku-{{ $rankingType }}-rank-{{ $player->user_id }}" class="border-b border-dark/5 {{ (int) $player->user_id === (int) $currentUserId ? 'bg-mint/60 font-semibold' : '' }}">
                                         <td class="py-2.5 pr-2">{{ $index + 1 }}</td>
-                                        <td class="max-w-32 truncate py-2.5 pr-2">{{ $player->name }} @if ((int) $player->user_id === (int) auth()->id())<span class="text-[10px] text-dark/50">({{ __('ui.sudoku_you') }})</span>@endif</td>
-                                        <td class="py-2.5 pr-2 text-right tabular-nums">{{ number_format($player->total_score) }}</td>
-                                        <td class="py-2.5 pr-2 text-right tabular-nums">{{ number_format($player->games_played) }}</td>
-                                        <td class="py-2.5 text-right tabular-nums">{{ number_format($player->best_score) }}</td>
+                                        <td class="max-w-32 truncate py-2.5 pr-2">{{ $player->name }} @if ((int) $player->user_id === (int) $currentUserId)<span class="text-[10px] text-dark/50">({{ __('ui.sudoku_you') }})</span>@endif</td>
+                                        <td class="py-2.5 text-right tabular-nums">{{ number_format($player->{$scoreColumn}) }}</td>
                                     </tr>
                                 @endforeach
                             </tbody>
