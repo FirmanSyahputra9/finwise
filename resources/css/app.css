@@ -644,6 +644,7 @@ html[data-theme="dark"] .border-light {
 .chat-composer { border-color: #dfe3e5; background-color: #f0f2f5; }
 .sudoku-cell { border-style: solid; border-color: #9aa8ad; }
 .sudoku-cell-focus-line { background-color: #dcefeb; }
+.sudoku-cell-same-value { background-color: #b7eadb; color: #0e3e3e; }
 .sudoku-cell-right { border-right-width: 1px; }
 .sudoku-cell-bottom { border-bottom-width: 1px; }
 .sudoku-set-right { border-right-width: 4px; border-right-color: #0e3e3e; }
@@ -677,6 +678,7 @@ html[data-theme="light"] .game-loading-screen { background: #f1f7f5; color: var(
 html[data-theme="dark"] .chat-composer { border-color: rgb(195 215 219 / 24%); background-color: #202c33; }
 html[data-theme="dark"] .sudoku-cell { border-color: #60747b; }
 html[data-theme="dark"] .sudoku-cell-focus-line { background-color: #29434b; }
+html[data-theme="dark"] .sudoku-cell-same-value { background-color: #3b645a; color: #f3fffb; }
 html[data-theme="dark"] .sudoku-set-right,
 html[data-theme="dark"] .sudoku-set-bottom { border-color: #e5eff0; }
 html[data-theme="dark"] .chat-composer-action { color: #aebac1; }
@@ -728,6 +730,28 @@ html[data-text-color] textarea::placeholder {
     color: color-mix(in srgb, var(--user-text-color) 55%, transparent);
 }
 html[data-text-color] select option { color: var(--user-text-color); }
+
+/* Form controls keep theme-safe contrast regardless of the selected page text color. */
+html[data-text-color] {
+    --form-control-text: #12342e;
+    --form-control-placeholder: #52635e;
+}
+html[data-theme="dark"][data-text-color] {
+    --form-control-text: #f0f6f5;
+    --form-control-placeholder: #b8c7c4;
+}
+html[data-text-color] input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="range"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="color"]):not([type="file"]),
+html[data-text-color] select,
+html[data-text-color] textarea {
+    color: var(--form-control-text);
+    caret-color: var(--form-control-text);
+}
+html[data-text-color] input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="range"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="color"]):not([type="file"])::placeholder,
+html[data-text-color] textarea::placeholder {
+    color: var(--form-control-placeholder);
+    opacity: 1;
+}
+html[data-text-color] select option { color: var(--form-control-text); }
 
 html[data-text-color]:not([data-text-color="default"]) .text-dark,
 html[data-text-color]:not([data-text-color="default"]) .text-ink,

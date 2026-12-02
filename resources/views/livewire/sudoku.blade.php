@@ -28,7 +28,7 @@
                 <p class="mt-2 text-center text-sm text-dark/60">{{ __('ui.sudoku_subtitle') }}</p>
                 <button type="button" wire:click="showDifficulty" class="btn mt-5 w-full">{{ __('ui.sudoku_start') }}</button>
                 @if ($game?->status === 'playing')
-                    <button type="button" wire:click="resumeGame" class="btn-soft mt-2 w-full">{{ __('ui.sudoku_resume') }} · {{ __('ui.sudoku_'.$game->difficulty) }}</button>
+                    <button type="button" wire:click="resumeGame" class="mt-2 w-full rounded-full bg-[#0e3e3e] px-4 py-3 text-sm font-semibold text-white shadow-md transition hover:bg-[#155653]">{{ __('ui.sudoku_resume') }} · {{ __('ui.sudoku_'.$game->difficulty) }}</button>
                 @elseif ($game?->status === 'completed')
                     <p class="mt-3 text-center text-xs text-dark/60">{{ __('ui.sudoku_your_score') }}: <strong class="text-dark">{{ number_format($game->score) }}</strong></p>
                 @endif
@@ -51,12 +51,13 @@
                 @else
                     <div class="mt-3 overflow-x-auto">
                         <table class="w-full min-w-[260px] border-collapse text-left text-xs">
-                            <thead><tr class="border-b border-dark/10 text-dark/50"><th class="py-2 pr-2">{{ __('ui.sudoku_rank') }}</th><th class="py-2 pr-2">{{ __('ui.sudoku_player') }}</th><th class="py-2 text-right">{{ __('ui.sudoku_points') }}</th></tr></thead>
+                            <thead><tr class="border-b border-dark/10 text-dark/50"><th class="py-2 pr-2">{{ __('ui.sudoku_rank') }}</th><th class="py-2 pr-2">{{ __('ui.sudoku_player') }}</th>@if ($rankingType === 'cumulative')<th class="py-2 pr-2 text-right">{{ __('ui.sudoku_games_played') }}</th>@endif<th class="py-2 text-right">{{ __('ui.sudoku_points') }}</th></tr></thead>
                             <tbody>
                                 @foreach ($leaderboard as $index => $player)
                                     <tr wire:key="sudoku-{{ $rankingType }}-rank-{{ $player->user_id }}" class="border-b border-dark/5 {{ (int) $player->user_id === (int) $currentUserId ? 'bg-mint/60 font-semibold' : '' }}">
                                         <td class="py-2.5 pr-2">{{ $index + 1 }}</td>
                                         <td class="max-w-32 truncate py-2.5 pr-2">{{ $player->name }} @if ((int) $player->user_id === (int) $currentUserId)<span class="text-[10px] text-dark/50">({{ __('ui.sudoku_you') }})</span>@endif</td>
+                                        @if ($rankingType === 'cumulative')<td class="py-2.5 pr-2 text-right tabular-nums">{{ number_format($player->games_played) }}</td>@endif
                                         <td class="py-2.5 text-right tabular-nums">{{ number_format($player->{$scoreColumn}) }}</td>
                                     </tr>
                                 @endforeach
@@ -174,6 +175,9 @@
                 @endif
 
                 <p class="mt-3 text-xs text-dark/60">{{ __('ui.sudoku_select_cell') }}</p>
+                @php
+                    $selectedValue = $selectedCell === null ? 0 : (int) ($game->board[$selectedCell] ?? 0);
+                @endphp
                 <div role="group" aria-label="{{ __('ui.sudoku_board') }}" style="width: min(100%, calc(100dvh - 360px)); grid-template-columns: repeat({{ $game->grid_size }}, minmax(0, 1fr));" class="sudoku-board mx-auto mt-3 grid aspect-square overflow-hidden rounded-xl border-2 border-dark bg-dark">
                     @foreach ($game->board as $index => $value)
                         @php
@@ -183,6 +187,7 @@
                             $fixed = $game->puzzle[$index] !== 0;
                             $focusLine = $selectedCell !== null
                                 && ($row === intdiv($selectedCell, $size) || $column === $selectedCell % $size);
+                            $sameValue = $selectedValue !== 0 && (int) $value === $selectedValue;
                             $cellBorder = ($column + 1) % $game->box_columns === 0 && $column < $size - 1
                                 ? 'sudoku-set-right'
                                 : ($column < $size - 1 ? 'sudoku-cell-right' : '');
@@ -191,7 +196,7 @@
                                 : ($row < $size - 1 ? 'sudoku-cell-bottom' : '');
                             $cellState = $selectedCell === $index
                                 ? 'bg-mint ring-2 ring-inset ring-nav'
-                                : ($focusLine ? 'sudoku-cell-focus-line' : ($fixed ? 'bg-light text-dark' : 'bg-white text-blue'));
+                                : ($sameValue ? 'sudoku-cell-same-value' : ($focusLine ? 'sudoku-cell-focus-line' : ($fixed ? 'bg-light text-dark' : 'bg-white text-blue')));
                             $cellFontSize = $size >= 16 ? '0.7rem' : ($size >= 12 ? '0.875rem' : '1.125rem');
                         @endphp
                         <button type="button" wire:key="sudoku-cell-{{ $index }}" wire:click="selectCell({{ $index }})" aria-label="{{ __('ui.sudoku_cell_label', ['row' => $row + 1, 'column' => $column + 1, 'value' => $value ? $symbols[$value] : __('ui.sudoku_cell_empty')]) }}" aria-pressed="{{ $selectedCell === $index ? 'true' : 'false' }}" @disabled($game->status !== 'playing') style="font-size: {{ $cellFontSize }};" class="sudoku-cell {{ $cellBorder }} {{ $rowBorder }} {{ $cellState }} grid min-h-0 min-w-0 place-items-center font-semibold disabled:cursor-default">{{ $symbols[$value] }}</button>

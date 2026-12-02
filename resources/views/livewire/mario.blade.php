@@ -51,11 +51,11 @@
                     @else
                         <div class="mt-3 overflow-x-auto">
                             <table class="w-full min-w-[260px] border-collapse text-left text-xs">
-                                <thead><tr class="border-b border-dark/10 text-dark/50"><th class="py-2 pr-2">{{ __('ui.sudoku_rank') }}</th><th class="py-2 pr-2">{{ __('ui.sudoku_player') }}</th><th class="py-2 text-right">{{ __('ui.sudoku_points') }}</th></tr></thead>
+                                <thead><tr class="border-b border-dark/10 text-dark/50"><th class="py-2 pr-2">{{ __('ui.sudoku_rank') }}</th><th class="py-2 pr-2">{{ __('ui.sudoku_player') }}</th>@if ($rankingType === 'cumulative')<th class="py-2 pr-2 text-right">{{ __('ui.mario_games_played') }}</th>@endif<th class="py-2 text-right">{{ __('ui.sudoku_points') }}</th></tr></thead>
                                 <tbody>
                                     @foreach ($rankingPlayers as $index => $player)
                                         <tr wire:key="mario-{{ $rankingKey }}-rank-{{ $player->user_id }}" class="border-b border-dark/5 {{ (int) $player->user_id === (int) $currentUserId ? 'bg-mint/60 font-semibold' : '' }}">
-                                            <td class="py-2.5 pr-2">{{ $index + 1 }}</td><td class="max-w-32 truncate py-2.5 pr-2">{{ $player->name }}</td><td class="py-2.5 text-right tabular-nums">{{ number_format($player->{$scoreColumn}) }}</td>
+                                            <td class="py-2.5 pr-2">{{ $index + 1 }}</td><td class="max-w-32 truncate py-2.5 pr-2">{{ $player->name }}</td>@if ($rankingType === 'cumulative')<td class="py-2.5 pr-2 text-right tabular-nums">{{ number_format($player->games_played) }}</td>@endif<td class="py-2.5 text-right tabular-nums">{{ number_format($player->{$scoreColumn}) }}</td>
                                         </tr>
                                     @endforeach
                                 </tbody>

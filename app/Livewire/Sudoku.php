@@ -360,22 +360,26 @@ class Sudoku extends Component
             }
         }
 
-        $players = DB::table('sudoku_games')
-            ->join('users', 'users.id', '=', 'sudoku_games.user_id')
-            ->where('sudoku_games.status', 'completed')
-            ->select('users.id as user_id', 'users.name')
-            ->selectRaw('SUM(sudoku_games.score) as total_score')
-            ->selectRaw('COUNT(*) as games_played')
-            ->selectRaw('MAX(sudoku_games.score) as best_score')
-            ->groupBy('users.id', 'users.name');
+        $leaderboard = collect();
+        $playerRank = false;
         $scoreColumn = $this->rankingType === 'single' ? 'best_score' : 'total_score';
-        $tieBreakColumn = $this->rankingType === 'single' ? 'total_score' : 'best_score';
-        $leaderboard = (clone $players)
-            ->orderByDesc($scoreColumn)
-            ->orderByDesc($tieBreakColumn)
-            ->orderBy('users.name')
-            ->get();
-        $playerRank = $leaderboard->search(fn ($player) => (int) $player->user_id === (int) Auth::id());
+        if ($this->screen === 'ranking') {
+            $players = DB::table('sudoku_games')
+                ->join('users', 'users.id', '=', 'sudoku_games.user_id')
+                ->where('sudoku_games.status', 'completed')
+                ->select('users.id as user_id', 'users.name')
+                ->selectRaw('SUM(sudoku_games.score) as total_score')
+                ->selectRaw('COUNT(*) as games_played')
+                ->selectRaw('MAX(sudoku_games.score) as best_score')
+                ->groupBy('users.id', 'users.name');
+            $tieBreakColumn = $this->rankingType === 'single' ? 'total_score' : 'best_score';
+            $leaderboard = $players
+                ->orderByDesc($scoreColumn)
+                ->orderByDesc($tieBreakColumn)
+                ->orderBy('users.name')
+                ->get();
+            $playerRank = $leaderboard->search(fn ($player) => (int) $player->user_id === (int) Auth::id());
+        }
         $currentUserId = Auth::id();
         $tutorialBoard = self::TUTORIAL_SOLUTION;
         foreach (self::TUTORIAL_EMPTY_CELLS as $index) {

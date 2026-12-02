@@ -25,6 +25,8 @@ Route::get('/manifest.webmanifest', fn () => response()->json(config('pwa.manife
     ->header('Content-Type', 'application/manifest+json; charset=utf-8')
     ->header('Cache-Control', 'no-cache, must-revalidate'))
     ->name('pwa.manifest');
+Route::get('/profile-photo/{path}', [ProfilePhotoController::class, 'show'])
+    ->where('path', '.*')->name('profile.photo.show');
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'create'])->name('login');

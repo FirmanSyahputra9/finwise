@@ -100,7 +100,7 @@
                                 @if ($row['type'] === 'group')
                                     <span class="grid size-10 shrink-0 place-items-center rounded-full bg-dark font-semibold text-mint">{{ mb_strtoupper(mb_substr($title, 0, 1)) }}</span>
                                 @else
-                                    <span class="grid size-10 shrink-0 place-items-center overflow-hidden rounded-full bg-sky font-semibold text-white">@if ($person->profile_photo_path)<img src="{{ Storage::disk('public')->url($person->profile_photo_path) }}" alt="" class="h-full w-full object-cover">@else{{ mb_strtoupper(mb_substr($title ?? '?', 0, 1)) }}@endif</span>
+                                    <span class="grid size-10 shrink-0 place-items-center overflow-hidden rounded-full bg-sky font-semibold text-white">@if ($person->profile_photo_path)<img src="{{ route('profile.photo.show', ['path' => $person->profile_photo_path]) }}" alt="" class="h-full w-full object-cover">@else{{ mb_strtoupper(mb_substr($title ?? '?', 0, 1)) }}@endif</span>
                                 @endif
                                 <span class="min-w-0 flex-1">
                                     <span class="block truncate text-sm {{ $unreadCount > 0 ? 'font-semibold' : 'font-medium' }} text-dark">{{ $title }}@if ($row['type'] === 'group')<span class="ml-2 text-[10px] font-normal text-dark/50">{{ __('ui.chat_groups') }}</span>@endif</span>

@@ -6,11 +6,12 @@ use App\Models\ChatMessage;
 use App\Support\ChatConversationUuid;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ChatAttachmentController
 {
-    public function __invoke(Request $request, string $uuid): StreamedResponse
+    public function __invoke(Request $request, string $uuid): Response|StreamedResponse
     {
         $userId = (int) $request->user()->id;
         $attachmentIndex = null;
@@ -38,7 +39,17 @@ class ChatAttachmentController
         $attachment = $message->imageAttachments()[$attachmentIndex];
 
         $disk = Storage::disk('local');
-        abort_unless($disk->exists($attachment['path']), 404);
+        if (! $disk->exists($attachment['path'])) {
+            $label = htmlspecialchars(__('ui.photo_unavailable'), ENT_QUOTES | ENT_XML1, 'UTF-8');
+            $placeholder = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200"><defs><filter id="b"><feGaussianBlur stdDeviation="18"/></filter><linearGradient id="g"><stop stop-color="#274650"/><stop offset="1" stop-color="#8ab9a9"/></linearGradient></defs><rect width="320" height="200" fill="url(#g)"/><g filter="url(#b)" opacity=".7" fill="#d9f2e8"><circle cx="95" cy="76" r="50"/><circle cx="235" cy="145" r="62"/></g><text x="160" y="105" text-anchor="middle" font-family="sans-serif" font-size="16" font-weight="700" fill="#fff" stroke="#273e43" stroke-width="3" paint-order="stroke">'.$label.'</text></svg>';
+
+            return response($placeholder, 200, [
+                'Content-Type' => 'image/svg+xml; charset=UTF-8',
+                'Cache-Control' => 'private, no-store',
+                'Pragma' => 'no-cache',
+                'X-Content-Type-Options' => 'nosniff',
+            ]);
+        }
 
         $path = $attachment['path'];
 

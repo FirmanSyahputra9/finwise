@@ -47,6 +47,16 @@ it('shows the device zoom lock switch in appearance settings', function () {
         ->assertSee('disableZoom: true', false);
 });
 
+it('serves a blurred fallback when a profile photo file is missing', function () {
+    Storage::fake('public');
+
+    $this->get(route('profile.photo.show', ['path' => 'profile-photos/missing.webp']))
+        ->assertOk()
+        ->assertHeader('Content-Type', 'image/svg+xml; charset=UTF-8')
+        ->assertSee('feGaussianBlur', false)
+        ->assertSee(__('ui.photo_unavailable'), false);
+});
+
 it('groups appearance controls without removing any settings', function () {
     $this->actingAs(User::factory()->create())
         ->get(route('profile'))
@@ -105,14 +115,14 @@ it('shows selectable click effects, particle counts, and colors in profile appea
         ->assertSee(asset('pattern/rare-snake-68/style.css').'?v=2', false);
 });
 
-it('links the saved profile photo from the public storage disk in the avatar', function () {
+it('links the saved profile photo through the image fallback route', function () {
     $user = User::factory()->create();
     $user->forceFill(['profile_photo_path' => 'profile-photos/'.$user->id.'/avatar.webp'])->save();
 
     $this->actingAs($user)
         ->get(route('profile'))
         ->assertOk()
-        ->assertSee(Storage::disk('public')->url($user->profile_photo_path), false)
+        ->assertSee(route('profile.photo.show', ['path' => $user->profile_photo_path]), false)
         ->assertSee('alt="Foto profil"', false);
 });
 

@@ -35,8 +35,9 @@ finWise menyatukan pencatatan pemasukan, pengeluaran, transfer, anggaran, dan ta
 | Rencana keuangan | Kelola anggaran kategori dan pantau target simpanan. |
 | Offline | Baca snapshot terakhir dan antrekan transaksi baru untuk sinkronisasi. |
 | Chat dan panggilan | Gunakan chat pribadi/grup, foto, stiker, status baca, dan panggilan suara. |
-| Sudoku | Mainkan game 9x9 di ruang game terpisah, ikuti tutorial klik interaktif, pilih tingkat kesulitan, raih skor, dan lihat peringkat. Tidak perlu worker atau WebSocket. |
-| Personalisasi | Atur tema, aksen, font, ukuran teks, pola, bahasa, dan grafik. |
+| Sudoku | Mainkan game 9x9 di ruang game terpisah, sorot angka yang sama di papan, ikuti tutorial klik interaktif, pilih tingkat kesulitan, raih skor, dan lihat peringkat kumulatif beserta jumlah permainan selesai. Tidak perlu worker atau WebSocket. |
+| Super Mario | Mainkan game dan lihat peringkat skor tertinggi atau kumulatif beserta jumlah permainan. |
+| Personalisasi | Atur tema, aksen, font, ukuran teks, pola, bahasa, grafik, dan suara loader game. Loader selalu tampil saat membuka game. |
 | Privasi | Data finansial dibatasi per akun. Foto chat disimpan privat untuk peserta percakapan. |
 
 ## Mulai

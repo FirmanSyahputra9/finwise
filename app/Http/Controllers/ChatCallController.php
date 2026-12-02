@@ -7,6 +7,7 @@ use App\Models\ChatCallSignal;
 use App\Models\ChatConnection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class ChatCallController extends Controller
@@ -44,6 +45,11 @@ class ChatCallController extends Controller
 
     public function incoming(): JsonResponse
     {
+        // Deployments may receive the application code before the call tables are migrated.
+        if (! Schema::hasTable('chat_calls')) {
+            return response()->json(['call' => null]);
+        }
+
         $now = now();
         ChatCall::query()->where('callee_id', auth()->id())->where('created_at', '<', $now->copy()->subDay())->delete();
         ChatCall::query()->where('callee_id', auth()->id())->where('status', 'ringing')

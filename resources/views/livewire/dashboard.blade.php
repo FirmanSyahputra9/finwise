@@ -6,7 +6,7 @@
             <div class="flex min-w-0 items-center gap-3">
                 <a href="{{ route('profile') }}" wire:navigate aria-label="{{ __('ui.profile') }}" class="grid size-7 shrink-0 place-items-center overflow-hidden rounded-full bg-white/20 text-xs font-semibold text-white ring-2 ring-white/50">
                     @if (auth()->user()->profile_photo_path)
-                        <img src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url(auth()->user()->profile_photo_path) }}" alt="" class="h-full w-full object-cover">
+                        <img src="{{ route('profile.photo.show', ['path' => auth()->user()->profile_photo_path]) }}" alt="" class="h-full w-full object-cover">
                     @else
                         {{ auth()->user()->initials() }}
                     @endif

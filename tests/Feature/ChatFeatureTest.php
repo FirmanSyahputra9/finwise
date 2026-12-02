@@ -139,7 +139,7 @@ it('allows text chat only after the recipient accepts the connection', function 
         ->call('send')
         ->assertHasNoErrors()
         ->assertSee('role="region"', false)
-        ->assertSee(Storage::disk('public')->url($receiver->profile_photo_path), false)
+        ->assertSee(route('profile.photo.show', ['path' => $receiver->profile_photo_path]), false)
         ->call('close')
         ->assertSet('selectedConnection', null);
 
@@ -239,6 +239,15 @@ it('returns an empty incoming-call response when there is no call to answer', fu
         ->assertOk()->assertExactJson(['call' => null]);
 });
 
+it('keeps incoming-call polling available before call tables are migrated', function () {
+    \Illuminate\Support\Facades\Schema::shouldReceive('hasTable')
+        ->once()->with('chat_calls')->andReturnFalse();
+
+    $this->actingAs(User::factory()->create())
+        ->getJson(route('chat.calls.incoming'))
+        ->assertOk()->assertExactJson(['call' => null]);
+});
+
 it('rejects calls from pending connections and prevents a third user from ending a call', function () {
     $caller = User::factory()->create();
     $callee = User::factory()->create();
@@ -287,6 +296,30 @@ it('lets a connected user disconnect and removes that connection history', funct
         ->assertNotFound();
 });
 
+it('serves a blurred placeholder for a deleted chat image without a broken image response', function () {
+    Storage::fake('local');
+    $sender = User::factory()->create();
+    $receiver = User::factory()->create();
+    $connection = ChatConnection::create([
+        'user_one_id' => min($sender->id, $receiver->id),
+        'user_two_id' => max($sender->id, $receiver->id),
+        'requested_by' => $sender->id,
+        'status' => 'accepted',
+    ]);
+    $message = ChatMessage::create([
+        'connection_id' => $connection->id,
+        'sender_id' => $sender->id,
+        'body' => json_encode(['__finwise_attachment' => 'images', 'items' => ['chat-attachments/123e4567-e89b-42d3-a456-426614174000.webp']], JSON_THROW_ON_ERROR),
+    ]);
+    $uuid = ChatConversationUuid::from('attachment', $message->id);
+
+    $this->actingAs($receiver)->get(route('chat.attachment', $uuid))
+        ->assertOk()
+        ->assertHeader('Content-Type', 'image/svg+xml; charset=UTF-8')
+        ->assertSee('feGaussianBlur', false)
+        ->assertSee(__('ui.photo_unavailable'), false);
+});
+
 it('creates a group with connected contacts and allows members to send encrypted group messages', function () {
     $admin = User::factory()->create();
     $member = User::factory()->create(['name' => 'Mira Putri']);
@@ -323,7 +356,7 @@ it('creates a group with connected contacts and allows members to send encrypted
         ->assertHasNoErrors()
         ->assertSee('Pesan rahasia grup')
         ->assertSee('Mira Putri')
-        ->assertSee(Storage::disk('public')->url($member->profile_photo_path), false);
+        ->assertSee(route('profile.photo.show', ['path' => $member->profile_photo_path]), false);
 
     $message = ChatMessage::where('group_id', $group->id)->firstOrFail();
     expect($message->body)->toBe('Pesan rahasia grup')

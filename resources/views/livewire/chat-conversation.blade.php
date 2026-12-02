@@ -8,7 +8,7 @@
                 @if ($group)
                     <span class="grid size-11 shrink-0 place-items-center rounded-full bg-dark font-semibold text-mint">{{ mb_strtoupper(mb_substr($group->name, 0, 1)) }}</span>
                 @else
-                    <span class="grid size-11 shrink-0 place-items-center overflow-hidden rounded-full bg-sky font-semibold text-white">@if ($person?->profile_photo_path)<img src="{{ Storage::disk('public')->url($person->profile_photo_path) }}" alt="" class="h-full w-full object-cover">@else{{ mb_strtoupper(mb_substr($person?->name ?? '?', 0, 1)) }}@endif</span>
+                    <span class="grid size-11 shrink-0 place-items-center overflow-hidden rounded-full bg-sky font-semibold text-white">@if ($person?->profile_photo_path)<img src="{{ route('profile.photo.show', ['path' => $person->profile_photo_path]) }}" alt="" class="h-full w-full object-cover">@else{{ mb_strtoupper(mb_substr($person?->name ?? '?', 0, 1)) }}@endif</span>
                 @endif
                 <span class="min-w-0 flex-1"><span class="block truncate font-semibold text-dark">{{ $group?->name ?? $person?->name }}</span><span class="block text-[11px] text-dark/50">{{ $group ? $group->members->count().' '.__('ui.chat_group_members_short') : __('ui.chat_text_only') }}</span></span>
             </button>
@@ -25,7 +25,7 @@
                         @if ($group)
                             <span class="mb-3 grid size-20 place-items-center rounded-full bg-dark text-2xl font-semibold text-mint">{{ mb_strtoupper(mb_substr($group->name, 0, 1)) }}</span>
                         @else
-                            <span class="mb-3 grid size-20 place-items-center overflow-hidden rounded-full bg-sky text-2xl font-semibold text-white">@if ($person?->profile_photo_path)<img src="{{ Storage::disk('public')->url($person->profile_photo_path) }}" alt="" class="h-full w-full object-cover">@else{{ mb_strtoupper(mb_substr($person?->name ?? '?', 0, 1)) }}@endif</span>
+                            <span class="mb-3 grid size-20 shrink-0 place-items-center overflow-hidden rounded-full bg-sky text-2xl font-semibold text-white">@if ($person?->profile_photo_path)<img src="{{ route('profile.photo.show', ['path' => $person->profile_photo_path]) }}" alt="" class="h-full w-full object-cover">@else{{ mb_strtoupper(mb_substr($person?->name ?? '?', 0, 1)) }}@endif</span>
                         @endif
                         <h3 class="text-lg font-semibold text-dark">{{ $group?->name ?? $person?->name }}</h3>
                         <p class="mt-1 text-sm text-dark/60">{{ $group ? $group->members->count().' '.__('ui.chat_group_members_short') : __('ui.chat_text_only') }}</p>
@@ -82,7 +82,7 @@
                 <div id="chat-message-{{ $chatMessage->id }}" data-chat-message-id="{{ $chatMessage->id }}" data-chat-sender-id="{{ $chatMessage->sender_id }}" wire:key="chat-message-{{ $chatMessage->id }}" class="flex {{ $chatMessage->sender_id === auth()->id() ? 'justify-end' : 'justify-start' }}">
                     <div class="flex max-w-[90%] items-start gap-2 {{ $chatMessage->sender_id === auth()->id() ? 'flex-row-reverse' : '' }}">
                         @if ($group)
-                            <span class="grid size-8 shrink-0 place-items-center overflow-hidden rounded-full bg-sky text-[10px] font-semibold text-white">@if ($chatMessage->sender?->profile_photo_path)<img src="{{ Storage::disk('public')->url($chatMessage->sender->profile_photo_path) }}" alt="" class="h-full w-full object-cover">@else{{ mb_strtoupper(mb_substr($chatMessage->sender?->name ?? '?', 0, 1)) }}@endif</span>
+                            <span class="grid size-8 shrink-0 place-items-center overflow-hidden rounded-full bg-sky text-[10px] font-semibold text-white">@if ($chatMessage->sender?->profile_photo_path)<img src="{{ route('profile.photo.show', ['path' => $chatMessage->sender->profile_photo_path]) }}" alt="" class="h-full w-full object-cover">@else{{ mb_strtoupper(mb_substr($chatMessage->sender?->name ?? '?', 0, 1)) }}@endif</span>
                         @endif
                         <div class="min-w-0">
                             @if ($group)<p class="mb-1 truncate text-[10px] font-medium text-dark/60 {{ $chatMessage->sender_id === auth()->id() ? 'text-right' : '' }}">{{ $chatMessage->sender?->name }}</p>@endif
