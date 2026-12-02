@@ -176,30 +176,45 @@
                     copied: false,
                     copyLabel: @js(__('ui.quiz_copy_text')),
                     copiedLabel: @js(__('ui.quiz_copied')),
+                    titlePrefix: @js(__('ui.quiz_name')),
+                    descriptionPrefix: @js(__('ui.quiz_description')),
+                    durationPrefix: @js(__('ui.quiz_duration')),
                     answerPrefix: @js(__('ui.quiz_copy_answer_prefix')),
                     explanationPrefix: @js(__('ui.quiz_copy_explanation_prefix')),
                     async copyAsText(form) {
                         const questions = [...form.querySelectorAll('[data-quiz-copy-question]')];
-                        const text = questions.map((question, index) => {
-                            const promptInput = question.querySelector('[data-quiz-copy-live-prompt]') || question.querySelector('[data-quiz-copy-snapshot-prompt]');
-                            const prompt = promptInput?.value.trim() || '';
+                        const questionText = questions.map((question, index) => {
+                            const encodedSnapshot = atob(question.dataset.quizCopySnapshot);
+                            const snapshot = JSON.parse(new TextDecoder().decode(Uint8Array.from(encodedSnapshot, character => character.charCodeAt(0))));
+                            const promptInput = question.querySelector('[data-quiz-copy-live-prompt]');
+                            const prompt = (promptInput ? promptInput.value : snapshot.prompt).trim();
                             const lines = [`${index + 1}. ${prompt}`];
-                            const liveChoices = question.querySelectorAll('[data-quiz-copy-live-choice]');
-                            const choices = liveChoices.length ? liveChoices : question.querySelectorAll('[data-quiz-copy-snapshot-choice]');
-                            choices.forEach((choice) => {
-                                const value = choice.value.trim();
-                                const letter = choice.dataset.quizCopyLiveChoice || choice.dataset.quizCopySnapshotChoice;
+                            const liveChoices = [...question.querySelectorAll('[data-quiz-copy-live-choice]')];
+                            const choices = liveChoices.length
+                                ? liveChoices.map(choice => [choice.dataset.quizCopyLiveChoice, choice.value])
+                                : Object.entries(snapshot.choices);
+                            choices.forEach(([letter, choice]) => {
+                                const value = choice.trim();
                                 if (value) lines.push(`${letter}. ${value}`);
                             });
-                            const liveAnswers = question.querySelectorAll('[data-quiz-copy-live-answer]');
-                            const answerInputs = liveAnswers.length ? liveAnswers : question.querySelectorAll('[data-quiz-copy-snapshot-answer]');
-                            const answers = [...answerInputs].filter((answer) => answer.checked).map((answer) => answer.value);
+                            const liveAnswers = [...question.querySelectorAll('[data-quiz-copy-live-answer]')];
+                            const answers = liveAnswers.length
+                                ? liveAnswers.filter(answer => answer.checked).map(answer => answer.value)
+                                : snapshot.answers;
                             if (answers.length) lines.push(`${this.answerPrefix}: ${answers.join(', ')}`);
-                            const explanationInput = question.querySelector('[data-quiz-copy-live-explanation]') || question.querySelector('[data-quiz-copy-snapshot-explanation]');
-                            const explanation = explanationInput?.value.trim() || '';
+                            const explanationInput = question.querySelector('[data-quiz-copy-live-explanation]');
+                            const explanation = (explanationInput ? explanationInput.value : snapshot.explanation).trim();
                             if (explanation) lines.push(`${this.explanationPrefix}: ${explanation}`);
                             return lines.join('\n');
                         }).join('\n\n');
+                        const metadata = [];
+                        const title = form.querySelector('[data-quiz-copy-title]')?.value.trim() || '';
+                        const description = form.querySelector('[data-quiz-copy-description]')?.value.trim().replace(/\s+/g, ' ') || '';
+                        const duration = form.querySelector('[data-quiz-copy-duration]')?.value.trim() || '';
+                        if (title) metadata.push(`${this.titlePrefix}: ${title}`);
+                        if (description) metadata.push(`${this.descriptionPrefix}: ${description}`);
+                        if (duration) metadata.push(`${this.durationPrefix}: ${duration}`);
+                        const text = metadata.length ? `${metadata.join('\n')}\n\n${questionText}` : questionText;
                         try {
                             if (navigator.clipboard?.writeText) {
                                 await navigator.clipboard.writeText(text);
@@ -228,29 +243,21 @@
                         </div>
                     @endif
                     <label class="block text-sm font-medium">{{ __('ui.quiz_name') }}
-                        <input wire:model="title" maxlength="120" class="mt-1 w-full rounded-xl border border-dark/15 bg-white px-3 py-3 text-sm">
+                        <input wire:model="title" data-quiz-copy-title maxlength="120" class="mt-1 w-full rounded-xl border border-dark/15 bg-white px-3 py-3 text-sm">
                         @error('title') <span class="mt-1 block text-red-600">{{ $message }}</span> @enderror
                     </label>
                     <label class="block text-sm font-medium">{{ __('ui.quiz_description') }}
-                        <textarea wire:model="description" rows="3" maxlength="1000" placeholder="{{ __('ui.quiz_description_placeholder') }}" class="mt-1 w-full rounded-xl border border-dark/15 bg-white p-3 text-sm"></textarea>
+                        <textarea wire:model="description" data-quiz-copy-description rows="3" maxlength="1000" placeholder="{{ __('ui.quiz_description_placeholder') }}" class="mt-1 w-full rounded-xl border border-dark/15 bg-white p-3 text-sm"></textarea>
                         @error('description') <span class="mt-1 block text-red-600">{{ $message }}</span> @enderror
                     </label>
                     <label class="block text-sm font-medium">{{ __('ui.quiz_duration') }}
-                        <input wire:model="durationMinutes" type="number" min="1" max="180" required class="mt-1 w-full rounded-xl border border-dark/15 bg-white px-3 py-3 text-sm">
+                        <input wire:model="durationMinutes" data-quiz-copy-duration type="number" min="1" max="180" required class="mt-1 w-full rounded-xl border border-dark/15 bg-white px-3 py-3 text-sm">
                         <span class="mt-1 block text-xs text-dark/60">{{ __('ui.quiz_duration_hint') }}</span>
                         @error('durationMinutes') <span class="mt-1 block text-red-600">{{ $message }}</span> @enderror
                     </label>
 
                     @foreach ($questions as $questionIndex => $question)
-                        <article wire:key="quiz-question-{{ $questionIndex }}" data-quiz-copy-question class="space-y-3 rounded-2xl bg-white p-4 shadow-sm">
-                            <div hidden>
-                                <textarea data-quiz-copy-snapshot-prompt>{{ $question['prompt'] }}</textarea>
-                                @foreach ($question['choices'] as $letter => $choice)
-                                    <input data-quiz-copy-snapshot-choice="{{ $letter }}" value="{{ $choice }}">
-                                    <input type="checkbox" data-quiz-copy-snapshot-answer value="{{ $letter }}" @checked(in_array($letter, $question['answers'] ?? (isset($question['answer']) ? [$question['answer']] : []), true))>
-                                @endforeach
-                                <textarea data-quiz-copy-snapshot-explanation>{{ $question['explanation'] ?? '' }}</textarea>
-                            </div>
+                        <article wire:key="quiz-question-{{ $questionIndex }}" data-quiz-copy-question data-quiz-copy-snapshot="{{ base64_encode(json_encode(['prompt' => $question['prompt'], 'choices' => $question['choices'], 'answers' => $question['answers'] ?? (isset($question['answer']) ? [$question['answer']] : []), 'explanation' => $question['explanation'] ?? ''], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)) }}" class="space-y-3 rounded-2xl bg-white p-4 shadow-sm">
                             <div class="flex items-center justify-between gap-2">
                                 <button type="button" wire:click="toggleQuestion({{ $questionIndex }})" aria-expanded="{{ $openQuestionIndex === $questionIndex ? 'true' : 'false' }}" class="flex min-w-0 flex-1 items-center gap-3 text-left">
                                     <span class="shrink-0 text-sm font-semibold">{{ __('ui.quiz_question_number', ['number' => $questionIndex + 1]) }}</span>

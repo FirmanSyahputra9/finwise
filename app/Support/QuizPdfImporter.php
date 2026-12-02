@@ -160,4 +160,46 @@ class QuizPdfImporter
 
         return array_slice($questions, 0, 100);
     }
+
+    /** @return array{title: string, description: string, duration_minutes: int|null, questions: array<int, array{prompt: string, choices: array<string, string>, answers: array<int, string>, explanation: string}>} */
+    public function parseQuizText(string $text): array
+    {
+        $title = '';
+        $description = '';
+        $durationMinutes = null;
+        $questionLines = [];
+
+        foreach (preg_split('/\R/u', $text) ?: [] as $line) {
+            $line = trim($line);
+            if (preg_match('/^(?:judul(?:\s+kuis)?|nama\s+kuis|quiz\s+name|title|クイズ名)\s*[:：]\s*(.*)$/iu', $line, $match) === 1) {
+                $title = trim($match[1]);
+
+                continue;
+            }
+
+            if (preg_match('/^(?:deskripsi(?:\s+kuis)?|quiz\s+description|description|クイズの説明)\s*[:：]\s*(.*)$/iu', $line, $match) === 1) {
+                $description = trim($match[1]);
+
+                continue;
+            }
+
+            if (preg_match('/^(?:waktu(?:\s+pengerjaan)?(?:\s*\(menit\))?|time\s+limit(?:\s*\(minutes\))?|duration(?:\s*\(minutes\))?|制限時間（分）|制限時間\(分\))\s*[:：]\s*(\d{1,3})$/iu', $line, $match) === 1) {
+                $parsedDuration = (int) $match[1];
+                if ($parsedDuration >= 1 && $parsedDuration <= 180) {
+                    $durationMinutes = $parsedDuration;
+                }
+
+                continue;
+            }
+
+            $questionLines[] = $line;
+        }
+
+        return [
+            'title' => $title,
+            'description' => $description,
+            'duration_minutes' => $durationMinutes,
+            'questions' => $this->parseQuestions(implode("\n", $questionLines)),
+        ];
+    }
 }

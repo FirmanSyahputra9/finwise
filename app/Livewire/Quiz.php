@@ -307,7 +307,17 @@ class Quiz extends Component
             'extractedText.max' => __('ui.quiz_text_limit'),
         ]);
 
-        $this->questions = $importer->parseQuestions($this->extractedText);
+        $parsedQuiz = $importer->parseQuizText($this->extractedText);
+        $this->questions = $parsedQuiz['questions'];
+        if ($parsedQuiz['title'] !== '') {
+            $this->title = $parsedQuiz['title'];
+        }
+        if ($parsedQuiz['description'] !== '') {
+            $this->description = $parsedQuiz['description'];
+        }
+        if ($parsedQuiz['duration_minutes'] !== null) {
+            $this->durationMinutes = $parsedQuiz['duration_minutes'];
+        }
         $this->openQuestionIndex = $this->questions === [] ? null : 0;
 
         if ($this->questions === []) {
