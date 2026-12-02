@@ -673,6 +673,8 @@ html[data-theme="dark"] .chat-retention-options { border-color: #71868a; backgro
 html[data-theme="dark"] .chat-retention-option { color: #e5eff0; }
 html[data-theme="dark"] .chat-retention-option:hover,
 html[data-theme="dark"] .chat-retention-option[aria-selected="true"] { background-color: #b9efdf; color: #0b3530; }
+.dashboard-budget-card { background-color: var(--color-main); color: var(--user-text-color); }
+html[data-theme="dark"] .dashboard-budget-card { background-color: color-mix(in srgb, var(--color-main) 32%, #071c22); }
 .sudoku-resume-button { border: 1px solid #0b3530; background-color: #b9efdf; color: #0b3530; }
 .sudoku-resume-button:hover { background-color: #9fe4ce; }
 .sudoku-resume-button:focus-visible { outline: 3px solid #0b6860; outline-offset: 3px; }

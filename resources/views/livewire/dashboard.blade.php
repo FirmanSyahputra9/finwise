@@ -74,10 +74,10 @@
     <section>
         <h2 class="mb-2 font-semibold">{{ __('ui.monthly_budget') }}</h2>
         @if ($monthlyBudget)
-            <div class="card-3d mb-4 rounded-2xl bg-dark p-4 text-mint">
+            <div class="card-3d dashboard-budget-card mb-4 rounded-2xl p-4">
                 <div class="flex justify-between gap-2 text-sm"><span>{{ __('ui.budget_total') }}</span><strong data-fit-amount class="max-w-[60%] text-right">{{ $rp($monthlyBudget) }}</strong></div>
-                <p data-fit-amount class="mt-1 text-xs opacity-80">{{ __('ui.spent') }} {{ $rp($expense) }}</p>
-                <p data-fit-amount class="mt-1 text-xs opacity-80">{{ __('ui.remaining_budget') }} {{ $rp($monthlyBudget - $expense) }}</p>
+                <p data-fit-amount class="mt-1 text-xs">{{ __('ui.spent') }} {{ $rp($expense) }}</p>
+                <p data-fit-amount class="mt-1 text-xs">{{ __('ui.remaining_budget') }} {{ $rp($monthlyBudget - $expense) }}</p>
             </div>
         @endif
         @forelse ($budgets as $budget)
