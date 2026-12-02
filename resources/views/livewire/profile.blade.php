@@ -1,4 +1,4 @@
-            <div x-data="{ open: false, edit: false, security: false, help: false, appearanceGroup: null, appearance: { theme: 'light', accent: 'green', textColor: 'default', font: 'poppins', size: '16', pattern: 'none', analysisChart: 'bar', disableZoom: true }, init() { this.appearance = window.finwiseAppearance.read() }, saveAppearance() { this.appearance = window.finwiseAppearance.save(this.appearance); window.dispatchEvent(new CustomEvent('app-toast', { detail: { message: @js(__('ui.saved')), type: 'success' } })) } }" x-on:profile-updated.window="edit = false" x-on:password-updated.window="security = false">
+            <div x-data="{ open: false, edit: false, security: false, help: false, appearanceGroup: null, appearance: { theme: 'light', accent: 'green', textColor: 'default', font: 'poppins', size: '16', pattern: 'none', analysisChart: 'bar', disableZoom: true, gameLoaderSound: false }, init() { this.appearance = window.finwiseAppearance.read() }, saveAppearance() { this.appearance = window.finwiseAppearance.save(this.appearance); window.dispatchEvent(new CustomEvent('app-toast', { detail: { message: @js(__('ui.saved')), type: 'success' } })) } }" x-on:profile-updated.window="edit = false" x-on:password-updated.window="security = false">
     <x-screen :title="__('ui.profile')">
         <x-slot:top>
             <div class="mt-6 flex justify-center" data-profile-photo-area>
@@ -151,6 +151,12 @@
                         <span x-bind:class="appearance.disableZoom ? 'translate-x-5' : 'translate-x-0'" class="absolute left-1 size-5 rounded-full bg-white shadow transition-transform"></span>
                     </button>
                     </div>
+                <div class="flex items-center justify-between gap-3 border-t border-dark/10 py-3">
+                    <span class="min-w-0"><span class="block text-sm font-medium text-dark">{{ __('ui.game_loader_sound') }}</span><span class="mt-1 block text-xs text-dark/60">{{ __('ui.game_loader_sound_hint') }}</span></span>
+                    <button type="button" role="switch" aria-label="{{ __('ui.game_loader_sound') }}" x-bind:aria-checked="appearance.gameLoaderSound.toString()" x-bind:class="appearance.gameLoaderSound ? 'bg-blue' : 'bg-dark/20'" x-on:click="appearance.gameLoaderSound = !appearance.gameLoaderSound; saveAppearance()" class="relative grid h-7 w-12 shrink-0 place-items-center rounded-full transition-colors">
+                        <span x-bind:class="appearance.gameLoaderSound ? 'translate-x-5' : 'translate-x-0'" class="absolute left-1 size-5 rounded-full bg-white shadow transition-transform"></span>
+                    </button>
+                </div>
                     </div>
                 </details>
             </div>

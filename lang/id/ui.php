@@ -64,7 +64,7 @@ return [
     'savings' => 'Simpanan', 'categories' => 'Kategori', 'profile' => 'Profil',
     'language' => 'Bahasa', 'language_hint' => 'Pilih bahasa aplikasi',
     'indonesian' => 'Bahasa Indonesia', 'english' => 'Inggris', 'japanese' => 'Jepang',
-    'appearance' => 'Tampilan aplikasi', 'appearance_hint' => 'Preferensi tersimpan di perangkat ini', 'appearance_colors' => 'Warna & latar', 'appearance_text' => 'Teks & grafik', 'appearance_controls' => 'Kontrol layar', 'appearance_mascot' => 'Maskot & efek', 'pattern' => 'Pola latar', 'pattern_none' => 'Tanpa pola', 'pattern_fuzzy_duck' => 'Fuzzy Duck', 'pattern_rare_snake' => 'Rare Snake',
+    'appearance' => 'Tampilan aplikasi', 'appearance_hint' => 'Preferensi tersimpan di perangkat ini', 'appearance_colors' => 'Warna & latar', 'appearance_text' => 'Teks & grafik', 'appearance_controls' => 'Kontrol layar', 'appearance_mascot' => 'Maskot & efek', 'game_loader_sound' => 'Suara loader game', 'game_loader_sound_hint' => 'Putar saat membuka game', 'pattern' => 'Pola latar', 'pattern_none' => 'Tanpa pola', 'pattern_fuzzy_duck' => 'Fuzzy Duck', 'pattern_rare_snake' => 'Rare Snake',
     'theme' => 'Tema', 'light' => 'Terang', 'dark' => 'Gelap', 'accent' => 'Warna aksen',
     'text_color' => 'Warna teks dan isian', 'font' => 'Jenis font', 'font_size' => 'Ukuran font',
     'analysis_chart' => 'Grafik analisis', 'chart_bar' => 'Batang', 'chart_line' => 'Garis', 'chart_pie' => 'Donat', 'category_distribution' => 'Komposisi kategori',

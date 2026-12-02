@@ -66,7 +66,7 @@ return [
     'savings' => '貯蓄', 'categories' => 'カテゴリー', 'profile' => 'プロフィール',
     'language' => '言語', 'language_hint' => 'アプリの言語を選択',
     'indonesian' => 'インドネシア語', 'english' => '英語', 'japanese' => '日本語',
-    'appearance' => 'アプリの表示', 'appearance_hint' => '設定はこの端末に保存されます', 'appearance_colors' => '色と背景', 'appearance_text' => '文字とグラフ', 'appearance_controls' => '画面操作', 'appearance_mascot' => 'マスコットと効果', 'pattern' => '背景パターン', 'pattern_none' => 'なし', 'pattern_fuzzy_duck' => 'ファジーダック', 'pattern_rare_snake' => 'レアスネーク',
+    'appearance' => 'アプリの表示', 'appearance_hint' => '設定はこの端末に保存されます', 'appearance_colors' => '色と背景', 'appearance_text' => '文字とグラフ', 'appearance_controls' => '画面操作', 'appearance_mascot' => 'マスコットと効果', 'game_loader_sound' => 'ゲームローダー音声', 'game_loader_sound_hint' => 'ゲーム開始時に再生', 'pattern' => '背景パターン', 'pattern_none' => 'なし', 'pattern_fuzzy_duck' => 'ファジーダック', 'pattern_rare_snake' => 'レアスネーク',
     'theme' => 'テーマ', 'light' => 'ライト', 'dark' => 'ダーク', 'accent' => 'アクセントカラー',
     'text_color' => '文字と入力欄の色', 'font' => 'フォント', 'font_size' => '文字サイズ',
     'analysis_chart' => '分析グラフ', 'chart_bar' => '棒', 'chart_line' => '線', 'chart_pie' => 'ドーナツ', 'category_distribution' => 'カテゴリー別の内訳',

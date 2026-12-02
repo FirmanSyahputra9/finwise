@@ -8,7 +8,7 @@
     <script>
         (() => {
             if (window.finwiseAppearance) return;
-            const defaults = { theme: 'light', accent: 'green', textColor: 'default', font: 'poppins', size: '16', pattern: 'none', analysisChart: 'bar', disableZoom: true };
+            const defaults = { theme: 'light', accent: 'green', textColor: 'default', font: 'poppins', size: '16', pattern: 'none', analysisChart: 'bar', disableZoom: true, gameLoaderSound: false };
             const allowed = {
                 theme: ['light', 'dark'],
                 accent: ['green', 'blue', 'pink', 'purple', 'orange', 'red'],
@@ -18,6 +18,7 @@
                 pattern: ['none', 'fuzzy-duck-40', 'rare-snake-68'],
                 analysisChart: ['bar', 'line', 'pie'],
                 disableZoom: [true, false],
+                gameLoaderSound: [true, false],
             };
             const normalize = (value = {}) => Object.fromEntries(
                 Object.keys(defaults).map((key) => [key, allowed[key].includes(value[key]) ? value[key] : defaults[key]])

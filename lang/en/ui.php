@@ -64,7 +64,7 @@ return [
     'savings' => 'Savings', 'categories' => 'Categories', 'profile' => 'Profile',
     'language' => 'Language', 'language_hint' => 'Choose the app language',
     'indonesian' => 'Indonesian', 'english' => 'English', 'japanese' => 'Japanese',
-    'appearance' => 'App appearance', 'appearance_hint' => 'Preferences are saved on this device', 'appearance_colors' => 'Colors & background', 'appearance_text' => 'Text & charts', 'appearance_controls' => 'Screen controls', 'appearance_mascot' => 'Mascot & effects', 'pattern' => 'Background pattern', 'pattern_none' => 'No pattern', 'pattern_fuzzy_duck' => 'Fuzzy Duck', 'pattern_rare_snake' => 'Rare Snake',
+    'appearance' => 'App appearance', 'appearance_hint' => 'Preferences are saved on this device', 'appearance_colors' => 'Colors & background', 'appearance_text' => 'Text & charts', 'appearance_controls' => 'Screen controls', 'appearance_mascot' => 'Mascot & effects', 'game_loader_sound' => 'Game loader sound', 'game_loader_sound_hint' => 'Play when opening a game', 'pattern' => 'Background pattern', 'pattern_none' => 'No pattern', 'pattern_fuzzy_duck' => 'Fuzzy Duck', 'pattern_rare_snake' => 'Rare Snake',
     'theme' => 'Theme', 'light' => 'Light', 'dark' => 'Dark', 'accent' => 'Accent color',
     'text_color' => 'Text and input color', 'font' => 'Font family', 'font_size' => 'Font size',
     'analysis_chart' => 'Analysis chart', 'chart_bar' => 'Bars', 'chart_line' => 'Line', 'chart_pie' => 'Donut', 'category_distribution' => 'Category breakdown',

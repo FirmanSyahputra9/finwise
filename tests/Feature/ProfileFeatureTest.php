@@ -55,6 +55,8 @@ it('groups appearance controls without removing any settings', function () {
         ->assertSee(__('ui.appearance_text'))
         ->assertSee(__('ui.appearance_controls'))
         ->assertSee(__('ui.appearance_mascot'))
+        ->assertSee(__('ui.game_loader_sound'))
+        ->assertSee(__('ui.game_loader_sound_hint'))
         ->assertSee('appearanceGroup: null', false)
         ->assertSee("appearanceGroup === 'colors'", false)
         ->assertSee("appearanceGroup === 'text'", false)
@@ -72,7 +74,10 @@ it('groups appearance controls without removing any settings', function () {
         ->assertSee(__('ui.ball_color'))
         ->assertSee(__('ui.sparkle_style'))
         ->assertSee(__('ui.sparkle_count'))
-        ->assertSee(__('ui.sparkle_color'));
+        ->assertSee(__('ui.sparkle_color'))
+        ->assertDontSee('gameLoaderEnabled', false)
+        ->assertSee('gameLoaderSound: false', false)
+        ->assertSee('appearance.gameLoaderSound.toString()', false);
 });
 
 it('shows selectable click effects, particle counts, and colors in profile appearance settings', function () {

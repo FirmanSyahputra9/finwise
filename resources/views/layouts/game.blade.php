@@ -7,7 +7,7 @@
     <meta name="theme-color" content="#071c22">
     <script>
         (() => {
-            const defaults = { theme: 'light', accent: 'green', textColor: 'default', font: 'poppins', size: '16', pattern: 'none', analysisChart: 'bar', disableZoom: true };
+            const defaults = { theme: 'light', accent: 'green', textColor: 'default', font: 'poppins', size: '16', pattern: 'none', analysisChart: 'bar', disableZoom: true, gameLoaderSound: false };
             const allowed = {
                 theme: ['light', 'dark'],
                 accent: ['green', 'blue', 'pink', 'purple', 'orange', 'red'],
@@ -17,6 +17,7 @@
                 pattern: ['none', 'fuzzy-duck-40', 'rare-snake-68'],
                 analysisChart: ['bar', 'line', 'pie'],
                 disableZoom: [true, false],
+                gameLoaderSound: [true, false],
             };
             const normalize = (value = {}) => Object.fromEntries(
                 Object.keys(defaults).map((key) => [key, allowed[key].includes(value[key]) ? value[key] : defaults[key]])
@@ -80,7 +81,7 @@
         <x-game.loader />
         <span class="sr-only">{{ __('ui.sudoku_loading') }}</span>
     </div>
-    <audio id="game-loading-audio" src="{{ asset('games/audio/game-loader-sound.mp4') }}" preload="auto" playsinline aria-hidden="true" tabindex="-1"></audio>
+    <audio id="game-loading-audio" data-src="{{ asset('games/audio/game-loader-sound.mp4') }}" preload="none" playsinline aria-hidden="true" tabindex="-1"></audio>
 
     {{ $slot }}
 
@@ -104,6 +105,8 @@
             if (!splash) return;
 
             const audio = document.getElementById('game-loading-audio');
+            const appearance = window.finwiseAppearance?.read?.() ?? {};
+            const soundEnabled = appearance.gameLoaderSound === true;
             let pageReady = document.readyState === 'complete';
             let audioDone = !audio;
             let fallbackScheduled = false;
@@ -137,16 +140,21 @@
             }
 
             if (audio) {
-                audio.addEventListener('ended', () => {
-                    audioDone = true;
-                    hideWhenReady();
-                }, { once: true });
-                audio.addEventListener('error', finishAfterTrackDuration, { once: true });
+                if (soundEnabled) {
+                    audio.src = audio.dataset.src;
+                    audio.addEventListener('ended', () => {
+                        audioDone = true;
+                        hideWhenReady();
+                    }, { once: true });
+                    audio.addEventListener('error', finishAfterTrackDuration, { once: true });
 
-                try {
-                    const playback = audio.play();
-                    if (playback && typeof playback.catch === 'function') playback.catch(finishAfterTrackDuration);
-                } catch (_) {
+                    try {
+                        const playback = audio.play();
+                        if (playback && typeof playback.catch === 'function') playback.catch(finishAfterTrackDuration);
+                    } catch (_) {
+                        finishAfterTrackDuration();
+                    }
+                } else {
                     finishAfterTrackDuration();
                 }
             }
