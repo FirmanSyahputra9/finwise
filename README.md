@@ -37,6 +37,7 @@ finWise menyatukan pencatatan pemasukan, pengeluaran, transfer, anggaran, dan ta
 | Chat dan panggilan | Gunakan chat pribadi/grup, foto, stiker, status baca, dan panggilan suara. |
 | Sudoku | Mainkan game 9x9 di ruang game terpisah, sorot angka yang sama di papan, ikuti tutorial klik interaktif, pilih tingkat kesulitan, raih skor, dan lihat peringkat kumulatif beserta jumlah permainan selesai. Tidak perlu worker atau WebSocket. |
 | Super Mario | Mainkan game dan lihat peringkat skor tertinggi atau kumulatif beserta jumlah permainan. |
+| Quiz | Buat dan mainkan kuis pilihan ganda. Impor teks tertanam dari PDF untuk menyusun soal; PDF hasil scan tidak didukung. |
 | Personalisasi | Atur tema, aksen, font, ukuran teks, pola, bahasa, grafik, dan suara loader game. Loader selalu tampil saat membuka game. |
 | Privasi | Data finansial dibatasi per akun. Foto chat disimpan privat untuk peserta percakapan. |
 
@@ -44,7 +45,7 @@ finWise menyatukan pencatatan pemasukan, pengeluaran, transfer, anggaran, dan ta
 
 ### Kebutuhan
 
-- PHP **8.3+** dengan ekstensi PDO SQLite, OpenSSL, cURL, dan mbstring
+- PHP **8.3+** dengan ekstensi PDO SQLite, OpenSSL, cURL, mbstring, iconv, dan zlib
 - Composer
 - Node.js dan npm
 - SQLite
@@ -129,6 +130,7 @@ Atur `APP_MAINTENANCE=false` untuk membuka aplikasi kembali.
 - Panggilan suara WebRTC peer-to-peer dapat gagal pada jaringan yang memerlukan TURN.
 - Foto profil disimpan sebagai WebP 1024x1024 dengan batas 1,5 MB di `public/profile-photos/`.
 - Preferensi tampilan disimpan di browser.
+- Quiz mengekstrak teks PDF langsung melalui PHP, tanpa OCR, server terpisah, atau worker hosting. PDF maksimal 15 MB dan 500 halaman; browser membuat PDF pratinjau sementara yang hanya memuat halaman terpilih, lalu menampilkannya melalui PDF viewer bawaan. Maksimal 50 halaman diproses. Unggahan disimpan sementara di `storage/app/private/quiz-imports`, lalu dihapus setelah diproses.
 
 ## Struktur
 

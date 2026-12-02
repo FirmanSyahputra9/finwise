@@ -122,6 +122,7 @@ html[data-theme="dark"][data-pattern] .app-shell .card-3d { background-color: rg
 [data-screen-title] h1 { transition: transform .2s ease; transform-origin: center; }
 [data-screen-scroll][data-scrolled="true"] [data-screen-header] { padding-top: .65rem; box-shadow: 0 8px 20px rgb(5 34 36 / 10%); }
 [data-screen-scroll][data-scrolled="true"] [data-screen-title] h1 { transform: scale(.92); }
+body:has([data-screen-variant="quiz-game"]) #bottom-navigation { display: none; }
 @media (prefers-reduced-motion: reduce) { [data-screen-header], [data-screen-title] h1 { transition: none; } }
 
 .app-screen-header {

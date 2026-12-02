@@ -6,6 +6,7 @@ use App\Http\Controllers\ChatCallController;
 use App\Http\Controllers\OfflineTransactionSyncController;
 use App\Http\Controllers\ProfilePhotoController;
 use App\Http\Controllers\PushSubscriptionController;
+use App\Http\Controllers\QuizPdfImportController;
 use App\Livewire\Admin\Users as AdminUsers;
 use App\Livewire\Analysis;
 use App\Livewire\Categories;
@@ -14,13 +15,14 @@ use App\Livewire\Dashboard;
 use App\Livewire\Mario;
 use App\Livewire\More;
 use App\Livewire\Profile;
+use App\Livewire\Quiz;
 use App\Livewire\SavingsGoals;
 use App\Livewire\Sudoku;
 use App\Livewire\Transactions\Index as TransactionsIndex;
-use Illuminate\Support\Facades\Auth;
+use App\Models\User;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', fn () => view('landing', ['userCount' => \App\Models\User::query()->count()]))->name('home');
+Route::get('/', fn () => view('landing', ['userCount' => User::query()->count()]))->name('home');
 Route::get('/manifest.webmanifest', fn () => response()->json(config('pwa.manifest'))
     ->header('Content-Type', 'application/manifest+json; charset=utf-8')
     ->header('Cache-Control', 'no-cache, must-revalidate'))
@@ -45,6 +47,11 @@ Route::middleware('auth')->group(function () {
     Route::get('/savings-goals', SavingsGoals::class)->name('savings-goals');
     Route::get('/sudoku', Sudoku::class)->name('sudoku');
     Route::get('/mario', Mario::class)->name('mario');
+    Route::get('/quiz', Quiz::class)->name('quiz');
+    Route::post('/quiz/import-pdf/chunk', [QuizPdfImportController::class, 'uploadChunk'])->middleware('throttle:quiz-pdf-chunk')->name('quiz.import.chunk');
+    Route::post('/quiz/import-pdf/complete', [QuizPdfImportController::class, 'complete'])->middleware('throttle:quiz-pdf-import')->name('quiz.import.complete');
+    Route::post('/quiz/import-pdf/cancel', [QuizPdfImportController::class, 'cancel'])->middleware('throttle:quiz-pdf-chunk')->name('quiz.import.cancel');
+    Route::get('/quiz/import-pdf/{uploadId}/preview', [QuizPdfImportController::class, 'preview'])->whereUuid('uploadId')->name('quiz.import.preview');
     Route::get('/profile', Profile::class)->name('profile');
     Route::get('/more', More::class)->name('more');
     Route::get('/admin/users', AdminUsers::class)->name('admin.users');

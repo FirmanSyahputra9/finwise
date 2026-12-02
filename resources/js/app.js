@@ -1,5 +1,6 @@
 import './voice-calls.js';
 import './mario-game.js';
+import { bindQuizPdfCropPreview } from './quiz-pdf-crop-preview.js';
 
 function bindLandingAppearance() {
     const controls = [...document.querySelectorAll('[data-landing-appearance][data-value]')];
@@ -1272,6 +1273,7 @@ bindCustomConfirmations();
 bindScreenScroll();
 bindDashboardBalanceVisibility();
 bindAmountFit();
+bindQuizPdfCropPreview();
 document.addEventListener('livewire:navigated', () => {
     bindLandingAppearance();
     bindLandingDrawer();
@@ -1286,4 +1288,5 @@ document.addEventListener('livewire:navigated', () => {
     bindScreenScroll();
     bindDashboardBalanceVisibility();
     bindAmountFit();
+    bindQuizPdfCropPreview();
 });

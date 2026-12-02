@@ -15,6 +15,7 @@
             <div class="grid grid-cols-2 gap-3">
                 <a href="{{ route('sudoku') }}" data-game-name="{{ __('ui.sudoku') }}" data-game-icon="sudoku" x-on:click="launchGame($event)" class="card-3d flex items-center gap-3 rounded-2xl bg-white p-4 text-sm font-medium text-dark"><x-icon name="sudoku" class="size-5 shrink-0 text-nav" />{{ __('ui.sudoku') }}</a>
                 <a href="{{ route('mario') }}" data-game-name="{{ __('ui.mario_game') }}" data-game-icon="mario" x-on:click="launchGame($event)" class="card-3d flex min-w-0 items-center gap-2 rounded-2xl bg-white p-4 text-sm font-medium text-dark"><img src="{{ asset('games/super-mario/images/icon.png') }}" alt="" class="size-6 shrink-0 rounded-md object-contain"><span class="min-w-0 truncate whitespace-nowrap">{{ __('ui.mario_game') }}</span></a>
+                <a href="{{ route('quiz') }}" wire:navigate class="card-3d flex items-center gap-3 rounded-2xl bg-white p-4 text-sm font-medium text-dark"><x-icon name="help" class="size-5 shrink-0 text-nav" />{{ __('ui.quiz') }}</a>
             </div>
         </section>
         <section>

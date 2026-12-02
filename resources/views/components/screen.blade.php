@@ -1,6 +1,6 @@
 @props(['title' => null, 'subtitle' => null, 'left' => false, 'variant' => 'default'])
-<div data-screen-scroll data-screen-variant="{{ $variant }}" class="flex min-h-dvh min-w-0 flex-col">
-    <header data-screen-header class="app-screen-header sticky top-0 z-30 bg-main px-5 pt-12 sm:px-9 sm:pt-14">
+<div data-screen-scroll data-screen-variant="{{ $variant }}" class="flex min-w-0 flex-col {{ $variant === 'quiz-game' ? 'h-dvh min-h-dvh overflow-hidden' : 'min-h-dvh' }}">
+    <header data-screen-header class="{{ $variant === 'quiz-game' ? 'hidden' : 'app-screen-header sticky top-0 z-30 bg-main px-5 pt-12 sm:px-9 sm:pt-14' }}">
         @if (isset($header))
             {{ $header }}
         @elseif ($title)
@@ -18,9 +18,9 @@
             </div>
         @endif
     </header>
-    <div data-screen-hero class="{{ $variant === 'wallet' ? 'wallet-screen-hero' : '' }}">{{ $top ?? '' }}</div>
+    <div data-screen-hero class="{{ in_array($variant, ['wallet', 'quiz-game'], true) ? ($variant === 'quiz-game' ? 'hidden' : 'wallet-screen-hero') : '' }}">{{ $top ?? '' }}</div>
 
-    <main wire:transition.navigate class="mt-6 min-w-0 flex-1 rounded-t-[50px] bg-mint px-5 pb-32 pt-7 sm:px-9 sm:pt-8 {{ $variant === 'wallet' ? 'wallet-screen-panel' : '' }}">
+    <main wire:transition.navigate class="min-w-0 flex-1 bg-mint {{ $variant === 'quiz-game' ? 'flex min-h-0 flex-col px-4 py-4' : 'mt-6 rounded-t-[50px] px-5 pb-32 pt-7 sm:px-9 sm:pt-8' }} {{ $variant === 'wallet' ? 'wallet-screen-panel' : '' }}" @if ($variant === 'quiz-game') style="padding-top: max(env(safe-area-inset-top), 1rem); padding-bottom: max(env(safe-area-inset-bottom), 1rem)" @endif>
         {{ $slot }}
     </main>
 </div>
