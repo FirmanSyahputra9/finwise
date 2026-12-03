@@ -24,6 +24,7 @@
         <div class="flex items-center gap-2">
             <button type="button" wire:click="startQuiz({{ $quiz->id }})" title="{{ __('ui.quiz_start') }}" aria-label="{{ __('ui.quiz_start') }}" class="grid size-10 place-items-center rounded-xl bg-main text-ink shadow-sm transition hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nav"><x-icon name="play" class="size-[18px]" /></button>
             <button type="button" wire:click="showQuizRanking({{ $quiz->id }})" title="{{ __('ui.quiz_ranking') }}" aria-label="{{ __('ui.quiz_ranking') }}" class="grid size-10 place-items-center rounded-xl bg-light text-dark transition hover:bg-dark/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nav"><x-icon name="trophy" class="size-4" /></button>
+            <a href="{{ route('quiz.teams.for', $quiz->id) }}" wire:navigate title="{{ __('ui.quiz_teams') }}" aria-label="{{ __('ui.quiz_teams') }}" class="grid size-10 place-items-center rounded-xl bg-light text-dark transition hover:bg-dark/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nav"><x-icon name="users" class="size-4" /></a>
         </div>
         @if ((int) $quiz->user_id === (int) auth()->id())
             <span aria-hidden="true" class="ml-auto h-6 w-px bg-dark/10"></span>

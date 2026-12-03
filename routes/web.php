@@ -16,6 +16,8 @@ use App\Livewire\Mario;
 use App\Livewire\More;
 use App\Livewire\Profile;
 use App\Livewire\Quiz;
+use App\Livewire\QuizTeamGame;
+use App\Livewire\QuizTeams;
 use App\Livewire\SavingsGoals;
 use App\Livewire\Sudoku;
 use App\Livewire\Transactions\Index as TransactionsIndex;
@@ -48,6 +50,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/sudoku', Sudoku::class)->name('sudoku');
     Route::get('/mario', Mario::class)->name('mario');
     Route::get('/quiz', Quiz::class)->name('quiz');
+    Route::get('/quiz/teams', QuizTeams::class)->name('quiz.teams');
+    Route::get('/quiz/{quiz}/teams', QuizTeams::class)->whereNumber('quiz')->name('quiz.teams.for');
+    Route::get('/quiz/team-games/{session}', QuizTeamGame::class)->whereNumber('session')->name('quiz.team-games.show');
     Route::post('/quiz/import-pdf/chunk', [QuizPdfImportController::class, 'uploadChunk'])->middleware('throttle:quiz-pdf-chunk')->name('quiz.import.chunk');
     Route::post('/quiz/import-pdf/complete', [QuizPdfImportController::class, 'complete'])->middleware('throttle:quiz-pdf-import')->name('quiz.import.complete');
     Route::post('/quiz/import-pdf/cancel', [QuizPdfImportController::class, 'cancel'])->middleware('throttle:quiz-pdf-chunk')->name('quiz.import.cancel');

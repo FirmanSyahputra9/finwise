@@ -1,0 +1,232 @@
+<?php
+
+namespace App\Livewire;
+
+use App\Models\QuizTeamSession;
+use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
+use Livewire\Component;
+
+#[Layout('layouts.app')]
+class QuizTeamGame extends Component
+{
+    #[Locked]
+    public int $sessionId;
+
+    #[Locked]
+    public int $lastSeenQuestionIndex;
+
+    #[Locked]
+    public int $quizId;
+
+    /** @var array<int, string> */
+    public array $selectedAnswers = [];
+
+    /** @var array<int, string> */
+    public array $finalAnswers = [];
+
+    public function mount(int $session): void
+    {
+        $this->sessionId = $session;
+        $room = $this->authorizedSession();
+        $this->quizId = $room->quiz_id;
+        $this->lastSeenQuestionIndex = $room->question_index;
+        $this->selectedAnswers = $room->answer_selections[(string) Auth::id()] ?? [];
+        $this->finalAnswers = $room->final_answers ?? [];
+        $this->pollRoom();
+    }
+
+    public function saveSelection(): void
+    {
+        $room = $this->authorizedSession();
+        abort_unless($room->status === 'active' && $room->final_answers === null, 403);
+        if ($this->expireIfNeeded($room)) {
+            return;
+        }
+
+        $question = $room->questions_snapshot[$room->question_index] ?? abort(404);
+        $answers = $this->validatedAnswers($this->selectedAnswers, $question['choices'], 'selectedAnswers');
+        DB::transaction(function () use ($room, $answers): void {
+            $locked = QuizTeamSession::query()->whereKey($room->id)->lockForUpdate()->firstOrFail();
+            abort_unless($locked->status === 'active' && $locked->question_index === $room->question_index && $locked->final_answers === null, 409);
+            if ($this->hasExpired($locked)) {
+                $locked->update(['status' => 'completed', 'finished_at' => now()]);
+
+                return;
+            }
+
+            $selections = $locked->answer_selections ?? [];
+            $selections[(string) Auth::id()] = $answers;
+            $locked->update(['answer_selections' => $selections]);
+        });
+    }
+
+    public function finalizeAnswer(): void
+    {
+        $room = $this->authorizedSession();
+        abort_unless((int) $room->team->leader_id === (int) Auth::id(), 403);
+        abort_unless($room->status === 'active' && $room->final_answers === null, 403);
+        if ($this->expireIfNeeded($room)) {
+            return;
+        }
+
+        $question = $room->questions_snapshot[$room->question_index] ?? abort(404);
+        $answers = $this->validatedAnswers($this->finalAnswers, $question['choices'], 'finalAnswers');
+
+        DB::transaction(function () use ($room, $question, $answers): void {
+            $locked = QuizTeamSession::query()->whereKey($room->id)->lockForUpdate()->firstOrFail();
+            abort_unless($locked->status === 'active' && $locked->question_index === $room->question_index && $locked->final_answers === null, 409);
+            if ($this->hasExpired($locked)) {
+                $locked->update(['status' => 'completed', 'finished_at' => now()]);
+
+                return;
+            }
+
+            $correctAnswers = $question['answers'] ?? (isset($question['answer']) ? [$question['answer']] : []);
+            sort($correctAnswers);
+            $selected = $answers;
+            sort($selected);
+            $locked->update([
+                'final_answers' => $answers,
+                'score' => $locked->score + ($selected === $correctAnswers ? 1 : 0),
+            ]);
+        });
+    }
+
+    public function nextQuestion(): void
+    {
+        $room = $this->authorizedSession();
+        abort_unless((int) $room->team->leader_id === (int) Auth::id(), 403);
+        abort_unless($room->status === 'active' && $room->final_answers !== null, 403);
+
+        DB::transaction(function () use ($room): void {
+            $locked = QuizTeamSession::query()->whereKey($room->id)->lockForUpdate()->firstOrFail();
+            abort_unless($locked->status === 'active' && $locked->question_index === $room->question_index && $locked->final_answers !== null, 409);
+            if ($this->hasExpired($locked) || $locked->question_index + 1 >= count($locked->questions_snapshot)) {
+                $locked->update(['status' => 'completed', 'finished_at' => now()]);
+
+                return;
+            }
+
+            $locked->update(['question_index' => $locked->question_index + 1, 'final_answers' => null, 'answer_selections' => []]);
+        });
+
+        $this->selectedAnswers = [];
+        $this->finalAnswers = [];
+        $this->lastSeenQuestionIndex = $this->authorizedSession()->question_index;
+    }
+
+    public function pollRoom(): mixed
+    {
+        $room = QuizTeamSession::query()->find($this->sessionId);
+        if (! $room) {
+            return redirect()->route('quiz.teams.for', $this->quizId);
+        }
+        $room = $this->authorizedSession();
+        if ($room->question_index !== $this->lastSeenQuestionIndex) {
+            $this->selectedAnswers = [];
+            $this->finalAnswers = [];
+            $this->lastSeenQuestionIndex = $room->question_index;
+        }
+        if ($room->status !== 'active' || ! $this->hasExpired($room)) {
+            return null;
+        }
+
+        QuizTeamSession::query()->whereKey($room->id)->where('status', 'active')->update(['status' => 'completed', 'finished_at' => now()]);
+    }
+
+    public function backToTeams(): mixed
+    {
+        $room = $this->authorizedSession();
+        if ($room->status === 'active' && (int) $room->team->leader_id === (int) Auth::id()) {
+            $quizId = $room->quiz_id;
+            $room->team->delete();
+
+            return redirect()->route('quiz.teams.for', $quizId);
+        }
+
+        return redirect()->route('quiz.teams.for', $room->quiz_id);
+    }
+
+    /** @param array<int, string> $answers
+     * @param  array<string, string>  $choices
+     * @return array<int, string>
+     */
+    private function validatedAnswers(array $answers, array $choices, string $errorField): array
+    {
+        $answers = array_values(array_unique($answers));
+        if ($answers === []) {
+            throw ValidationException::withMessages([$errorField => __('ui.quiz_answer_required')]);
+        }
+        abort_unless(array_diff($answers, array_keys($choices)) === [], 422);
+        sort($answers);
+
+        return $answers;
+    }
+
+    private function authorizedSession(): QuizTeamSession
+    {
+        $room = QuizTeamSession::query()->with(['team', 'quiz'])->findOrFail($this->sessionId);
+        $userId = Auth::id();
+        abort_if($userId === null, 403);
+        $isMember = collect($room->roster_snapshot)->contains(fn (array $member): bool => (int) $member['id'] === $userId);
+        abort_unless($isMember, 403);
+        abort_unless(in_array($userId, array_map('intval', $room->team->member_ids ?? []), true), 403);
+
+        return $room;
+    }
+
+    private function expireIfNeeded(QuizTeamSession $room): bool
+    {
+        if (! $this->hasExpired($room)) {
+            return false;
+        }
+
+        QuizTeamSession::query()->whereKey($room->id)->where('status', 'active')->update(['status' => 'completed', 'finished_at' => now()]);
+
+        return true;
+    }
+
+    private function hasExpired(QuizTeamSession $room): bool
+    {
+        return now()->greaterThanOrEqualTo($room->started_at->copy()->addMinutes($room->duration_minutes));
+    }
+
+    public function render(): View
+    {
+        $room = $this->authorizedSession();
+        $rawQuestion = $room->questions_snapshot[$room->question_index] ?? null;
+        abort_if($rawQuestion === null, 404);
+        $isFinalized = $room->final_answers !== null;
+        $correctAnswers = $isFinalized
+            ? ($rawQuestion['answers'] ?? (isset($rawQuestion['answer']) ? [$rawQuestion['answer']] : []))
+            : [];
+        $question = [
+            'prompt' => $rawQuestion['prompt'],
+            'choices' => $rawQuestion['choices'],
+            'explanation' => $isFinalized ? ($rawQuestion['explanation'] ?? '') : '',
+        ];
+        $selectedFinalAnswers = $room->final_answers ?? [];
+        $selectedFinalAnswersSorted = $selectedFinalAnswers;
+        $correctAnswersSorted = $correctAnswers;
+        sort($selectedFinalAnswersSorted);
+        sort($correctAnswersSorted);
+        $finalAnswerCorrect = $isFinalized && $selectedFinalAnswersSorted === $correctAnswersSorted;
+        $memberAnswers = collect($room->answer_selections ?? []);
+        $memberSelections = $memberAnswers->mapWithKeys(fn (array $answers, string $userId): array => [
+            (int) $userId => collect($question['choices'])->only($answers)
+                ->map(fn (string $choice, string $letter): string => $letter.'. '.$choice)
+                ->values()->join(', '),
+        ]);
+        $remainingSeconds = max(0, $room->started_at->copy()->addMinutes($room->duration_minutes)->getTimestamp() - now()->getTimestamp());
+        $isLastQuestion = $room->question_index + 1 >= count($room->questions_snapshot);
+
+        return view('livewire.quiz-team-game', compact(
+            'room', 'question', 'correctAnswers', 'memberAnswers', 'memberSelections', 'remainingSeconds', 'isFinalized', 'finalAnswerCorrect', 'isLastQuestion',
+        ));
+    }
+}

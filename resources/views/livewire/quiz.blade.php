@@ -4,6 +4,13 @@
             <p role="status" class="rounded-xl bg-emerald-100 px-4 py-3 text-sm text-emerald-800">{{ session('status') }}</p>
         @endif
 
+        @if (! $activeQuizId && $pendingTeamInvitationCount > 0)
+            <a href="{{ route('quiz.teams') }}" wire:navigate class="flex items-center justify-between gap-3 rounded-2xl border border-nav/15 bg-white px-4 py-3 text-sm font-semibold text-nav shadow-sm">
+                <span>{{ __('ui.quiz_team_invitation_notice', ['count' => $pendingTeamInvitationCount]) }}</span>
+                <span class="grid size-7 shrink-0 place-items-center rounded-full bg-red-600 text-xs text-white">{{ $pendingTeamInvitationCount }}</span>
+            </a>
+        @endif
+
         @if ($showingGlobalRanking)
             <section class="card-3d space-y-4 rounded-2xl bg-white p-5">
                 <div class="flex items-center justify-between gap-3">
@@ -459,7 +466,10 @@
                         </div>
                     @else
                         <h2 class="font-semibold">{{ __('ui.quiz_my_quizzes') }}</h2>
-                        <button type="button" wire:click="showGlobalRanking" title="{{ __('ui.quiz_global_ranking') }}" aria-label="{{ __('ui.quiz_global_ranking') }}" class="grid size-10 shrink-0 place-items-center rounded-2xl card-3d bg-white text-dark"><x-icon name="trophy" class="size-5" /></button>
+                        <div class="flex gap-2">
+                            <a href="{{ route('quiz.teams') }}" wire:navigate title="{{ __('ui.quiz_teams') }}" aria-label="{{ __('ui.quiz_teams') }}" class="grid size-10 shrink-0 place-items-center rounded-2xl card-3d bg-white text-dark"><x-icon name="users" class="size-5" /></a>
+                            <button type="button" wire:click="showGlobalRanking" title="{{ __('ui.quiz_global_ranking') }}" aria-label="{{ __('ui.quiz_global_ranking') }}" class="grid size-10 shrink-0 place-items-center rounded-2xl card-3d bg-white text-dark"><x-icon name="trophy" class="size-5" /></button>
+                        </div>
                     @endif
                 </div>
                 <label class="sr-only" for="quiz-search">{{ __('ui.quiz_search') }}</label>

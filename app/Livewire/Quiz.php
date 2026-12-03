@@ -4,8 +4,10 @@ namespace App\Livewire;
 
 use App\Models\Quiz as QuizModel;
 use App\Models\QuizAttempt;
+use App\Models\QuizTeam;
 use App\Support\QuizPdfImporter;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -683,6 +685,10 @@ class Quiz extends Component
 
     public function render(): View
     {
+        $userId = (int) Auth::id();
+        $pendingTeamInvitationCount = QuizTeam::query()->whereNotNull('invitee_ids')->get(['invitee_ids'])
+            ->filter(fn (QuizTeam $team): bool => in_array($userId, array_map('intval', $team->invitee_ids ?? []), true))
+            ->count();
         $ownQuizzes = collect();
         $searchResults = collect();
         $popularQuizzes = collect();
@@ -807,11 +813,11 @@ class Quiz extends Component
             $globalPlayerRank = $globalLeaderboard->search(fn (object $player): bool => (int) $player->user_id === (int) Auth::id());
         }
 
-        return view('livewire.quiz', compact('ownQuizzes', 'searchResults', 'popularQuizzes', 'allQuizzes', 'playingQuiz', 'playingQuestion', 'quizLeaderboard', 'playerRank', 'globalLeaderboard', 'globalPlayerRank'));
+        return view('livewire.quiz', compact('ownQuizzes', 'searchResults', 'popularQuizzes', 'allQuizzes', 'playingQuiz', 'playingQuestion', 'quizLeaderboard', 'playerRank', 'globalLeaderboard', 'globalPlayerRank', 'pendingTeamInvitationCount'));
     }
 
-    /** @param \Illuminate\Database\Eloquent\Builder<QuizModel> $query */
-    private function applyCreatorFilter(\Illuminate\Database\Eloquent\Builder $query): void
+    /** @param Builder<QuizModel> $query */
+    private function applyCreatorFilter(Builder $query): void
     {
         if ($this->quizCreatorFilter === 'mine') {
             $query->where('user_id', Auth::id());
