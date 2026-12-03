@@ -50,6 +50,17 @@
         'image-off' => 'M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9 5h10a2 2 0 0 1 2 2v10M5 5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10',
     ];
 @endphp
+@if ($name === 'quiz')
+    <svg {{ $attributes }} viewBox="0 0 240 240" fill="none" aria-hidden="true">
+        <g transform="translate(20,20)">
+            <path fill="#EEEDFE" stroke="#534AB7" stroke-width="6" stroke-linejoin="round" d="M30 10h140a30 30 0 0 1 30 30v90a30 30 0 0 1-30 30h-70l-40 38v-38h-30a30 30 0 0 1-30-30v-90a30 30 0 0 1 30-30z" />
+            <path fill="#534AB7" d="M100 40c-22 0-36 14-36 32h22c0-8 6-14 14-14s14 5 14 12c0 6-4 9-10 13-9 6-14 12-14 24h22c0-8 3-10 10-15 9-6 14-13 14-24 0-18-14-28-36-28z" />
+            <circle fill="#534AB7" cx="100" cy="126" r="12" />
+        </g>
+        <path fill="#EF9F27" d="M210 30l7 16 17 2-13 12 4 17-15-9-15 9 4-17-13-12 17-2z" transform="translate(-30,-10) scale(.9)" />
+    </svg>
+@else
 <svg {{ $attributes }} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     <path d="{{ $paths[$name] }}" />
 </svg>
+@endif

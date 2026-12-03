@@ -452,11 +452,26 @@
 
             <section class="space-y-3">
                 <div class="flex items-center justify-between gap-3">
-                    <h2 class="font-semibold">{{ __('ui.quiz_my_quizzes') }}</h2>
-                    <button type="button" wire:click="showGlobalRanking" title="{{ __('ui.quiz_global_ranking') }}" aria-label="{{ __('ui.quiz_global_ranking') }}" class="grid size-10 shrink-0 place-items-center rounded-2xl card-3d bg-white text-dark"><x-icon name="trophy" class="size-5" /></button>
+                    @if ($showingAllQuizzes)
+                        <div class="flex min-w-0 items-center gap-3">
+                            <button type="button" wire:click="showQuizLibrary" title="{{ __('ui.quiz_back') }}" aria-label="{{ __('ui.quiz_back') }}" class="grid size-10 shrink-0 place-items-center rounded-xl bg-light text-dark"><x-icon name="back" class="size-5" /></button>
+                            <h2 class="font-semibold">{{ __('ui.quiz_all') }}</h2>
+                        </div>
+                    @else
+                        <h2 class="font-semibold">{{ __('ui.quiz_my_quizzes') }}</h2>
+                        <button type="button" wire:click="showGlobalRanking" title="{{ __('ui.quiz_global_ranking') }}" aria-label="{{ __('ui.quiz_global_ranking') }}" class="grid size-10 shrink-0 place-items-center rounded-2xl card-3d bg-white text-dark"><x-icon name="trophy" class="size-5" /></button>
+                    @endif
                 </div>
                 <label class="sr-only" for="quiz-search">{{ __('ui.quiz_search') }}</label>
                 <input id="quiz-search" type="search" wire:model.live.debounce.300ms="quizSearch" placeholder="{{ __('ui.quiz_search') }}" class="w-full rounded-xl border border-dark/15 bg-white px-4 py-3 text-sm">
+                @if ($showingAllQuizzes)
+                    <label class="sr-only" for="quiz-creator-filter">{{ __('ui.quiz_creator_filter') }}</label>
+                    <select id="quiz-creator-filter" wire:model.live="quizCreatorFilter" class="w-full rounded-xl border border-dark/15 bg-white px-4 py-3 text-sm">
+                        <option value="all">{{ __('ui.quiz_creator_all') }}</option>
+                        <option value="mine">{{ __('ui.quiz_creator_mine') }}</option>
+                        <option value="others">{{ __('ui.quiz_creator_others') }}</option>
+                    </select>
+                @endif
             </section>
             @if (trim($quizSearch) !== '')
                 <section class="space-y-3">
@@ -467,6 +482,15 @@
                         <p class="rounded-xl bg-white/70 p-4 text-sm text-nav/65">{{ __('ui.quiz_search_empty') }}</p>
                     @endforelse
                     @if ($searchResults->hasPages()) {{ $searchResults->links() }} @endif
+                </section>
+            @elseif ($showingAllQuizzes)
+                <section class="space-y-3">
+                    @forelse ($allQuizzes as $quiz)
+                        @include('livewire.partials.quiz-card', ['quiz' => $quiz, 'playerCount' => null])
+                    @empty
+                        <p class="rounded-xl bg-white/70 p-4 text-sm text-nav/65">{{ __('ui.quiz_empty') }}</p>
+                    @endforelse
+                    @if ($allQuizzes->hasPages()) {{ $allQuizzes->links() }} @endif
                 </section>
             @else
                 <section class="space-y-3">
@@ -479,7 +503,10 @@
                     @if ($ownQuizzes->hasPages()) {{ $ownQuizzes->links() }} @endif
                 </section>
                 <section class="space-y-3">
-                    <h2 class="font-semibold">{{ __('ui.quiz_popular') }}</h2>
+                    <div class="flex items-center justify-between gap-2">
+                        <h2 class="font-semibold">{{ __('ui.quiz_popular') }}</h2>
+                        <button type="button" wire:click="showAllQuizzes" class="text-sm font-semibold text-nav underline underline-offset-2">{{ __('ui.quiz_view_all') }}</button>
+                    </div>
                     @forelse ($popularQuizzes as $quiz)
                         @include('livewire.partials.quiz-card', ['quiz' => $quiz, 'playerCount' => (int) $quiz->player_count])
                     @empty

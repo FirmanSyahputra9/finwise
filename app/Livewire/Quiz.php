@@ -28,9 +28,35 @@ class Quiz extends Component
 
     public string $quizSearch = '';
 
+    public bool $showingAllQuizzes = false;
+
+    public string $quizCreatorFilter = 'all';
+
     public function updatedQuizSearch(): void
     {
         $this->resetPage('searchPage');
+        $this->resetPage('allPage');
+    }
+
+    public function updatedQuizCreatorFilter(): void
+    {
+        $this->resetPage('allPage');
+        $this->resetPage('searchPage');
+    }
+
+    public function showAllQuizzes(): void
+    {
+        $this->quizSearch = '';
+        $this->quizCreatorFilter = 'all';
+        $this->showingAllQuizzes = true;
+        $this->resetPage('allPage');
+        $this->resetPage('searchPage');
+    }
+
+    public function showQuizLibrary(): void
+    {
+        $this->showingAllQuizzes = false;
+        $this->quizSearch = '';
     }
 
     public string $extractedText = '';
@@ -660,15 +686,27 @@ class Quiz extends Component
         $ownQuizzes = collect();
         $searchResults = collect();
         $popularQuizzes = collect();
+        $allQuizzes = collect();
         if (! $this->activeQuizId && ! $this->showingGlobalRanking) {
             $search = trim($this->quizSearch);
             if ($search !== '') {
-                $prefix = addcslashes($search, '%_\\').'%';
+                $contains = '%'.addcslashes($search, '%_\\').'%';
                 $searchResults = QuizModel::query()
                     ->with('user')
-                    ->where('title', 'like', $prefix)
+                    ->where(function ($query) use ($contains): void {
+                        $query->where('title', 'like', $contains)
+                            ->orWhere('description', 'like', $contains)
+                            ->orWhereHas('user', fn ($userQuery) => $userQuery->where('name', 'like', $contains));
+                    })
+                    ->when($this->showingAllQuizzes, fn ($query) => $this->applyCreatorFilter($query))
                     ->latest()
                     ->paginate(10, pageName: 'searchPage');
+            } elseif ($this->showingAllQuizzes) {
+                $allQuizzes = QuizModel::query()
+                    ->with('user')
+                    ->tap(fn ($query) => $this->applyCreatorFilter($query))
+                    ->latest()
+                    ->paginate(10, pageName: 'allPage');
             } else {
                 $ownQuizzes = QuizModel::query()
                     ->with('user')
@@ -769,6 +807,16 @@ class Quiz extends Component
             $globalPlayerRank = $globalLeaderboard->search(fn (object $player): bool => (int) $player->user_id === (int) Auth::id());
         }
 
-        return view('livewire.quiz', compact('ownQuizzes', 'searchResults', 'popularQuizzes', 'playingQuiz', 'playingQuestion', 'quizLeaderboard', 'playerRank', 'globalLeaderboard', 'globalPlayerRank'));
+        return view('livewire.quiz', compact('ownQuizzes', 'searchResults', 'popularQuizzes', 'allQuizzes', 'playingQuiz', 'playingQuestion', 'quizLeaderboard', 'playerRank', 'globalLeaderboard', 'globalPlayerRank'));
+    }
+
+    /** @param \Illuminate\Database\Eloquent\Builder<QuizModel> $query */
+    private function applyCreatorFilter(\Illuminate\Database\Eloquent\Builder $query): void
+    {
+        if ($this->quizCreatorFilter === 'mine') {
+            $query->where('user_id', Auth::id());
+        } elseif ($this->quizCreatorFilter === 'others') {
+            $query->where('user_id', '!=', Auth::id());
+        }
     }
 }
