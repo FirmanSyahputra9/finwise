@@ -26,8 +26,12 @@ class QuizTeamGame extends Component
     /** @var array<int, string> */
     public array $selectedAnswers = [];
 
+    public string $selectedSingleAnswer = '';
+
     /** @var array<int, string> */
     public array $finalAnswers = [];
+
+    public string $finalSingleAnswer = '';
 
     public function mount(int $session): void
     {
@@ -38,7 +42,9 @@ class QuizTeamGame extends Component
         $this->selectedAnswers = (int) $room->team->leader_id === (int) Auth::id()
             ? []
             : ($room->answer_selections[(string) Auth::id()] ?? []);
+        $this->selectedSingleAnswer = $this->selectedAnswers[0] ?? '';
         $this->finalAnswers = $room->final_answers ?? [];
+        $this->finalSingleAnswer = $this->finalAnswers[0] ?? '';
         $this->pollRoom();
     }
 
@@ -52,7 +58,11 @@ class QuizTeamGame extends Component
         }
 
         $question = $room->questions_snapshot[$room->question_index] ?? abort(404);
-        $answers = $this->validatedAnswers($this->selectedAnswers, $question['choices'], 'selectedAnswers');
+        $correctAnswers = $question['answers'] ?? (isset($question['answer']) ? [$question['answer']] : []);
+        $submittedAnswers = count($correctAnswers) > 1
+            ? $this->selectedAnswers
+            : ($this->selectedSingleAnswer !== '' ? [$this->selectedSingleAnswer] : []);
+        $answers = $this->validatedAnswers($submittedAnswers, $question['choices'], 'selectedAnswers');
         DB::transaction(function () use ($room, $answers): void {
             $locked = QuizTeamSession::query()->whereKey($room->id)->lockForUpdate()->firstOrFail();
             abort_unless($locked->status === 'active' && $locked->question_index === $room->question_index && $locked->final_answers === null, 409);
@@ -78,7 +88,11 @@ class QuizTeamGame extends Component
         }
 
         $question = $room->questions_snapshot[$room->question_index] ?? abort(404);
-        $answers = $this->validatedAnswers($this->finalAnswers, $question['choices'], 'finalAnswers');
+        $correctAnswers = $question['answers'] ?? (isset($question['answer']) ? [$question['answer']] : []);
+        $submittedAnswers = count($correctAnswers) > 1
+            ? $this->finalAnswers
+            : ($this->finalSingleAnswer !== '' ? [$this->finalSingleAnswer] : []);
+        $answers = $this->validatedAnswers($submittedAnswers, $question['choices'], 'finalAnswers');
 
         DB::transaction(function () use ($room, $question, $answers): void {
             $locked = QuizTeamSession::query()->whereKey($room->id)->lockForUpdate()->firstOrFail();
@@ -122,7 +136,9 @@ class QuizTeamGame extends Component
         });
 
         $this->selectedAnswers = [];
+        $this->selectedSingleAnswer = '';
         $this->finalAnswers = [];
+        $this->finalSingleAnswer = '';
         $this->lastSeenQuestionIndex = $this->authorizedSession()->question_index;
     }
 
@@ -135,7 +151,9 @@ class QuizTeamGame extends Component
         $room = $this->authorizedSession();
         if ($room->question_index !== $this->lastSeenQuestionIndex) {
             $this->selectedAnswers = [];
+            $this->selectedSingleAnswer = '';
             $this->finalAnswers = [];
+            $this->finalSingleAnswer = '';
             $this->lastSeenQuestionIndex = $room->question_index;
         }
         if ($room->status !== 'active' || ! $this->hasExpired($room)) {
@@ -208,9 +226,9 @@ class QuizTeamGame extends Component
         $rawQuestion = $room->questions_snapshot[$room->question_index] ?? null;
         abort_if($rawQuestion === null, 404);
         $isFinalized = $room->final_answers !== null;
-        $correctAnswers = $isFinalized
-            ? ($rawQuestion['answers'] ?? (isset($rawQuestion['answer']) ? [$rawQuestion['answer']] : []))
-            : [];
+        $questionAnswers = $rawQuestion['answers'] ?? (isset($rawQuestion['answer']) ? [$rawQuestion['answer']] : []);
+        $multipleAnswers = count($questionAnswers) > 1;
+        $correctAnswers = $isFinalized ? $questionAnswers : [];
         $question = [
             'prompt' => $rawQuestion['prompt'],
             'choices' => $rawQuestion['choices'],
@@ -232,7 +250,7 @@ class QuizTeamGame extends Component
         $isLastQuestion = $room->question_index + 1 >= count($room->questions_snapshot);
 
         return view('livewire.quiz-team-game', compact(
-            'room', 'question', 'correctAnswers', 'memberAnswers', 'memberSelections', 'remainingSeconds', 'isFinalized', 'finalAnswerCorrect', 'isLastQuestion',
+            'room', 'question', 'correctAnswers', 'multipleAnswers', 'memberAnswers', 'memberSelections', 'remainingSeconds', 'isFinalized', 'finalAnswerCorrect', 'isLastQuestion',
         ));
     }
 }

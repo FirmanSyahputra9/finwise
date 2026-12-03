@@ -26,11 +26,18 @@
                     @php($isLeader = (int) $room->team->leader_id === (int) auth()->id())
 
                     @if (! $isLeader && ! $isFinalized)
+                        @if ($multipleAnswers)
+                            <p class="text-xs text-dark/60">{{ __('ui.quiz_multiple_answer_hint') }}</p>
+                        @endif
                         <fieldset class="space-y-2">
                             <legend class="sr-only">{{ __('ui.quiz_team_your_choice') }}</legend>
                             @foreach ($question['choices'] as $letter => $choice)
                                 <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-dark/10 p-3">
-                                    <input type="checkbox" wire:model="selectedAnswers" value="{{ $letter }}" class="mt-1 accent-nav">
+                                    @if ($multipleAnswers)
+                                        <input type="checkbox" wire:model="selectedAnswers" value="{{ $letter }}" class="mt-1 accent-nav">
+                                    @else
+                                        <input type="radio" name="team-member-single-answer" wire:model="selectedSingleAnswer" value="{{ $letter }}" class="mt-1 accent-nav">
+                                    @endif
                                     <span><strong>{{ $letter }}.</strong> {{ $choice }}</span>
                                 </label>
                             @endforeach
@@ -44,30 +51,34 @@
                                 @php($isCorrectOption = in_array($letter, $correctAnswers, true))
                                 @php($isFinalWrongOption = in_array($letter, $room->final_answers, true) && ! $isCorrectOption)
                                 <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-dark/10 p-3 {{ $isCorrectOption ? 'border-emerald-500 bg-emerald-50' : '' }} {{ $isFinalWrongOption ? 'border-red-400 bg-red-50' : '' }}">
-                                    <input type="checkbox" @checked(in_array($letter, $room->final_answers, true)) class="mt-1 accent-nav">
+                                    @if ($multipleAnswers)
+                                        <input type="checkbox" @checked(in_array($letter, $room->final_answers, true)) class="mt-1 accent-nav">
+                                    @else
+                                        <input type="radio" name="team-final-answer-result" @checked(in_array($letter, $room->final_answers, true)) class="mt-1 accent-nav">
+                                    @endif
                                     <span><strong>{{ $letter }}.</strong> {{ $choice }}</span>
                                 </label>
                             @endforeach
                         </fieldset>
                     @endif
 
-                    @unless ($isLeader)
-                        <section class="space-y-2 rounded-xl bg-light/60 p-3">
-                            <h3 class="text-sm font-semibold">{{ __('ui.quiz_team_choices') }}</h3>
-                            @foreach ($room->roster_snapshot as $member)
-                                @continue((int) $member['id'] === (int) $room->team->leader_id)
-                                @php($memberAnswer = $memberAnswers->get($member['id']))
-                                <p class="text-sm">
-                                    <span class="font-medium">{{ $member['name'] }}:</span>
-                                    @if ($memberAnswer)
-                                        {{ $memberSelections->get($member['id']) }}
-                                    @else
-                                        <span class="text-dark/50">{{ __('ui.quiz_team_waiting_choice') }}</span>
-                                    @endif
-                                </p>
-                            @endforeach
-                        </section>
-                    @endunless
+                    <section class="space-y-2 rounded-xl bg-light/60 p-3">
+                        <h3 class="text-sm font-semibold">{{ __('ui.quiz_team_choices') }}</h3>
+                        @foreach ($room->roster_snapshot as $member)
+                            @continue(! $isLeader && (int) $member['id'] === (int) $room->team->leader_id)
+                            @php($memberAnswer = $memberAnswers->get($member['id']))
+                            <p class="text-sm">
+                                <span class="font-medium">{{ $member['name'] }}:</span>
+                                @if ($isLeader && (int) $member['id'] === (int) $room->team->leader_id)
+                                    <span class="text-dark/50">{{ __('ui.quiz_team_waiting_choice') }}</span>
+                                @elseif ($memberAnswer)
+                                    {{ $memberSelections->get($member['id']) }}
+                                @else
+                                    <span class="text-dark/50">{{ __('ui.quiz_team_waiting_choice') }}</span>
+                                @endif
+                            </p>
+                        @endforeach
+                    </section>
 
                     @if ($isFinalized)
                         <p role="status" class="text-sm font-medium {{ $finalAnswerCorrect ? 'text-emerald-700' : 'text-red-600' }}">
@@ -88,10 +99,20 @@
                             <p class="text-center text-sm text-dark/60">{{ __('ui.quiz_team_waiting_leader') }}</p>
                         @endif
                     @elseif ($isLeader)
+                        @if ($multipleAnswers)
+                            <p class="text-xs text-dark/60">{{ __('ui.quiz_multiple_answer_hint') }}</p>
+                        @endif
                         <fieldset class="space-y-2 rounded-xl border border-nav/15 p-3">
                             <legend class="px-1 text-sm font-semibold">{{ __('ui.quiz_team_final_answer') }}</legend>
                             @foreach ($question['choices'] as $letter => $choice)
-                                <label class="flex items-start gap-2 text-sm"><input type="checkbox" wire:model="finalAnswers" value="{{ $letter }}" class="mt-1 accent-nav"><span><strong>{{ $letter }}.</strong> {{ $choice }}</span></label>
+                                <label class="flex items-start gap-2 text-sm">
+                                    @if ($multipleAnswers)
+                                        <input type="checkbox" wire:model="finalAnswers" value="{{ $letter }}" class="mt-1 accent-nav">
+                                    @else
+                                        <input type="radio" name="team-final-single-answer" wire:model="finalSingleAnswer" value="{{ $letter }}" class="mt-1 accent-nav">
+                                    @endif
+                                    <span><strong>{{ $letter }}.</strong> {{ $choice }}</span>
+                                </label>
                             @endforeach
                             @error('finalAnswers') <p class="text-sm text-red-600">{{ $message }}</p> @enderror
                         </fieldset>

@@ -211,20 +211,66 @@ it('lets only members submit provisional answers while the leader chooses the fi
         ->assertDontSee(__('ui.quiz_team_submit_choice'))
         ->assertDontSee(__('ui.quiz_team_your_choice'))
         ->assertSee(__('ui.quiz_team_final_answer'))
+        ->assertSee(__('ui.quiz_team_choices'))
+        ->assertSee($leader->name)
+        ->assertSee(__('ui.quiz_team_waiting_choice'))
         ->call('saveSelection')
         ->assertForbidden();
 
     Livewire::actingAs($member)->test(QuizTeamGame::class, ['session' => $room->id])
         ->assertSee(__('ui.quiz_team_submit_choice'))
-        ->set('selectedAnswers', ['A'])
+        ->assertSeeHtml('type="radio"')
+        ->set('selectedSingleAnswer', 'A')
+        ->set('selectedAnswers', ['A', 'B'])
         ->call('saveSelection')
         ->assertHasNoErrors();
 
     Livewire::actingAs($leader)->test(QuizTeamGame::class, ['session' => $room->id])
-        ->set('finalAnswers', ['B'])
+        ->assertSeeHtml('type="radio"')
+        ->set('finalSingleAnswer', 'B')
+        ->set('finalAnswers', ['A', 'B'])
         ->call('finalizeAnswer')
         ->assertHasNoErrors();
 
     expect($room->fresh()->answer_selections)->toBe([$member->id => ['A']])
         ->and($room->fresh()->final_answers)->toBe(['B']);
+});
+
+it('shows multi-select controls and a hint when a question has multiple correct answers', function () {
+    $quiz = quizTeamFixture();
+    $quiz->questions = [[
+        'prompt' => 'Pilih dua jawaban.',
+        'choices' => ['A' => 'Benar satu', 'B' => 'Benar dua', 'C' => 'Salah'],
+        'answers' => ['A', 'B'],
+    ]];
+    $quiz->save();
+    $leader = User::factory()->create();
+    $member = User::factory()->create();
+    $team = QuizTeam::query()->create([
+        'quiz_id' => $quiz->id, 'leader_id' => $leader->id, 'name' => 'Bintang',
+        'member_ids' => [$leader->id, $member->id],
+        'members' => [['id' => $leader->id, 'name' => $leader->name], ['id' => $member->id, 'name' => $member->name]],
+        'invitee_ids' => [],
+    ]);
+    $room = quizTeamSession($quiz, $team, $leader);
+
+    Livewire::actingAs($member)->test(QuizTeamGame::class, ['session' => $room->id])
+        ->assertSee(__('ui.quiz_multiple_answer_hint'))
+        ->assertSeeHtml('type="checkbox"')
+        ->assertDontSeeHtml('type="radio"')
+        ->set('selectedAnswers', ['A', 'B'])
+        ->call('saveSelection')
+        ->assertHasNoErrors();
+
+    Livewire::actingAs($leader)->test(QuizTeamGame::class, ['session' => $room->id])
+        ->assertSee(__('ui.quiz_multiple_answer_hint'))
+        ->assertSeeHtml('type="checkbox"')
+        ->assertDontSeeHtml('type="radio"')
+        ->set('finalAnswers', ['A', 'B'])
+        ->call('finalizeAnswer')
+        ->assertHasNoErrors();
+
+    expect($room->fresh()->answer_selections)->toBe([$member->id => ['A', 'B']])
+        ->and($room->fresh()->final_answers)->toBe(['A', 'B'])
+        ->and($room->fresh()->score)->toBe(1);
 });
