@@ -69,7 +69,7 @@
                     </div>
                 </section>
             @elseif ($playingQuestion)
-                <section class="card-3d flex min-h-0 flex-1 flex-col space-y-4 rounded-2xl bg-white p-5" x-data="{ remaining: 0, expired: false, updateTimer() { const end = {{ ($quizStartedAt ?? now()->timestamp) + (($quizDurationMinutes ?? $playingQuiz->duration_minutes) * 60) }}; this.remaining = Math.max(0, end - Math.floor(Date.now() / 1000)); if (this.remaining === 0 && !this.expired) { this.expired = true; this.$wire.expireQuiz(); } } }" x-init="updateTimer(); setInterval(() => updateTimer(), 1000)">
+                <section class="card-3d flex min-h-0 flex-1 flex-col space-y-4 overflow-y-auto overscroll-contain rounded-2xl bg-white p-5" x-data="{ remaining: 0, expired: false, updateTimer() { const end = {{ ($quizStartedAt ?? now()->timestamp) + (($quizDurationMinutes ?? $playingQuiz->duration_minutes) * 60) }}; this.remaining = Math.max(0, end - Math.floor(Date.now() / 1000)); if (this.remaining === 0 && !this.expired) { this.expired = true; this.$wire.expireQuiz(); } } }" x-init="updateTimer(); setInterval(() => updateTimer(), 1000)">
                     <div class="flex items-center justify-between gap-3 text-sm text-nav/70">
                         <button type="button" wire:click="backToLibrary" title="{{ __('ui.quiz_back') }}" aria-label="{{ __('ui.quiz_back') }}" class="grid size-10 shrink-0 place-items-center rounded-xl bg-light text-dark transition hover:bg-dark/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nav"><x-icon name="back" class="size-5" /></button>
                         <span class="text-right"><span>{{ __('ui.quiz_progress', ['current' => $activeQuestionIndex + 1, 'total' => count($playingQuiz->questions)]) }}</span><span class="ml-2 tabular-nums" x-text="Math.floor(remaining / 60) + ':' + String(remaining % 60).padStart(2, '0')"></span></span>
@@ -91,6 +91,13 @@
                         @endforeach
                     </div>
                     @if ($answerChecked)
+                        @php($nextActionLabel = $activeQuestionIndex + 1 === count($playingQuiz->questions) ? __('ui.quiz_show_result') : __('ui.quiz_next'))
+                        <button type="button" wire:click="nextQuestion" class="btn w-full">{{ $nextActionLabel }}</button>
+                    @else
+                        @error('selectedAnswer') <p class="text-sm text-red-600">{{ $message }}</p> @enderror
+                        <button type="button" wire:click="submitAnswer" class="btn w-full">{{ __('ui.quiz_check') }}</button>
+                    @endif
+                    @if ($answerChecked)
                         <p role="status" class="text-sm font-medium {{ $lastAnswerCorrect ? 'text-emerald-700' : 'text-red-600' }}">
                             {{ $lastAnswerCorrect ? __('ui.quiz_correct') : __('ui.quiz_wrong') }}
                         </p>
@@ -101,11 +108,6 @@
                                 <p class="mt-1 whitespace-pre-line">{{ $playingQuestion['explanation'] }}</p>
                             </div>
                         @endif
-                        @php($nextActionLabel = $activeQuestionIndex + 1 === count($playingQuiz->questions) ? __('ui.quiz_show_result') : __('ui.quiz_next'))
-                        <button type="button" wire:click="nextQuestion" class="btn w-full">{{ $nextActionLabel }}</button>
-                    @else
-                        @error('selectedAnswer') <p class="text-sm text-red-600">{{ $message }}</p> @enderror
-                        <button type="button" wire:click="submitAnswer" class="btn w-full">{{ __('ui.quiz_check') }}</button>
                     @endif
                 </section>
             @endif
