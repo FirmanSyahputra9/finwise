@@ -35,7 +35,9 @@ class QuizTeamGame extends Component
         $room = $this->authorizedSession();
         $this->quizId = $room->quiz_id;
         $this->lastSeenQuestionIndex = $room->question_index;
-        $this->selectedAnswers = $room->answer_selections[(string) Auth::id()] ?? [];
+        $this->selectedAnswers = (int) $room->team->leader_id === (int) Auth::id()
+            ? []
+            : ($room->answer_selections[(string) Auth::id()] ?? []);
         $this->finalAnswers = $room->final_answers ?? [];
         $this->pollRoom();
     }
@@ -43,6 +45,7 @@ class QuizTeamGame extends Component
     public function saveSelection(): void
     {
         $room = $this->authorizedSession();
+        abort_unless((int) $room->team->leader_id !== (int) Auth::id(), 403);
         abort_unless($room->status === 'active' && $room->final_answers === null, 403);
         if ($this->expireIfNeeded($room)) {
             return;
@@ -90,9 +93,12 @@ class QuizTeamGame extends Component
             sort($correctAnswers);
             $selected = $answers;
             sort($selected);
+            $selections = $locked->answer_selections ?? [];
+            unset($selections[(string) $locked->team->leader_id]);
             $locked->update([
                 'final_answers' => $answers,
                 'score' => $locked->score + ($selected === $correctAnswers ? 1 : 0),
+                'answer_selections' => $selections,
             ]);
         });
     }

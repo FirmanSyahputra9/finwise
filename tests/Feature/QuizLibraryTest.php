@@ -91,3 +91,26 @@ it('finds quizzes when the search text appears anywhere in the description', fun
         ->set('quizSearch', 'astronomi')
         ->assertSee('Kuis Pengetahuan Umum');
 });
+
+it('preserves question line breaks when saving and displays them in a quiz', function () {
+    $user = User::factory()->create();
+    $prompt = "(1) Kreativitas merupakan sumber daya yang tidak terbatas dan inklusif.\n(2) Tidak terbatas karena semakin dimanfaatkan, kreativitas tidak akan habis.\n(3) Bersifat inklusif karena kreativitas merupakan hak milik semua orang.";
+
+    $component = Livewire::actingAs($user)->test(QuizLibrary::class)
+        ->call('newQuiz')
+        ->set('title', 'Kreativitas')
+        ->set('durationMinutes', 30)
+        ->set('questions.0.prompt', $prompt)
+        ->set('questions.0.choices', ['A' => 'Pilihan A', 'B' => 'Pilihan B'])
+        ->set('questions.0.answers', ['B'])
+        ->call('saveQuiz')
+        ->assertHasNoErrors();
+
+    $quiz = Quiz::query()->where('user_id', $user->id)->where('title', 'Kreativitas')->firstOrFail();
+    expect($quiz->questions[0]['prompt'])->toBe($prompt);
+
+    $component->call('startQuiz', $quiz->id)
+        ->assertSee('whitespace-pre-line break-words')
+        ->assertSee('(1) Kreativitas merupakan sumber daya yang tidak terbatas dan inklusif.')
+        ->assertSee('(2) Tidak terbatas karena semakin dimanfaatkan, kreativitas tidak akan habis.');
+});

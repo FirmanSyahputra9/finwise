@@ -81,7 +81,7 @@
                         <button type="button" wire:click="backToLibrary" title="{{ __('ui.quiz_back') }}" aria-label="{{ __('ui.quiz_back') }}" class="grid size-10 shrink-0 place-items-center rounded-xl bg-light text-dark transition hover:bg-dark/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nav"><x-icon name="back" class="size-5" /></button>
                         <span class="text-right"><span>{{ __('ui.quiz_progress', ['current' => $activeQuestionIndex + 1, 'total' => count($playingQuiz->questions)]) }}</span><span class="ml-2 tabular-nums" x-text="Math.floor(remaining / 60) + ':' + String(remaining % 60).padStart(2, '0')"></span></span>
                     </div>
-                    <h2 class="text-lg font-semibold">{{ $playingQuestion['prompt'] }}</h2>
+                    <h2 class="whitespace-pre-line break-words text-lg font-semibold">{{ $playingQuestion['prompt'] }}</h2>
                     @php($correctAnswers = $playingQuestion['answers'] ?? (isset($playingQuestion['answer']) ? [$playingQuestion['answer']] : []))
                     <div class="space-y-2">
                         @foreach ($playingQuestion['choices'] as $letter => $choice)
