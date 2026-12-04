@@ -3,6 +3,7 @@
 use App\Livewire\Admin\Users as AdminUsers;
 use App\Models\Account;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Livewire\Livewire;
 
@@ -10,6 +11,29 @@ it('restricts user management to user id one', function () {
     $user = User::factory()->create(['id' => 2]);
 
     $this->actingAs($user)->get(route('admin.users'))->assertForbidden();
+});
+
+it('shows active users and ends all other database sessions before maintenance', function () {
+    config(['session.driver' => 'database']);
+    $admin = User::factory()->create(['id' => 1]);
+    $activeUser = User::factory()->create(['name' => 'Sedang aktif']);
+    $currentSessionId = session()->getId();
+    DB::table('sessions')->insert([
+        ['id' => $currentSessionId, 'user_id' => $admin->id, 'payload' => '', 'last_activity' => now()->timestamp],
+        ['id' => (string) str()->uuid(), 'user_id' => $activeUser->id, 'payload' => '', 'last_activity' => now()->timestamp],
+        ['id' => (string) str()->uuid(), 'user_id' => $activeUser->id, 'payload' => '', 'last_activity' => now()->subMinutes(10)->timestamp],
+    ]);
+
+    Livewire::actingAs($admin)
+        ->test(AdminUsers::class)
+        ->assertSee(__('ui.admin_active_users'))
+        ->assertSee('Sedang aktif')
+        ->call('endOtherSessions')
+        ->assertHasNoErrors()
+        ->assertSee(__('ui.admin_sessions_ended', ['count' => 2]));
+
+    expect(DB::table('sessions')->where('id', $currentSessionId)->exists())->toBeTrue()
+        ->and(DB::table('sessions')->where('user_id', $activeUser->id)->exists())->toBeFalse();
 });
 
 it('lets user id one find and update user profiles', function () {

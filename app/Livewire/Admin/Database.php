@@ -1,0 +1,307 @@
+<?php
+
+namespace App\Livewire\Admin;
+
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
+use Livewire\Component;
+use Livewire\WithPagination;
+
+#[Layout('layouts.app')]
+class Database extends Component
+{
+    use WithPagination;
+
+    private const HIDDEN_TABLES = [
+        'cache', 'cache_locks', 'failed_jobs', 'job_batches', 'jobs', 'migrations', 'password_reset_tokens', 'sessions',
+    ];
+
+    private const HIDDEN_COLUMN_PARTS = [
+        'password', 'remember_token', 'secret', 'private_key', 'vapid', 'p256dh', 'auth_token', 'access_token', 'token', 'endpoint', 'public_key', 'sdp', 'candidate', 'payload', 'encrypted', 'body', 'questions', 'solution',
+    ];
+
+    private const HARD_DELETE_BLOCKED_TABLES = ['users', 'chat_messages', 'chat_connections', 'chat_groups'];
+
+    #[Locked]
+    public ?string $selectedTable = null;
+
+    public string $search = '';
+
+    #[Locked]
+    public ?string $editingKey = null;
+
+    #[Locked]
+    public bool $creating = false;
+
+    /** @var array<string, string|null> */
+    public array $values = [];
+
+    public function mount(): void
+    {
+        $this->authorizeAdmin();
+        abort_unless(DB::connection()->getDriverName() === 'sqlite', 404);
+    }
+
+    public function selectTable(string $table): void
+    {
+        $this->authorizeAdmin();
+        $this->assertAllowedTable($table);
+        $this->selectedTable = $table;
+        $this->search = '';
+        $this->cancelEdit();
+        $this->resetPage('rowsPage');
+    }
+
+    public function updatedSearch(): void
+    {
+        $this->resetPage('rowsPage');
+    }
+
+    public function createRow(): void
+    {
+        $this->authorizeAdmin();
+        $table = $this->requiredTable();
+        abort_if($this->primaryKey($table) === null, 403);
+
+        $this->creating = true;
+        $this->editingKey = null;
+        $this->values = $this->blankValues($table);
+    }
+
+    public function editRow(string $key): void
+    {
+        $this->authorizeAdmin();
+        $table = $this->requiredTable();
+        $primaryKey = $this->primaryKey($table);
+        abort_if($primaryKey === null, 403);
+        $row = DB::table($table)->where($primaryKey, $key)->first();
+        abort_if($row === null, 404);
+        abort_if(Schema::hasColumn($table, 'deleted_at') && $row->deleted_at !== null, 404);
+
+        $this->creating = false;
+        $this->editingKey = $key;
+        $this->values = [];
+        foreach ($this->editableColumns($table) as $column) {
+            $value = $row->{$column['name']} ?? null;
+            $this->values[$column['name']] = is_scalar($value) ? (string) $value : null;
+        }
+    }
+
+    public function saveRow(): void
+    {
+        $this->authorizeAdmin();
+        $table = $this->requiredTable();
+        $primaryKey = $this->primaryKey($table);
+        abort_if($primaryKey === null || (! $this->creating && $this->editingKey === null), 403);
+
+        $columns = $this->editableColumns($table);
+        $rules = [];
+        foreach ($columns as $column) {
+            $name = $column['name'];
+            $rules['values.'.$name] = $column['nullable'] ? ['nullable', 'string'] : ['required', 'string'];
+        }
+        $validated = $this->validate($rules);
+        $payload = [];
+        foreach ($columns as $column) {
+            $name = $column['name'];
+            $value = $validated['values'][$name] ?? null;
+            if ($value === '' && $column['nullable']) {
+                $value = null;
+            }
+            if ($value !== null && preg_match('/(int|real|numeric|decimal|float|double)/i', $column['type']) === 1 && ! is_numeric($value)) {
+                throw ValidationException::withMessages(['values.'.$name => __('ui.admin_db_invalid_number')]);
+            }
+            $payload[$name] = $value;
+        }
+
+        try {
+            if ($this->creating) {
+                DB::table($table)->insert($payload);
+                session()->flash('status', __('ui.admin_db_row_created'));
+            } else {
+                DB::table($table)->where($primaryKey, $this->editingKey)->update($payload);
+                session()->flash('status', __('ui.admin_db_row_updated'));
+            }
+        } catch (QueryException) {
+            throw ValidationException::withMessages(['values' => __('ui.admin_db_constraint_error')]);
+        }
+
+        $this->cancelEdit();
+        $this->resetPage('rowsPage');
+    }
+
+    public function deleteRow(string $key): void
+    {
+        $this->authorizeAdmin();
+        $table = $this->requiredTable();
+        $primaryKey = $this->primaryKey($table);
+        abort_if($primaryKey === null, 403);
+        $softDelete = $this->canSoftDelete($table);
+        abort_unless($softDelete || $this->canHardDelete($table), 403);
+
+        try {
+            if ($softDelete) {
+                DB::table($table)->where($primaryKey, $key)->whereNull('deleted_at')->update(['deleted_at' => now()]);
+            } else {
+                DB::table($table)->where($primaryKey, $key)->delete();
+            }
+        } catch (QueryException) {
+            throw ValidationException::withMessages(['database' => __('ui.admin_db_constraint_error')]);
+        }
+
+        $this->cancelEdit();
+        $this->resetPage('rowsPage');
+        session()->flash('status', $softDelete ? __('ui.admin_db_row_trashed') : __('ui.admin_db_row_deleted'));
+    }
+
+    public function cancelEdit(): void
+    {
+        $this->creating = false;
+        $this->editingKey = null;
+        $this->values = [];
+        $this->resetValidation();
+    }
+
+    public function render()
+    {
+        $this->authorizeAdmin();
+        $tables = $this->tables();
+        $columns = [];
+        $visibleColumns = [];
+        $rows = null;
+        $primaryKey = null;
+        $canSoftDelete = false;
+        $canHardDelete = false;
+
+        if ($this->selectedTable !== null && in_array($this->selectedTable, $tables, true)) {
+            $table = $this->selectedTable;
+            $columns = Schema::getColumns($table);
+            $visibleColumns = array_values(array_filter($columns, fn (array $column): bool => $this->isVisibleColumn($column['name'])));
+            $primaryKey = $this->primaryKey($table);
+            $canSoftDelete = $this->canSoftDelete($table);
+            $canHardDelete = $this->canHardDelete($table);
+            $query = DB::table($table);
+            $searchable = array_column(array_filter($columns, fn (array $column): bool => $this->isVisibleColumn($column['name'])), 'name');
+            if (trim($this->search) !== '' && $searchable !== []) {
+                $term = '%'.addcslashes(trim($this->search), '%_\\').'%';
+                $query->where(function ($query) use ($searchable, $term): void {
+                    foreach ($searchable as $column) {
+                        $query->orWhere($column, 'like', $term);
+                    }
+                });
+            }
+            if ($primaryKey !== null) {
+                $query->orderBy($primaryKey);
+            }
+            $rows = $query->paginate(20, pageName: 'rowsPage');
+        }
+
+        return view('livewire.admin.database', compact('tables', 'columns', 'visibleColumns', 'rows', 'primaryKey', 'canSoftDelete', 'canHardDelete'));
+    }
+
+    /** @return list<string> */
+    private function tables(): array
+    {
+        return collect(Schema::getTables())
+            ->pluck('name')
+            ->filter(fn (string $name): bool => ! in_array($name, self::HIDDEN_TABLES, true) && preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $name) === 1)
+            ->sort()
+            ->values()
+            ->all();
+    }
+
+    private function requiredTable(): string
+    {
+        $table = $this->selectedTable;
+        abort_unless($table !== null, 404);
+        $this->assertAllowedTable($table);
+
+        return $table;
+    }
+
+    private function assertAllowedTable(string $table): void
+    {
+        abort_unless(in_array($table, $this->tables(), true), 404);
+    }
+
+    private function primaryKey(string $table): ?string
+    {
+        $primary = collect(Schema::getIndexes($table))->first(fn (array $index): bool => $index['primary'] ?? false);
+        $columns = $primary['columns'] ?? [];
+
+        return count($columns) === 1 ? $columns[0] : null;
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function editableColumns(string $table): array
+    {
+        $primaryKey = $this->primaryKey($table);
+
+        return array_values(array_filter(Schema::getColumns($table), fn (array $column): bool => $column['name'] !== $primaryKey
+            && $column['name'] !== 'deleted_at'
+            && ! ($column['auto_increment'] ?? false)
+            && $this->isVisibleColumn($column['name'])));
+    }
+
+    /** @return array<string, string|null> */
+    private function blankValues(string $table): array
+    {
+        $values = [];
+        foreach ($this->editableColumns($table) as $column) {
+            $values[$column['name']] = $column['default'] === null ? null : (string) $column['default'];
+        }
+
+        return $values;
+    }
+
+    private function isVisibleColumn(string $name): bool
+    {
+        $normalized = strtolower($name);
+
+        foreach (self::HIDDEN_COLUMN_PARTS as $part) {
+            if (str_contains($normalized, $part)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private function canSoftDelete(string $table): bool
+    {
+        return $table !== 'categories' && Schema::hasColumn($table, 'deleted_at');
+    }
+
+    private function canHardDelete(string $table): bool
+    {
+        if (in_array($table, self::HARD_DELETE_BLOCKED_TABLES, true)
+            || Schema::hasColumn($table, 'deleted_at')
+            || $this->primaryKey($table) === null) {
+            return false;
+        }
+
+        foreach (Schema::getTables() as $candidate) {
+            $candidateName = $candidate['name'] ?? null;
+            if (! is_string($candidateName) || preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $candidateName) !== 1) {
+                continue;
+            }
+
+            foreach (Schema::getForeignKeys($candidateName) as $foreignKey) {
+                if (($foreignKey['foreign_table'] ?? null) === $table) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    private function authorizeAdmin(): void
+    {
+        abort_unless(auth()->id() === 1, 403);
+    }
+}

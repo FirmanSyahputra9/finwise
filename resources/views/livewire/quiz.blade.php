@@ -1,5 +1,5 @@
 <x-screen :title="$activeQuizId && $playingQuiz ? null : __('ui.quiz_title')" :subtitle="$activeQuizId && $playingQuiz ? null : __('ui.quiz_subtitle')" :variant="$activeQuizId && $playingQuiz ? 'quiz-game' : 'default'">
-    <div class="{{ $activeQuizId && $playingQuiz ? 'flex min-h-0 flex-1 flex-col' : 'space-y-5' }}">
+    <div @if (! $activeQuizId) wire:poll.5s @endif class="{{ $activeQuizId && $playingQuiz ? 'flex min-h-0 flex-1 flex-col' : 'space-y-5' }}">
         @if (session('status'))
             <p role="status" class="rounded-xl bg-emerald-100 px-4 py-3 text-sm text-emerald-800">{{ session('status') }}</p>
         @endif
@@ -14,7 +14,10 @@
         @if ($showingGlobalRanking)
             <section class="card-3d space-y-4 rounded-2xl bg-white p-5">
                 <div class="flex items-center justify-between gap-3">
-                    <div><h2 class="font-semibold">{{ __('ui.quiz_global_ranking') }}</h2><p class="mt-1 text-xs text-dark/60">{{ __('ui.quiz_global_ranking_hint') }}</p></div>
+                    <div class="flex min-w-0 items-center gap-3">
+                        <button type="button" wire:click="backToLibrary" title="{{ __('ui.quiz_back') }}" aria-label="{{ __('ui.quiz_back') }}" class="grid size-10 shrink-0 place-items-center rounded-xl bg-light text-dark transition hover:bg-dark/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nav"><x-icon name="back" class="size-5" /></button>
+                        <div class="min-w-0"><h2 class="font-semibold">{{ __('ui.quiz_global_ranking') }}</h2><p class="mt-1 text-xs text-dark/60">{{ __('ui.quiz_global_ranking_hint') }}</p></div>
+                    </div>
                     @if ($globalPlayerRank !== false && $globalPlayerRank !== null)<span class="rounded-full bg-light px-3 py-1 text-xs font-semibold">#{{ $globalPlayerRank + 1 }}</span>@endif
                 </div>
                 @if ($globalLeaderboard->isEmpty())
@@ -37,13 +40,15 @@
                         </table>
                     </div>
                 @endif
-                <button type="button" wire:click="backToLibrary" title="{{ __('ui.quiz_back') }}" aria-label="{{ __('ui.quiz_back') }}" class="mx-auto grid size-11 place-items-center rounded-xl bg-light text-dark"><x-icon name="back" class="size-5" /></button>
             </section>
         @elseif ($activeQuizId && $playingQuiz)
             @if ($showingRanking)
                 <section class="card-3d my-auto w-full space-y-4 rounded-2xl bg-white p-5">
                     <div class="flex items-center justify-between gap-3">
-                        <div><h2 class="font-semibold">{{ __('ui.quiz_ranking') }}</h2><p class="mt-1 text-xs text-dark/60">{{ $playingQuiz->title }}</p></div>
+                        <div class="flex min-w-0 items-center gap-3">
+                            <button type="button" wire:click="backToLibrary" title="{{ __('ui.quiz_back') }}" aria-label="{{ __('ui.quiz_back') }}" class="grid size-10 shrink-0 place-items-center rounded-xl bg-light text-dark transition hover:bg-dark/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nav"><x-icon name="back" class="size-5" /></button>
+                            <div class="min-w-0"><h2 class="font-semibold">{{ __('ui.quiz_ranking') }}</h2><p class="mt-1 truncate text-xs text-dark/60">{{ $playingQuiz->title }}</p></div>
+                        </div>
                         @if ($playerRank !== false && $playerRank !== null)<span class="rounded-full bg-light px-3 py-1 text-xs font-semibold">#{{ $playerRank + 1 }}</span>@endif
                     </div>
                     @if ($quizLeaderboard->isEmpty())
@@ -64,7 +69,6 @@
                             </table>
                         </div>
                     @endif
-                    <button type="button" wire:click="backToLibrary" title="{{ __('ui.quiz_back') }}" aria-label="{{ __('ui.quiz_back') }}" class="mx-auto grid size-11 place-items-center rounded-xl bg-light text-dark"><x-icon name="back" class="size-5" /></button>
                 </section>
             @elseif ($quizFinished)
                 <section class="card-3d my-auto w-full rounded-2xl bg-white p-5 text-center">
@@ -491,7 +495,9 @@
                     @empty
                         <p class="rounded-xl bg-white/70 p-4 text-sm text-nav/65">{{ __('ui.quiz_search_empty') }}</p>
                     @endforelse
-                    @if ($searchResults->hasPages()) {{ $searchResults->links() }} @endif
+                    @if ($searchResults->hasPages())
+                        @include('livewire.partials.quiz-pagination', ['paginator' => $searchResults, 'pageName' => 'searchPage'])
+                    @endif
                 </section>
             @elseif ($showingAllQuizzes)
                 <section class="space-y-3">
@@ -500,17 +506,24 @@
                     @empty
                         <p class="rounded-xl bg-white/70 p-4 text-sm text-nav/65">{{ __('ui.quiz_empty') }}</p>
                     @endforelse
-                    @if ($allQuizzes->hasPages()) {{ $allQuizzes->links() }} @endif
+                    @if ($allQuizzes->hasPages())
+                        @include('livewire.partials.quiz-pagination', ['paginator' => $allQuizzes, 'pageName' => 'allPage'])
+                    @endif
                 </section>
             @else
                 <section class="space-y-3">
-                    <h2 class="font-semibold">{{ __('ui.quiz_your_quizzes') }}</h2>
+                    <div class="flex items-center justify-between gap-2">
+                        <h2 class="font-semibold">{{ __('ui.quiz_your_quizzes') }}</h2>
+                        <button type="button" wire:click="showMyQuizzes" class="text-sm font-semibold text-nav underline underline-offset-2">{{ __('ui.quiz_view_all') }}</button>
+                    </div>
                     @forelse ($ownQuizzes as $quiz)
                         @include('livewire.partials.quiz-card', ['quiz' => $quiz, 'playerCount' => null])
                     @empty
                         <p class="rounded-xl bg-white/70 p-4 text-sm text-nav/65">{{ __('ui.quiz_empty') }}</p>
                     @endforelse
-                    @if ($ownQuizzes->hasPages()) {{ $ownQuizzes->links() }} @endif
+                    @if ($ownQuizzes->hasPages())
+                        @include('livewire.partials.quiz-pagination', ['paginator' => $ownQuizzes, 'pageName' => 'ownPage', 'sticky' => true])
+                    @endif
                 </section>
                 <section class="space-y-3">
                     <div class="flex items-center justify-between gap-2">
@@ -522,8 +535,69 @@
                     @empty
                         <p class="rounded-xl bg-white/70 p-4 text-sm text-nav/65">{{ __('ui.quiz_popular_empty') }}</p>
                     @endforelse
+                    @if ($popularQuizzes->hasPages())
+                        @include('livewire.partials.quiz-pagination', ['paginator' => $popularQuizzes, 'pageName' => 'popularPage', 'sticky' => true, 'nextPageAction' => 'nextPopularPage'])
+                    @endif
                 </section>
             @endif
         @endif
+
+        @if ($activeTeam && ! $activeQuizId && ! $showingGlobalRanking)
+            <div class="h-24 shrink-0" aria-hidden="true"></div>
+        @endif
     </div>
+
+    @if ($activeTeam && ! $activeQuizId && ! $showingGlobalRanking)
+        <div class="fixed bottom-[100px] left-1/2 z-40 flex w-[min(390px,calc(100vw-32px))] -translate-x-1/2 items-center justify-between gap-3 rounded-2xl bg-white px-4 py-3 shadow-xl ring-1 ring-dark/10">
+            <div class="min-w-0">
+                <p class="text-[11px] font-medium text-dark/55">{{ __('ui.quiz_team_active_banner') }}</p>
+                <p class="truncate text-sm font-semibold text-dark">{{ $activeTeam->name }}</p>
+            </div>
+            <a href="{{ route('quiz.teams.for', $activeTeam->quiz_id) }}" wire:navigate class="grid min-h-10 shrink-0 place-items-center rounded-xl bg-main px-3 text-center text-xs font-semibold text-ink">{{ __('ui.quiz_team_enter') }}</a>
+        </div>
+    @endif
+
+    @if ($pendingQuiz)
+        <div class="fixed inset-0 z-[60] flex items-end justify-center bg-black/50 p-4 sm:items-center" wire:keydown.escape.window="cancelQuizIntro">
+            <section role="dialog" aria-modal="true" aria-labelledby="quiz-intro-title" class="w-full max-w-[430px] space-y-4 rounded-3xl bg-white p-5 shadow-2xl" wire:click.stop>
+                <div>
+                    <h2 id="quiz-intro-title" class="text-lg font-semibold">{{ __('ui.quiz_intro_title') }}</h2>
+                    <p class="mt-1 text-sm text-dark/60">{{ $pendingQuiz->title }}</p>
+                </div>
+                @if (filled($pendingQuiz->description))
+                    <p class="whitespace-pre-line text-sm leading-relaxed text-dark/70">{{ $pendingQuiz->description }}</p>
+                @endif
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="rounded-2xl bg-light/70 p-3">
+                        <p class="text-xs text-dark/55">{{ __('ui.quiz_question_count_label') }}</p>
+                        <p class="mt-1 font-semibold">{{ __('ui.quiz_question_count', ['count' => count($pendingQuiz->questions)]) }}</p>
+                    </div>
+                    <div class="rounded-2xl bg-light/70 p-3">
+                        <p class="text-xs text-dark/55">{{ __('ui.quiz_intro_duration_label') }}</p>
+                        <p class="mt-1 font-semibold">{{ __('ui.quiz_intro_duration', ['minutes' => $pendingQuiz->duration_minutes]) }}</p>
+                    </div>
+                </div>
+                <p class="text-xs text-dark/55">{{ __('ui.quiz_intro_timer_note') }}</p>
+                <div class="flex gap-2">
+                    <button type="button" wire:click="cancelQuizIntro" class="min-h-11 flex-1 rounded-xl bg-light px-4 text-sm font-semibold text-dark">{{ __('ui.cancel') }}</button>
+                    <button type="button" wire:click="beginQuiz" class="btn min-h-11 flex-1">{{ __('ui.quiz_intro_start') }}</button>
+                </div>
+            </section>
+        </div>
+    @endif
+
+    @if ($showActiveTeamModal && $activeTeam)
+        <div class="fixed inset-0 z-[60] flex items-end justify-center bg-black/50 p-4 sm:items-center" wire:keydown.escape.window="closeActiveTeamModal">
+            <section role="dialog" aria-modal="true" aria-labelledby="quiz-active-team-title" class="w-full max-w-[430px] space-y-4 rounded-3xl bg-white p-5 shadow-2xl" wire:click.stop>
+                <div>
+                    <h2 id="quiz-active-team-title" class="text-lg font-semibold">{{ __('ui.quiz_team_active_title') }}</h2>
+                    <p class="mt-2 text-sm text-dark/65">{{ __('ui.quiz_team_active_message', ['name' => $activeTeam->name]) }}</p>
+                </div>
+                <div class="flex gap-2">
+                    <button type="button" wire:click="closeActiveTeamModal" class="grid min-h-11 min-w-0 flex-1 place-items-center rounded-xl bg-light px-4 text-center text-sm font-semibold text-dark">{{ __('ui.cancel') }}</button>
+                    <a href="{{ route('quiz.teams.for', $activeTeam->quiz_id) }}" wire:navigate class="grid min-h-11 min-w-0 flex-1 place-items-center rounded-xl bg-main px-4 text-center text-sm font-semibold text-ink">{{ __('ui.quiz_team_see_active') }}</a>
+                </div>
+            </section>
+        </div>
+    @endif
 </x-screen>

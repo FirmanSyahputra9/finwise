@@ -7,7 +7,9 @@ use App\Models\Quiz as QuizModel;
 use App\Models\QuizTeam;
 use App\Models\QuizTeamSession;
 use App\Models\User;
+use App\Notifications\QuizTeamNotification;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -49,6 +51,17 @@ class QuizTeams extends Component
         }
     }
 
+    public function pollTeams(): mixed
+    {
+        $userId = Auth::id();
+        $teamIds = QuizTeam::query()->whereNotNull('member_ids')->get(['id', 'member_ids'])
+            ->filter(fn (QuizTeam $team): bool => in_array((int) $userId, array_map('intval', $team->member_ids ?? []), true))
+            ->pluck('id');
+        $session = QuizTeamSession::query()->whereIn('team_id', $teamIds)->where('status', 'active')->latest('id')->first();
+
+        return $session ? redirect()->route('quiz.team-games.show', $session->id) : null;
+    }
+
     public function toggleCreateTeamForm(): void
     {
         $this->showCreateTeamForm = ! $this->showCreateTeamForm;
@@ -76,18 +89,27 @@ class QuizTeams extends Component
             $this->ensureNoActiveTeam($inviteeId, 'selectedInvitees');
         }
 
-        DB::transaction(function () use ($userId, $inviteeIds, $validated): void {
-            User::query()->whereKey($userId)->lockForUpdate()->firstOrFail();
+        $team = DB::transaction(function () use ($userId, $inviteeIds, $validated): QuizTeam {
+            $lockedUserIds = array_values(array_unique([$userId, ...$inviteeIds]));
+            sort($lockedUserIds);
+            User::query()->whereIn('id', $lockedUserIds)->orderBy('id')->lockForUpdate()->get();
             $this->ensureNoActiveTeam($userId, 'team');
-            $team = QuizTeam::query()->create([
+            foreach ($inviteeIds as $inviteeId) {
+                $this->assertConnected($userId, $inviteeId);
+                $this->ensureNoActiveTeam($inviteeId, 'selectedInvitees');
+            }
+
+            return QuizTeam::query()->create([
                 'quiz_id' => $this->quizId,
                 'leader_id' => $userId,
                 'name' => trim($validated['teamName']),
                 'member_ids' => [$userId],
-                'members' => [['id' => $userId, 'name' => Auth::user()->name]],
+                'members' => [['id' => $userId, 'name' => Auth::user()->name, 'joined_at' => now()->toIso8601String()]],
                 'invitee_ids' => $inviteeIds,
             ]);
         });
+
+        User::query()->whereIn('id', $inviteeIds)->get()->each(fn (User $invitee) => $invitee->notify(new QuizTeamNotification('invited', ['team' => $team->name, 'actor' => Auth::user()->name, 'team_id' => (int) $team->id])));
 
         $this->reset('teamName', 'selectedInvitees');
         $this->showCreateTeamForm = false;
@@ -111,15 +133,62 @@ class QuizTeams extends Component
         }
         abort_if($inviteeId === (int) $userId, 422);
         $this->assertConnected((int) $userId, $inviteeId, 'inviteUserIds.'.$teamId);
-        $this->ensureNoActiveTeam($inviteeId, 'inviteUserIds.'.$teamId);
+        $invited = DB::transaction(function () use ($teamId, $inviteeId, $userId): bool {
+            User::query()->whereKey($inviteeId)->lockForUpdate()->firstOrFail();
+            $team = QuizTeam::query()->whereKey($teamId)->where('leader_id', $userId)->lockForUpdate()->firstOrFail();
+            if (QuizTeamSession::query()->where('team_id', $team->id)->exists()) {
+                $this->addError('team', __('ui.quiz_team_roster_locked'));
 
-        if (in_array($inviteeId, array_merge($team->member_ids ?? [], $team->invitee_ids ?? []), true)) {
-            throw ValidationException::withMessages(['inviteUserIds.'.$teamId => __('ui.quiz_team_member_exists')]);
+                return false;
+            }
+            $this->assertConnected((int) $userId, $inviteeId, 'inviteUserIds.'.$teamId);
+            $this->ensureNoActiveTeam($inviteeId, 'inviteUserIds.'.$teamId);
+
+            if (in_array($inviteeId, array_merge($team->member_ids ?? [], $team->invitee_ids ?? []), true)) {
+                throw ValidationException::withMessages(['inviteUserIds.'.$teamId => __('ui.quiz_team_member_exists')]);
+            }
+            $team->update(['invitee_ids' => [...($team->invitee_ids ?? []), $inviteeId]]);
+
+            return true;
+        });
+        if (! $invited) {
+            return;
         }
-        $team->update(['invitee_ids' => [...($team->invitee_ids ?? []), $inviteeId]]);
+
+        $team->refresh();
+        User::query()->findOrFail($inviteeId)->notify(new QuizTeamNotification('invited', ['team' => $team->name, 'actor' => Auth::user()->name, 'team_id' => (int) $team->id]));
 
         unset($this->inviteUserIds[$teamId]);
         session()->flash('status', __('ui.quiz_team_invited'));
+    }
+
+    public function cancelInvitation(int $teamId, int $inviteeId): void
+    {
+        $this->resetValidation('team');
+        $invitee = User::query()->findOrFail($inviteeId);
+        $team = DB::transaction(function () use ($teamId, $inviteeId): ?QuizTeam {
+            $team = QuizTeam::query()->whereKey($teamId)->where('leader_id', Auth::id())->lockForUpdate()->firstOrFail();
+            if (QuizTeamSession::query()->where('team_id', $teamId)->exists()) {
+                $this->addError('team', __('ui.quiz_team_roster_locked'));
+
+                return null;
+            }
+
+            $inviteeIds = array_map('intval', $team->invitee_ids ?? []);
+            abort_unless(in_array($inviteeId, $inviteeIds, true), 404);
+            $team->update(['invitee_ids' => array_values(array_diff($inviteeIds, [$inviteeId]))]);
+
+            return $team;
+        });
+        if (! $team) {
+            return;
+        }
+
+        $invitee->notifications()->get()
+            ->filter(fn ($notification): bool => ($notification->data['type'] ?? null) === 'quiz_team_invitation'
+                && (int) ($notification->data['message_params']['team_id'] ?? 0) === $teamId)
+            ->each->delete();
+        session()->flash('status', __('ui.quiz_team_invite_canceled'));
     }
 
     public function acceptInvitation(int $teamId): void
@@ -149,14 +218,22 @@ class QuizTeams extends Component
             $team->update([
                 'invitee_ids' => array_values(array_diff(array_map('intval', $team->invitee_ids ?? []), [(int) $userId])),
                 'member_ids' => [...array_map('intval', $team->member_ids ?? []), (int) $userId],
-                'members' => [...($team->members ?? []), ['id' => (int) $userId, 'name' => $user->name]],
+                'members' => [...($team->members ?? []), ['id' => (int) $userId, 'name' => $user->name, 'joined_at' => now()->toIso8601String()]],
             ]);
+            foreach (QuizTeam::query()->whereKeyNot($teamId)->whereNotNull('invitee_ids')->get(['id', 'invitee_ids']) as $otherTeam) {
+                $otherInviteeIds = array_map('intval', $otherTeam->invitee_ids ?? []);
+                if (in_array((int) $userId, $otherInviteeIds, true)) {
+                    $otherTeam->update(['invitee_ids' => array_values(array_diff($otherInviteeIds, [(int) $userId]))]);
+                }
+            }
 
             return true;
         });
         if (! $accepted) {
             return;
         }
+        $this->markTeamInvitationNotificationsRead();
+        User::query()->findOrFail($team->leader_id)->notify(new QuizTeamNotification('accepted', ['team' => $team->name, 'actor' => Auth::user()->name]));
         session()->flash('status', __('ui.quiz_team_joined', ['name' => $team->name]));
     }
 
@@ -165,6 +242,15 @@ class QuizTeams extends Component
         $team = QuizTeam::query()->findOrFail($teamId);
         abort_unless(in_array((int) Auth::id(), array_map('intval', $team->invitee_ids ?? []), true), 404);
         $team->update(['invitee_ids' => array_values(array_diff(array_map('intval', $team->invitee_ids ?? []), [(int) Auth::id()]))]);
+        $this->markTeamInvitationNotificationsRead($teamId);
+    }
+
+    private function markTeamInvitationNotificationsRead(?int $teamId = null): void
+    {
+        Auth::user()->notifications()->get()
+            ->filter(fn ($notification): bool => ($notification->data['type'] ?? null) === 'quiz_team_invitation'
+                && ($teamId === null || (int) ($notification->data['message_params']['team_id'] ?? 0) === $teamId))
+            ->each->markAsRead();
     }
 
     public function removeMember(int $teamId, int $memberId): void
@@ -178,6 +264,39 @@ class QuizTeams extends Component
             return;
         }
         $team->update(['member_ids' => array_values(array_diff(array_map('intval', $team->member_ids ?? []), [$memberId])), 'members' => array_values(array_filter($team->members ?? [], fn (array $member): bool => (int) $member['id'] !== $memberId))]);
+        User::query()->findOrFail($memberId)->notify(new QuizTeamNotification('removed', ['team' => $team->name, 'actor' => Auth::user()->name]));
+    }
+
+    public function leaveTeam(int $teamId): void
+    {
+        $userId = (int) Auth::id();
+        $team = DB::transaction(function () use ($teamId, $userId): QuizTeam {
+            $team = QuizTeam::query()->whereKey($teamId)->lockForUpdate()->firstOrFail();
+            abort_unless(in_array($userId, array_map('intval', $team->member_ids ?? []), true), 404);
+            abort_if((int) $team->leader_id === $userId, 403);
+
+            if (QuizTeamSession::query()->where('team_id', $teamId)->exists()) {
+                throw ValidationException::withMessages(['teamLeave' => __('ui.quiz_team_roster_locked')]);
+            }
+
+            $members = $team->members ?? [];
+            $member = collect($members)->first(fn (array $row): bool => (int) $row['id'] === $userId);
+            $joinedAt = Carbon::parse($member['joined_at'] ?? $team->created_at);
+            $leaveAvailableAt = $joinedAt->copy()->addMinute();
+            if (now()->lt($leaveAvailableAt)) {
+                throw ValidationException::withMessages(['teamLeave' => __('ui.quiz_team_leave_wait', ['seconds' => $leaveAvailableAt->diffInSeconds(now())])]);
+            }
+
+            $team->update([
+                'member_ids' => array_values(array_diff(array_map('intval', $team->member_ids ?? []), [$userId])),
+                'members' => array_values(array_filter($members, fn (array $row): bool => (int) $row['id'] !== $userId)),
+            ]);
+
+            return $team;
+        });
+
+        User::query()->findOrFail($team->leader_id)->notify(new QuizTeamNotification('member_left', ['team' => $team->name, 'actor' => Auth::user()->name]));
+        session()->flash('status', __('ui.quiz_team_left'));
     }
 
     public function requestDeleteTeam(int $teamId): void
@@ -205,22 +324,45 @@ class QuizTeams extends Component
     {
         $teamId = $this->pendingDeleteTeamId;
         abort_if($teamId === null, 404);
-        $deleted = DB::transaction(function () use ($teamId): bool {
+        $team = DB::transaction(function () use ($teamId): ?QuizTeam {
             $team = QuizTeam::query()->whereKey($teamId)->where('leader_id', Auth::id())->lockForUpdate()->firstOrFail();
             if (QuizTeamSession::query()->where('team_id', $team->id)->exists()) {
                 $this->addError('deleteTeam', __('ui.quiz_team_cannot_delete_played'));
 
-                return false;
+                return null;
             }
 
+            $teamSnapshot = $team->replicate();
+            $teamSnapshot->id = $team->id;
             $team->delete();
 
-            return true;
+            return $teamSnapshot;
         });
 
-        if ($deleted) {
+        if ($team) {
+            $this->notifyTeamDisbanded($team, [...($team->member_ids ?? []), ...($team->invitee_ids ?? [])]);
             $this->cancelDeleteTeam();
             session()->flash('status', __('ui.quiz_team_deleted'));
+        }
+    }
+
+    /** @param array<int, int|string> $recipientIds */
+    private function notifyTeamDisbanded(QuizTeam $team, array $recipientIds): void
+    {
+        $actor = Auth::user();
+        foreach (array_unique(array_map('intval', $recipientIds)) as $recipientId) {
+            if ($recipientId === (int) $actor->id) {
+                continue;
+            }
+            $recipient = User::query()->find($recipientId);
+            if (! $recipient) {
+                continue;
+            }
+            $recipient->notifications()->get()
+                ->filter(fn ($notification): bool => ($notification->data['type'] ?? null) === 'quiz_team_invitation'
+                    && (int) ($notification->data['message_params']['team_id'] ?? 0) === (int) $team->id)
+                ->each->markAsRead();
+            $recipient->notify(new QuizTeamNotification('disbanded', ['team' => $team->name, 'actor' => $actor->name]));
         }
     }
 
@@ -315,15 +457,21 @@ class QuizTeams extends Component
 
     private function ensureNoActiveTeam(int $userId, string $errorField, ?int $exceptTeamId = null): void
     {
-        $isMember = QuizTeam::query()->whereNotNull('member_ids')
-            ->whereDoesntHave('sessions', fn ($query) => $query->where('status', 'completed'))
-            ->get(['id', 'member_ids'])
-            ->contains(fn (QuizTeam $team): bool => ($exceptTeamId === null || (int) $team->id !== $exceptTeamId)
-                && in_array($userId, array_map('intval', $team->member_ids ?? []), true));
-
-        if ($isMember) {
+        if ($this->activeTeamMemberIds($exceptTeamId)->contains($userId)) {
             throw ValidationException::withMessages([$errorField => __('ui.quiz_team_one_active_team')]);
         }
+    }
+
+    /** @return Collection<int, int> */
+    private function activeTeamMemberIds(?int $exceptTeamId = null): Collection
+    {
+        return QuizTeam::query()->whereNotNull('member_ids')
+            ->whereDoesntHave('sessions', fn ($query) => $query->where('status', 'completed'))
+            ->when($exceptTeamId !== null, fn ($query) => $query->whereKeyNot($exceptTeamId))
+            ->get(['id', 'member_ids'])
+            ->flatMap(fn (QuizTeam $team): array => array_map('intval', $team->member_ids ?? []))
+            ->unique()
+            ->values();
     }
 
     /** @return Collection<int, QuizTeamSession> */
@@ -350,6 +498,8 @@ class QuizTeams extends Component
             $contactIds = $connectionRows->map(fn (ChatConnection $connection): int => (int) ((int) $connection->user_one_id === (int) $userId ? $connection->user_two_id : $connection->user_one_id))->unique()->values();
             $contacts = User::query()->whereIn('id', $contactIds)->orderBy('name')->get();
         }
+        $activeTeamMemberIds = $this->activeTeamMemberIds();
+        $inviteableContacts = $contacts->reject(fn (User $contact): bool => $activeTeamMemberIds->contains((int) $contact->id))->values();
 
         $pendingInvitations = QuizTeam::query()->with(['quiz', 'leader'])->get()->filter(fn (QuizTeam $team): bool => in_array((int) $userId, array_map('intval', $team->invitee_ids ?? []), true) && (! $this->quizId || (int) $team->quiz_id === $this->quizId))->map(fn (QuizTeam $team): object => (object) ['id' => $team->id, 'team_id' => $team->id, 'team' => $team]);
 
@@ -359,11 +509,21 @@ class QuizTeams extends Component
             ->latest()->get()->filter(fn (QuizTeam $team): bool => in_array((int) $userId, array_map('intval', $team->member_ids ?? []), true));
 
         $availableContactsByTeam = $teams->mapWithKeys(fn (QuizTeam $team): array => [
-            $team->id => $contacts->reject(fn (User $contact): bool => in_array((int) $contact->id, array_merge(array_map('intval', $team->member_ids ?? []), array_map('intval', $team->invitee_ids ?? [])), true))->values(),
+            $team->id => $inviteableContacts->reject(fn (User $contact): bool => in_array((int) $contact->id, array_merge(array_map('intval', $team->member_ids ?? []), array_map('intval', $team->invitee_ids ?? [])), true))->values(),
         ]);
+
+        $leaveRemainingSecondsByTeam = $teams->mapWithKeys(function (QuizTeam $team) use ($userId): array {
+            if ((int) $team->leader_id === (int) $userId || $team->sessions->isNotEmpty()) {
+                return [$team->id => null];
+            }
+            $member = collect($team->members ?? [])->first(fn (array $row): bool => (int) $row['id'] === (int) $userId);
+            $joinedAt = Carbon::parse($member['joined_at'] ?? $team->created_at);
+
+            return [$team->id => max(0, $joinedAt->copy()->addMinute()->timestamp - now()->timestamp)];
+        });
 
         $topTeamScores = $this->quizId ? $this->topSessionsForQuiz($this->quizId) : collect();
 
-        return view('livewire.quiz-teams', compact('quiz', 'contacts', 'pendingInvitations', 'teams', 'availableContactsByTeam', 'topTeamScores'));
+        return view('livewire.quiz-teams', compact('quiz', 'contacts', 'inviteableContacts', 'pendingInvitations', 'teams', 'availableContactsByTeam', 'leaveRemainingSecondsByTeam', 'topTeamScores'));
     }
 }

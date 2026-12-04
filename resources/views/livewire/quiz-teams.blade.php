@@ -1,4 +1,5 @@
 <x-screen :title="__('ui.quiz_teams')" :subtitle="$quiz?->title ?? __('ui.quiz_team_hub_hint')">
+    <div wire:poll.5s="pollTeams">
     <div class="space-y-5">
         <a href="{{ route('quiz') }}" wire:navigate class="inline-flex items-center gap-2 rounded-xl bg-white px-3 py-2 text-sm font-medium text-dark"><x-icon name="back" class="size-4" />{{ __('ui.quiz_back') }}</a>
 
@@ -28,7 +29,7 @@
                         <fieldset class="space-y-2">
                             <legend class="text-sm font-medium">{{ __('ui.quiz_team_invite_members') }}</legend>
                             <div class="max-h-52 space-y-2 overflow-y-auto overscroll-contain">
-                                @forelse ($contacts as $contact)
+                                @forelse ($inviteableContacts as $contact)
                                     <label class="flex items-center gap-2 rounded-xl bg-light/60 px-3 py-2 text-sm">
                                         <input type="checkbox" wire:model="selectedInvitees" value="{{ $contact->id }}" class="accent-nav">
                                         <span>{{ $contact->name }}</span>
@@ -78,14 +79,23 @@
                         <div class="min-w-0">
                             <h3 class="truncate font-semibold">{{ $team->name }}</h3>
                             <p class="mt-1 text-xs text-dark/60">{{ $team->quiz->title }}</p>
+                            @if ($activeSession)
+                                <span class="mt-2 inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800"><span class="size-1.5 rounded-full bg-emerald-600"></span>{{ __('ui.quiz_team_active_badge') }}</span>
+                            @endif
                             @unless ($isLeader)<p class="mt-1 text-xs text-dark/60">{{ __('ui.quiz_team_leader', ['name' => $team->leader->name]) }}</p>@endunless
                         </div>
-                        <span class="shrink-0 rounded-full bg-light px-3 py-1 text-xs font-semibold">{{ count($team->member_ids ?? []) }} {{ __('ui.quiz_team_members') }}</span>
+                        <div class="flex shrink-0 items-center gap-2">
+                            <span class="rounded-full bg-light px-3 py-1 text-xs font-semibold">{{ count($team->member_ids ?? []) }} {{ __('ui.quiz_team_members') }}</span>
+                            @if ($isLeader && ! $hasPlayed)
+                                <div x-data="{ open: false }" x-on:click.outside="open = false" x-on:keydown.escape.window="open = false" class="relative">
+                                    <button type="button" x-on:click="open = !open" aria-haspopup="menu" x-bind:aria-expanded="open.toString()" aria-label="{{ __('ui.more') }}" title="{{ __('ui.more') }}" class="grid size-9 place-items-center rounded-xl bg-light text-dark transition hover:bg-dark/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nav"><x-icon name="more" class="size-5" /></button>
+                                    <div x-show="open" x-cloak role="menu" class="absolute right-0 top-full z-20 mt-2 min-w-36 overflow-hidden rounded-xl bg-white p-1.5 shadow-xl ring-1 ring-dark/10">
+                                        <button type="button" x-on:click="open = false" wire:click="requestDeleteTeam({{ $team->id }})" wire:loading.attr="disabled" wire:target="requestDeleteTeam({{ $team->id }})" role="menuitem" class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"><x-icon name="trash" class="size-4" />{{ __('ui.quiz_team_delete') }}</button>
+                                    </div>
+                                </div>
+                            @endif
+                        </div>
                     </div>
-
-                    @if ($isLeader && ! $hasPlayed)
-                        <button type="button" wire:click="requestDeleteTeam({{ $team->id }})" wire:loading.attr="disabled" wire:target="requestDeleteTeam({{ $team->id }})" class="text-sm font-semibold text-red-700 disabled:opacity-50">{{ __('ui.quiz_team_delete') }}</button>
-                    @endif
 
                     @error('team') <p class="rounded-xl bg-red-50 p-3 text-sm text-red-700">{{ $message }}</p> @enderror
 
@@ -99,9 +109,26 @@
                             </div>
                         @endforeach
                         @foreach ($team->invitee_ids ?? [] as $inviteeId)
-                            <p class="text-xs text-dark/50">{{ __('ui.quiz_team_invite_pending', ['name' => \App\Models\User::query()->find($inviteeId)?->name ?? '']) }}</p>
+                            <div class="flex items-center justify-between gap-2 text-xs">
+                                <span class="min-w-0 truncate font-medium text-dark/75">{{ \App\Models\User::query()->find($inviteeId)?->name ?? '' }}</span>
+                                <span class="shrink-0 text-dark/50">{{ __('ui.quiz_team_invite_pending') }}</span>
+                                @if ($isLeader && ! $hasPlayed)
+                                    <button type="button" wire:click="cancelInvitation({{ $team->id }}, {{ $inviteeId }})" wire:loading.attr="disabled" wire:target="cancelInvitation({{ $team->id }}, {{ $inviteeId }})" class="shrink-0 font-semibold text-red-700 disabled:opacity-50">{{ __('ui.quiz_team_cancel_invite') }}</button>
+                                @endif
+                            </div>
                         @endforeach
                     </div>
+
+                    @if (! $isLeader && ! $hasPlayed)
+                        @php($leaveRemainingSeconds = $leaveRemainingSecondsByTeam->get($team->id, 0))
+                        <div class="space-y-2 border-t border-dark/5 pt-3">
+                            <button type="button" wire:click="leaveTeam({{ $team->id }})" wire:loading.attr="disabled" wire:target="leaveTeam({{ $team->id }})" @disabled($leaveRemainingSeconds > 0) class="w-full rounded-xl bg-light px-4 py-2.5 text-sm font-semibold text-dark disabled:cursor-not-allowed disabled:opacity-50">{{ __('ui.quiz_team_leave') }}</button>
+                            @if ($leaveRemainingSeconds > 0)
+                                <p class="text-center text-xs text-dark/55">{{ __('ui.quiz_team_leave_wait', ['seconds' => $leaveRemainingSeconds]) }}</p>
+                            @endif
+                            @error('teamLeave') <p role="alert" class="rounded-xl bg-red-50 p-3 text-sm text-red-700">{{ $message }}</p> @enderror
+                        </div>
+                    @endif
 
                     @if ($isLeader && ! $hasPlayed && $teamContacts->isNotEmpty())
                         <div class="flex gap-2 border-t border-dark/5 pt-3">
@@ -180,4 +207,5 @@
             </div>
         </div>
     @endif
+    </div>
 </x-screen>

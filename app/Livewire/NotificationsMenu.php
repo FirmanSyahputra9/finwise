@@ -2,21 +2,49 @@
 
 namespace App\Livewire;
 
+use App\Models\AppRelease;
+use App\Models\ChatConnection;
+use App\Models\QuizTeam;
+use App\Models\QuizTeamSession;
+use App\Models\User;
+use App\Notifications\QuizTeamNotification;
 use Illuminate\Notifications\DatabaseNotification;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Livewire\Component;
 
 class NotificationsMenu extends Component
 {
     public bool $open = false;
 
+    public function toggleOpen(): void
+    {
+        $this->open = ! $this->open;
+    }
+
     public function markRead(string $id): void
     {
-        $this->notification($id)?->markAsRead();
+        $notification = $this->notification($id);
+        abort_unless(($notification?->data['type'] ?? null) !== 'quiz_team_invitation', 422);
+        $notification?->markAsRead();
+    }
+
+    public function openAppRelease(string $id): void
+    {
+        $notification = $this->notification($id);
+        abort_unless($notification && ($notification->data['type'] ?? null) === 'app_release', 404);
+        $releaseId = (int) ($notification->data['release_id'] ?? 0);
+        $release = AppRelease::query()->whereNotNull('published_at')->findOrFail($releaseId);
+        $notification->markAsRead();
+        $this->redirectRoute('updates', ['release' => $release->id], navigate: true);
     }
 
     public function markAllRead(): void
     {
-        auth()->user()->unreadNotifications()->update(['read_at' => now()]);
+        auth()->user()->unreadNotifications()->get()
+            ->reject(fn (DatabaseNotification $notification): bool => ($notification->data['type'] ?? null) === 'quiz_team_invitation')
+            ->each->markAsRead();
     }
 
     public function deleteAll(): void
@@ -27,10 +55,84 @@ class NotificationsMenu extends Component
     public function delete(string $id): void
     {
         $notification = $this->notification($id);
+        abort_unless(($notification?->data['type'] ?? null) !== 'quiz_team_invitation', 422);
         $notification?->delete();
         if ($notification) {
             $this->dispatch('deletion-made', type: 'notification', id: $notification->id);
         }
+    }
+
+    public function acceptTeamInvitation(string $id): void
+    {
+        $notification = $this->teamInvitationNotification($id);
+        $userId = (int) Auth::id();
+        $teamId = (int) ($notification->data['message_params']['team_id'] ?? 0);
+        abort_if($teamId < 1, 404);
+
+        $team = DB::transaction(function () use ($teamId, $userId): QuizTeam {
+            User::query()->whereKey($userId)->lockForUpdate()->firstOrFail();
+            $team = QuizTeam::query()->whereKey($teamId)->lockForUpdate()->firstOrFail();
+            abort_unless(in_array($userId, array_map('intval', $team->invitee_ids ?? []), true), 404);
+            if (QuizTeamSession::query()->where('team_id', $teamId)->exists()) {
+                throw ValidationException::withMessages(['teamInvitation' => __('ui.quiz_team_roster_locked')]);
+            }
+            $connected = ChatConnection::query()->where('status', 'accepted')->where(function ($query) use ($team, $userId): void {
+                $query->where(fn ($pair) => $pair->where('user_one_id', $team->leader_id)->where('user_two_id', $userId))
+                    ->orWhere(fn ($pair) => $pair->where('user_one_id', $userId)->where('user_two_id', $team->leader_id));
+            })->exists();
+            abort_unless($connected, 403);
+
+            $alreadyOnActiveTeam = QuizTeam::query()->whereKeyNot($teamId)->whereNotNull('member_ids')
+                ->whereDoesntHave('sessions', fn ($query) => $query->where('status', 'completed'))
+                ->get(['member_ids'])->contains(fn (QuizTeam $otherTeam): bool => in_array($userId, array_map('intval', $otherTeam->member_ids ?? []), true));
+            if ($alreadyOnActiveTeam) {
+                throw ValidationException::withMessages(['teamInvitation' => __('ui.quiz_team_one_active_team')]);
+            }
+
+            $user = User::query()->findOrFail($userId);
+            $team->update([
+                'invitee_ids' => array_values(array_diff(array_map('intval', $team->invitee_ids ?? []), [$userId])),
+                'member_ids' => [...array_map('intval', $team->member_ids ?? []), $userId],
+                'members' => [...($team->members ?? []), ['id' => $userId, 'name' => $user->name]],
+            ]);
+            foreach (QuizTeam::query()->whereKeyNot($teamId)->whereNotNull('invitee_ids')->get(['id', 'invitee_ids']) as $otherTeam) {
+                $invitees = array_map('intval', $otherTeam->invitee_ids ?? []);
+                if (in_array($userId, $invitees, true)) {
+                    $otherTeam->update(['invitee_ids' => array_values(array_diff($invitees, [$userId]))]);
+                }
+            }
+
+            return $team;
+        });
+
+        auth()->user()->notifications()->get()
+            ->filter(fn (DatabaseNotification $item): bool => ($item->data['type'] ?? null) === 'quiz_team_invitation')
+            ->each->markAsRead();
+        User::query()->findOrFail($team->leader_id)->notify(new QuizTeamNotification('accepted', ['team' => $team->name, 'actor' => Auth::user()->name]));
+    }
+
+    public function declineTeamInvitation(string $id): void
+    {
+        $notification = $this->teamInvitationNotification($id);
+        $userId = (int) Auth::id();
+        $teamId = (int) ($notification->data['message_params']['team_id'] ?? 0);
+        abort_if($teamId < 1, 404);
+
+        DB::transaction(function () use ($teamId, $userId): void {
+            $team = QuizTeam::query()->whereKey($teamId)->lockForUpdate()->firstOrFail();
+            abort_unless(in_array($userId, array_map('intval', $team->invitee_ids ?? []), true), 404);
+            $team->update(['invitee_ids' => array_values(array_diff(array_map('intval', $team->invitee_ids ?? []), [$userId]))]);
+        });
+
+        $notification->markAsRead();
+    }
+
+    private function teamInvitationNotification(string $id): DatabaseNotification
+    {
+        $notification = $this->notification($id);
+        abort_unless($notification && ($notification->data['type'] ?? null) === 'quiz_team_invitation', 404);
+
+        return $notification;
     }
 
     private function notification(string $id): ?DatabaseNotification

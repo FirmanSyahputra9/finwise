@@ -3,6 +3,8 @@
 namespace App\Livewire;
 
 use App\Models\QuizTeamSession;
+use App\Models\User;
+use App\Notifications\QuizTeamNotification;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -168,6 +170,22 @@ class QuizTeamGame extends Component
         $room = $this->authorizedSession();
         if ($room->status === 'active' && (int) $room->team->leader_id === (int) Auth::id()) {
             $quizId = $room->quiz_id;
+            $team = $room->team;
+            $recipientIds = array_merge($team->member_ids ?? [], $team->invitee_ids ?? []);
+            foreach (array_unique(array_map('intval', $recipientIds)) as $recipientId) {
+                if ($recipientId === (int) Auth::id()) {
+                    continue;
+                }
+                $recipient = User::query()->find($recipientId);
+                if (! $recipient) {
+                    continue;
+                }
+                $recipient->notifications()->get()
+                    ->filter(fn ($notification): bool => ($notification->data['type'] ?? null) === 'quiz_team_invitation'
+                        && (int) ($notification->data['message_params']['team_id'] ?? 0) === (int) $team->id)
+                    ->each->markAsRead();
+                $recipient->notify(new QuizTeamNotification('disbanded', ['team' => $team->name, 'actor' => Auth::user()->name]));
+            }
             $room->team->delete();
 
             return redirect()->route('quiz.teams.for', $quizId);

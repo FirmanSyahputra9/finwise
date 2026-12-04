@@ -75,8 +75,8 @@ class Sudoku extends Component
         $game = DB::transaction(function () use ($difficulty, $configuration, $generated) {
             SudokuGameModel::query()
                 ->where('user_id', auth()->id())
-                ->where('status', 'playing')
-                ->update(['status' => 'abandoned']);
+                ->whereIn('status', ['playing', 'abandoned'])
+                ->delete();
 
             return SudokuGameModel::query()->create([
                 'user_id' => auth()->id(),
@@ -89,6 +89,7 @@ class Sudoku extends Component
                 'box_columns' => $configuration['box_columns'],
                 'status' => 'playing',
                 'started_at' => now(),
+                'active_since' => now(),
             ]);
         });
 
@@ -191,6 +192,7 @@ class Sudoku extends Component
 
     public function goHome(): void
     {
+        $this->pauseGameTimer();
         $this->screen = 'home';
         $this->selectedCell = null;
         $this->notice = '';
@@ -200,6 +202,10 @@ class Sudoku extends Component
     {
         $game = $this->currentGame();
         if ($game?->status === 'playing') {
+            if ($game->active_since === null) {
+                $game->active_since = now();
+                $game->save();
+            }
             $this->screen = 'game';
             $this->notice = '';
         }
@@ -255,11 +261,12 @@ class Sudoku extends Component
             $this->notice = '';
 
             if (! in_array(0, $board, true) && $board === $game->solution) {
-                $elapsedSeconds = (int) $game->started_at->diffInSeconds(now());
+                $elapsedSeconds = (int) $game->elapsed_seconds + $this->activeGameSeconds($game);
                 $baseScore = self::BASE_SCORES[$game->difficulty];
                 $timeBonus = min(60, intdiv(max(0, 3600 - $elapsedSeconds), 60));
                 $game->status = 'completed';
                 $game->elapsed_seconds = $elapsedSeconds;
+                $game->active_since = null;
                 $game->completed_at = now();
                 $game->score = max(10, $baseScore + $timeBonus - ($game->mistakes * 10));
                 $this->notice = __('ui.sudoku_completed');
@@ -307,6 +314,23 @@ class Sudoku extends Component
         return SudokuGameModel::query()->where('user_id', auth()->id())->find($this->gameId);
     }
 
+    private function activeGameSeconds(SudokuGameModel $game): int
+    {
+        return $game->active_since ? (int) $game->active_since->diffInSeconds(now()) : 0;
+    }
+
+    private function pauseGameTimer(): void
+    {
+        $game = $this->currentGame();
+        if ($game?->status !== 'playing' || $game->active_since === null) {
+            return;
+        }
+
+        $game->elapsed_seconds = (int) $game->elapsed_seconds + $this->activeGameSeconds($game);
+        $game->active_since = null;
+        $game->save();
+    }
+
     private function lockedPlayingGame(): ?SudokuGameModel
     {
         if (! $this->gameId) {
@@ -334,9 +358,8 @@ class Sudoku extends Component
             $this->screen = 'home';
         }
 
-        $elapsedSeconds = $game?->status === 'playing'
-            ? (int) $game->started_at->diffInSeconds(now())
-            : (int) ($game?->elapsed_seconds ?? 0);
+        $elapsedSeconds = (int) ($game?->elapsed_seconds ?? 0)
+            + ($game?->status === 'playing' ? $this->activeGameSeconds($game) : 0);
         $symbols = [];
         $disabledNumbers = [];
         $difficultyOptions = [];

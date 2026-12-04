@@ -8,6 +8,7 @@ use App\Models\ChatMessage;
 use App\Models\ChatReadPosition;
 use App\Models\User;
 use App\Notifications\ChatMentionNotification;
+use App\Support\ActiveUsers;
 use App\Support\ChatConversationUuid;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -560,6 +561,11 @@ class Chat extends Component
             ->where(fn ($query) => $query->where('user_one_id', $me)->orWhere('user_two_id', $me))
             ->with(['userOne', 'userTwo', 'latestMessage.sender'])->withMax('messages', 'id')
             ->orderByDesc('messages_max_id')->get();
+        $onlineIds = ActiveUsers::ids();
+        $connections->each(function (ChatConnection $item) use ($me, $onlineIds): void {
+            $person = $item->otherUser($me);
+            $person?->setAttribute('is_online', $onlineIds->contains((int) $person->id));
+        });
         $pending = ChatConnection::query()->where('status', 'pending')
             ->where('requested_by', '!=', $me)
             ->where(fn ($query) => $query->where('user_one_id', $me)->orWhere('user_two_id', $me))
@@ -637,6 +643,7 @@ class Chat extends Component
         }
         $messages ??= collect();
         $connectedUsers = $this->connectedUsers();
+        $connectedUsers->each(fn (User $user) => $user->setAttribute('is_online', $onlineIds->contains((int) $user->id)));
         $filteredConnectedUsers = trim($this->contactSearch) === ''
             ? $connectedUsers
             : $connectedUsers->filter(fn (User $user) => mb_stripos($user->name, trim($this->contactSearch)) !== false)->values();

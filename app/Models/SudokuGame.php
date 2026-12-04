@@ -10,7 +10,7 @@ class SudokuGame extends Model
     protected $fillable = [
         'user_id', 'difficulty', 'puzzle', 'solution', 'board', 'status',
         'mistakes', 'score', 'elapsed_seconds', 'started_at', 'completed_at',
-        'grid_size', 'box_rows', 'box_columns',
+        'grid_size', 'box_rows', 'box_columns', 'active_since',
     ];
 
     protected function casts(): array
@@ -20,6 +20,7 @@ class SudokuGame extends Model
             'solution' => 'array',
             'board' => 'array',
             'started_at' => 'datetime',
+            'active_since' => 'datetime',
             'completed_at' => 'datetime',
             'grid_size' => 'integer',
             'box_rows' => 'integer',

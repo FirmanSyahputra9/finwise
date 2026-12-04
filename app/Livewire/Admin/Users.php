@@ -6,6 +6,7 @@ use App\Models\ChatConnection;
 use App\Models\ChatGroup;
 use App\Models\ChatMessage;
 use App\Models\User;
+use App\Support\ActiveUsers;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -140,6 +141,13 @@ class Users extends Component
         session()->flash('status', $user->email_verified_at ? __('ui.admin_user_marked_verified') : __('ui.admin_user_marked_unverified'));
     }
 
+    public function endOtherSessions(): void
+    {
+        $this->authorizeAdmin();
+        $count = ActiveUsers::endOtherSessions(session()->getId());
+        session()->flash('status', __('ui.admin_sessions_ended', ['count' => $count]));
+    }
+
     public function cancelEdit(): void
     {
         $this->reset('editingUserId', 'name', 'email', 'password', 'passwordConfirmation');
@@ -159,7 +167,12 @@ class Users extends Component
             ->orderByDesc('id')
             ->paginate(15);
 
-        return view('livewire.admin.users', compact('users'));
+        $onlineIds = ActiveUsers::ids();
+        $users->getCollection()->each(fn (User $user) => $user->setAttribute('is_online', $onlineIds->contains((int) $user->id)));
+        $onlineUsers = User::query()->whereIn('id', $onlineIds)->orderBy('name')->get(['id', 'name', 'email']);
+        $sessionControlAvailable = ActiveUsers::usesDatabaseSessions();
+
+        return view('livewire.admin.users', compact('users', 'onlineUsers', 'sessionControlAvailable'));
     }
 
     private function authorizeAdmin(): void

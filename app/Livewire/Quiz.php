@@ -34,6 +34,11 @@ class Quiz extends Component
 
     public string $quizCreatorFilter = 'all';
 
+    public bool $showActiveTeamModal = false;
+
+    #[Locked]
+    public ?int $activeTeamId = null;
+
     public function updatedQuizSearch(): void
     {
         $this->resetPage('searchPage');
@@ -55,10 +60,52 @@ class Quiz extends Component
         $this->resetPage('searchPage');
     }
 
+    public function showMyQuizzes(): void
+    {
+        $this->quizSearch = '';
+        $this->quizCreatorFilter = 'mine';
+        $this->showingAllQuizzes = true;
+        $this->resetPage('allPage');
+        $this->resetPage('searchPage');
+    }
+
     public function showQuizLibrary(): void
     {
         $this->showingAllQuizzes = false;
         $this->quizSearch = '';
+    }
+
+    public function nextPopularPage(): void
+    {
+        $lastPage = max(1, (int) ceil($this->popularQuizzesQuery()->count('quizzes.id') / 3));
+        $this->setPage(min($this->getPage('popularPage') + 1, $lastPage), 'popularPage');
+    }
+
+    public function openQuizTeams(int $quizId): mixed
+    {
+        QuizModel::query()->findOrFail($quizId);
+        $activeTeam = $this->activeTeamFor((int) Auth::id());
+        if (! $activeTeam) {
+            return redirect()->route('quiz.teams.for', $quizId);
+        }
+
+        $this->activeTeamId = (int) $activeTeam->id;
+        $this->showActiveTeamModal = true;
+
+        return null;
+    }
+
+    public function closeActiveTeamModal(): void
+    {
+        $this->showActiveTeamModal = false;
+        $this->activeTeamId = null;
+    }
+
+    private function activeTeamFor(int $userId): ?QuizTeam
+    {
+        return QuizTeam::query()->whereJsonContains('member_ids', $userId)
+            ->whereDoesntHave('sessions', fn ($query) => $query->where('status', 'completed'))
+            ->latest()->first(['id', 'quiz_id', 'name']);
     }
 
     public string $extractedText = '';
@@ -89,6 +136,9 @@ class Quiz extends Component
 
     #[Locked]
     public ?int $activeQuizId = null;
+
+    #[Locked]
+    public ?int $pendingQuizId = null;
 
     #[Locked]
     public int $activeQuestionIndex = 0;
@@ -523,6 +573,7 @@ class Quiz extends Component
     public function showQuizRanking(int $id): void
     {
         QuizModel::query()->findOrFail($id);
+        $this->pendingQuizId = null;
         $this->activeQuizId = $id;
         $this->showingRanking = true;
         $this->quizFinished = false;
@@ -530,13 +581,29 @@ class Quiz extends Component
 
     public function showGlobalRanking(): void
     {
+        $this->pendingQuizId = null;
         $this->showingGlobalRanking = true;
         $this->activeQuizId = null;
     }
 
     public function startQuiz(int $id): void
     {
-        $quiz = QuizModel::query()->findOrFail($id);
+        QuizModel::query()->findOrFail($id);
+        abort_if(Auth::id() === null || $this->activeQuizId !== null, 403);
+        $this->pendingQuizId = $id;
+        $this->showingRanking = false;
+        $this->showingGlobalRanking = false;
+    }
+
+    public function cancelQuizIntro(): void
+    {
+        $this->pendingQuizId = null;
+    }
+
+    public function beginQuiz(): void
+    {
+        abort_unless($this->pendingQuizId !== null && $this->activeQuizId === null, 403);
+        $quiz = QuizModel::query()->findOrFail($this->pendingQuizId);
         $userId = Auth::id();
         abort_if($userId === null, 403);
         DB::table('quiz_participants')->insertOrIgnore([
@@ -544,7 +611,7 @@ class Quiz extends Component
             'user_id' => $userId,
             'created_at' => now(),
         ]);
-        $this->activeQuizId = $id;
+        $this->activeQuizId = $quiz->id;
         $this->activeQuestionIndex = 0;
         $this->score = 0;
         $this->answerChecked = false;
@@ -555,6 +622,7 @@ class Quiz extends Component
         $this->lastAnswerCorrect = false;
         $this->quizStartedAt = now()->timestamp;
         $this->quizDurationMinutes = $quiz->duration_minutes;
+        $this->pendingQuizId = null;
     }
 
     public function expireQuiz(): void
@@ -629,6 +697,7 @@ class Quiz extends Component
 
     public function backToLibrary(): void
     {
+        $this->pendingQuizId = null;
         $this->showingGlobalRanking = false;
         $this->activeQuizId = null;
         $this->quizStartedAt = null;
@@ -686,6 +755,7 @@ class Quiz extends Component
     public function render(): View
     {
         $userId = (int) Auth::id();
+        $activeTeam = ! $this->activeQuizId && ! $this->showingGlobalRanking ? $this->activeTeamFor($userId) : null;
         $pendingTeamInvitationCount = QuizTeam::query()->whereNotNull('invitee_ids')->get(['invitee_ids'])
             ->filter(fn (QuizTeam $team): bool => in_array($userId, array_map('intval', $team->invitee_ids ?? []), true))
             ->count();
@@ -707,35 +777,58 @@ class Quiz extends Component
                     ->when($this->showingAllQuizzes, fn ($query) => $this->applyCreatorFilter($query))
                     ->latest()
                     ->paginate(10, pageName: 'searchPage');
+                if ($searchResults->currentPage() > $searchResults->lastPage()) {
+                    $this->setPage($searchResults->lastPage(), 'searchPage');
+                    $searchResults = QuizModel::query()
+                        ->with('user')
+                        ->where(function ($query) use ($contains): void {
+                            $query->where('title', 'like', $contains)
+                                ->orWhere('description', 'like', $contains)
+                                ->orWhereHas('user', fn ($userQuery) => $userQuery->where('name', 'like', $contains));
+                        })
+                        ->when($this->showingAllQuizzes, fn ($query) => $this->applyCreatorFilter($query))
+                        ->latest()
+                        ->paginate(10, pageName: 'searchPage');
+                }
             } elseif ($this->showingAllQuizzes) {
                 $allQuizzes = QuizModel::query()
                     ->with('user')
                     ->tap(fn ($query) => $this->applyCreatorFilter($query))
                     ->latest()
                     ->paginate(10, pageName: 'allPage');
+                if ($allQuizzes->currentPage() > $allQuizzes->lastPage()) {
+                    $this->setPage($allQuizzes->lastPage(), 'allPage');
+                    $allQuizzes = QuizModel::query()
+                        ->with('user')
+                        ->tap(fn ($query) => $this->applyCreatorFilter($query))
+                        ->latest()
+                        ->paginate(10, pageName: 'allPage');
+                }
             } else {
                 $ownQuizzes = QuizModel::query()
                     ->with('user')
                     ->where('user_id', Auth::id())
                     ->latest()
-                    ->paginate(10, pageName: 'ownPage');
+                    ->paginate(1, pageName: 'ownPage');
+                if ($ownQuizzes->currentPage() > $ownQuizzes->lastPage()) {
+                    $this->setPage($ownQuizzes->lastPage(), 'ownPage');
+                    $ownQuizzes = QuizModel::query()
+                        ->with('user')
+                        ->where('user_id', Auth::id())
+                        ->latest()
+                        ->paginate(1, pageName: 'ownPage');
+                }
 
-                $playerCounts = DB::table('quiz_participants')
-                    ->select('quiz_id')
-                    ->selectRaw('COUNT(DISTINCT user_id) as player_count')
-                    ->groupBy('quiz_id');
-                $popularQuizzes = QuizModel::query()
-                    ->joinSub($playerCounts, 'quiz_player_counts', fn ($join) => $join->on('quizzes.id', '=', 'quiz_player_counts.quiz_id'))
-                    ->with('user')
-                    ->select('quizzes.*', 'quiz_player_counts.player_count')
-                    ->orderByDesc('quiz_player_counts.player_count')
-                    ->orderByDesc('quizzes.created_at')
-                    ->limit(10)
-                    ->get();
+                $popularQuizzes = $this->popularQuizzesQuery()->paginate(3, pageName: 'popularPage');
+                if ($popularQuizzes->currentPage() > $popularQuizzes->lastPage()) {
+                    $this->setPage($popularQuizzes->lastPage(), 'popularPage');
+                    $popularQuizzes = $this->popularQuizzesQuery()->paginate(3, pageName: 'popularPage');
+                }
             }
         }
         $playingQuiz = $this->activeQuizId ? QuizModel::query()->findOrFail($this->activeQuizId) : null;
         $playingQuestion = $playingQuiz?->questions[$this->activeQuestionIndex] ?? null;
+        $pendingQuiz = $this->pendingQuizId ? QuizModel::query()->findOrFail($this->pendingQuizId) : null;
         $quizLeaderboard = collect();
         $playerRank = null;
         $globalLeaderboard = collect();
@@ -813,7 +906,7 @@ class Quiz extends Component
             $globalPlayerRank = $globalLeaderboard->search(fn (object $player): bool => (int) $player->user_id === (int) Auth::id());
         }
 
-        return view('livewire.quiz', compact('ownQuizzes', 'searchResults', 'popularQuizzes', 'allQuizzes', 'playingQuiz', 'playingQuestion', 'quizLeaderboard', 'playerRank', 'globalLeaderboard', 'globalPlayerRank', 'pendingTeamInvitationCount'));
+        return view('livewire.quiz', compact('ownQuizzes', 'searchResults', 'popularQuizzes', 'allQuizzes', 'playingQuiz', 'playingQuestion', 'pendingQuiz', 'quizLeaderboard', 'playerRank', 'globalLeaderboard', 'globalPlayerRank', 'pendingTeamInvitationCount', 'activeTeam'));
     }
 
     /** @param Builder<QuizModel> $query */
@@ -824,5 +917,21 @@ class Quiz extends Component
         } elseif ($this->quizCreatorFilter === 'others') {
             $query->where('user_id', '!=', Auth::id());
         }
+    }
+
+    /** @return Builder<QuizModel> */
+    private function popularQuizzesQuery(): Builder
+    {
+        $playerCounts = DB::table('quiz_participants')
+            ->select('quiz_id')
+            ->selectRaw('COUNT(DISTINCT user_id) as player_count')
+            ->groupBy('quiz_id');
+
+        return QuizModel::query()
+            ->joinSub($playerCounts, 'quiz_player_counts', fn ($join) => $join->on('quizzes.id', '=', 'quiz_player_counts.quiz_id'))
+            ->with('user')
+            ->select('quizzes.*', 'quiz_player_counts.player_count')
+            ->orderByDesc('quiz_player_counts.player_count')
+            ->orderByDesc('quizzes.created_at');
     }
 }

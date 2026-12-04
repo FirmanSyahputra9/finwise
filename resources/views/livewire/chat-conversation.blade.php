@@ -10,7 +10,7 @@
                 @else
                     <span class="grid size-11 shrink-0 place-items-center overflow-hidden rounded-full bg-sky font-semibold text-white">@if ($person?->profile_photo_path)<img src="{{ route('profile.photo.show', ['path' => $person->profile_photo_path]) }}" alt="" class="h-full w-full object-cover">@else{{ mb_strtoupper(mb_substr($person?->name ?? '?', 0, 1)) }}@endif</span>
                 @endif
-                <span class="min-w-0 flex-1"><span class="block truncate font-semibold text-dark">{{ $group?->name ?? $person?->name }}</span><span class="block text-[11px] text-dark/50">{{ $group ? $group->members->count().' '.__('ui.chat_group_members_short') : __('ui.chat_text_only') }}</span></span>
+                <span class="min-w-0 flex-1"><span class="block truncate font-semibold text-dark">{{ $group?->name ?? $person?->name }}</span><span class="block text-[11px] text-dark/50">{{ $group ? $group->members->count().' '.__('ui.chat_group_members_short') : ($person?->is_online ? __('ui.chat_online') : __('ui.chat_offline')) }}</span></span>
             </button>
             @if ($connection)
                 <button type="button" data-voice-call-start data-start-url="{{ route('chat.calls.start', $connection->id) }}" data-remote-name="{{ $person?->name }}" aria-label="{{ __('ui.chat_call_start') }}" title="{{ __('ui.chat_call_start') }}" class="grid size-9 shrink-0 place-items-center rounded-full bg-light text-nav">☎</button>

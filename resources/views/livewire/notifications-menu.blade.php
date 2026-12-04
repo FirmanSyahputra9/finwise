@@ -1,4 +1,4 @@
-<div wire:poll.15s class="relative flex items-center gap-2" x-data="{ open: @entangle('open'), toastVisible: false, toastMessage: '', toastType: 'success', toastTimer: null, showToast(detail) { this.toastMessage = detail.message || ''; this.toastType = detail.type || 'success'; this.toastVisible = Boolean(this.toastMessage); clearTimeout(this.toastTimer); if (detail.duration !== 0) this.toastTimer = setTimeout(() => this.toastVisible = false, detail.duration || 3000); }, closeToast() { this.toastVisible = false; clearTimeout(this.toastTimer); } }" x-on:keydown.escape.window="open = false" x-on:app-toast.window="showToast($event.detail)">
+<div wire:poll.5s class="relative flex items-center gap-2" x-data="{ open: @entangle('open'), toastVisible: false, toastMessage: '', toastType: 'success', toastTimer: null, showToast(detail) { this.toastMessage = detail.message || ''; this.toastType = detail.type || 'success'; this.toastVisible = Boolean(this.toastMessage); clearTimeout(this.toastTimer); if (detail.duration !== 0) this.toastTimer = setTimeout(() => this.toastVisible = false, detail.duration || 3000); }, closeToast() { this.toastVisible = false; clearTimeout(this.toastTimer); } }" x-on:keydown.escape.window="open = false" x-on:app-toast.window="showToast($event.detail)">
     <div x-show="toastVisible" x-transition:enter="origin-right transition-all duration-300 ease-out" x-transition:enter-start="scale-[.08] opacity-0" x-transition:enter-end="scale-100 opacity-100" x-transition:leave="origin-right transition-all duration-250 ease-in pointer-events-none" x-transition:leave-start="scale-100 opacity-100" x-transition:leave-end="scale-[.08] opacity-0" x-cloak
          class="app-toast-position flex max-w-[min(310px,calc(100vw-92px))] items-center gap-2 rounded-2xl px-3 py-2.5 text-xs font-medium shadow-xl ring-1 ring-black/10"
          :data-toast-type="toastType" :class="toastType === 'error' ? 'bg-red-600 text-white' : 'bg-nav text-mint'" role="status" aria-live="polite">
@@ -6,7 +6,7 @@
         <span class="min-w-0 flex-1" x-text="toastMessage"></span>
         <button type="button" x-on:click="closeToast()" class="shrink-0 text-base leading-none opacity-70" aria-label="{{ __('ui.close') }}">&times;</button>
     </div>
-    <button type="button" x-on:click="open = !open" aria-label="{{ __('ui.notifications') }}" data-notification-trigger class="relative grid size-[34px] place-items-center rounded-full bg-light text-ink">
+    <button type="button" wire:click="toggleOpen" aria-label="{{ __('ui.notifications') }}" data-notification-trigger class="relative grid size-[34px] place-items-center rounded-full bg-light text-ink">
         <x-icon name="bell" class="size-4" />
         @if ($unreadCount > 0)
             <span class="absolute -right-1 -top-1 grid min-h-4 min-w-4 place-items-center rounded-full bg-red-500 px-1 text-[9px] font-bold text-white">{{ $unreadCount > 9 ? '9+' : $unreadCount }}</span>
@@ -40,10 +40,20 @@
                             <p class="mt-1 text-[10px] text-dark/50"><time datetime="{{ $notification->created_at->toIso8601String() }}" title="{{ $notification->display_datetime }}">{{ $notification->display_time }}</time></p>
                         </div>
                         <div class="flex shrink-0 gap-2">
-                            @if (! $notification->read_at)
+                            @if (($notification->data['type'] ?? null) === 'app_release')
+                                <button type="button" wire:click="openAppRelease('{{ $notification->id }}')" wire:loading.attr="disabled" wire:target="openAppRelease" class="rounded-lg bg-nav px-2.5 py-1.5 text-xs font-semibold text-white disabled:opacity-50">{{ __('ui.app_release_open') }}</button>
+                                <button type="button" wire:click="delete('{{ $notification->id }}')" wire:loading.attr="disabled" wire:target="delete" aria-label="{{ __('ui.delete_notification') }}" class="text-sm text-red-500 disabled:opacity-50">&times;</button>
+                            @elseif (($notification->data['type'] ?? null) === 'quiz_team_invitation')
+                                @if (! $notification->read_at)
+                                    <button type="button" wire:click="acceptTeamInvitation('{{ $notification->id }}')" wire:loading.attr="disabled" class="rounded-lg bg-nav px-2.5 py-1.5 text-xs font-semibold text-white disabled:opacity-50">{{ __('ui.quiz_team_accept') }}</button>
+                                    <button type="button" wire:click="declineTeamInvitation('{{ $notification->id }}')" wire:loading.attr="disabled" class="rounded-lg bg-light px-2.5 py-1.5 text-xs font-semibold text-dark disabled:opacity-50">{{ __('ui.quiz_team_decline') }}</button>
+                                @endif
+                            @elseif (! $notification->read_at)
                                 <button type="button" wire:click="markRead('{{ $notification->id }}')" aria-label="{{ __('ui.mark_read') }}" title="{{ __('ui.mark_read') }}" class="grid size-8 place-items-center rounded-full bg-sky/10 text-blue"><x-icon name="check" class="size-4" /></button>
+                                <button type="button" wire:click="delete('{{ $notification->id }}')" wire:loading.attr="disabled" wire:target="delete" aria-label="{{ __('ui.delete_notification') }}" class="text-sm text-red-500 disabled:opacity-50">&times;</button>
+                            @else
+                                <button type="button" wire:click="delete('{{ $notification->id }}')" wire:loading.attr="disabled" wire:target="delete" aria-label="{{ __('ui.delete_notification') }}" class="text-sm text-red-500 disabled:opacity-50">&times;</button>
                             @endif
-                            <button type="button" wire:click="delete('{{ $notification->id }}')" wire:loading.attr="disabled" wire:target="delete" aria-label="{{ __('ui.delete_notification') }}" class="text-sm text-red-500 disabled:opacity-50">&times;</button>
                         </div>
                     </div>
                 </article>

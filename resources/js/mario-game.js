@@ -254,6 +254,12 @@ const pauseOnEscape = (e) => {
     }
 };
 document.addEventListener('keydown', pauseOnEscape);
+const pauseWhenHidden = () => {
+    if (document.hidden && gameRunning && !gamePaused) {
+        togglePause();
+    }
+};
+document.addEventListener('visibilitychange', pauseWhenHidden);
 
 // Resume button click handler
 resumeBtn.addEventListener('click', () => {
@@ -604,6 +610,7 @@ const cleanup = () => {
     deathSound.pause();
     document.removeEventListener('keydown', restartOnEnter);
     document.removeEventListener('keydown', pauseOnEscape);
+    document.removeEventListener('visibilitychange', pauseWhenHidden);
     window.removeEventListener('resize', resizeHandler);
     audbut.removeEventListener('click', audioplay);
     document.onkeydown = previousKeyDown;

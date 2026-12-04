@@ -1,8 +1,28 @@
 <x-screen :title="__('ui.admin_users')" :subtitle="__('ui.admin_users_subtitle')">
-    <div class="space-y-4">
+    <div wire:poll.15s class="space-y-4">
         @if (session('status'))
             <p class="flex items-center gap-2 rounded-xl bg-white px-4 py-3 text-sm text-dark"><x-icon name="check" class="size-4 shrink-0 text-nav" />{{ session('status') }}</p>
         @endif
+
+        <section class="card-3d space-y-3 rounded-2xl bg-white p-4">
+            <div class="flex items-center justify-between gap-2">
+                <div><h2 class="font-semibold">{{ __('ui.admin_active_users') }}</h2><p class="text-xs text-dark/60">{{ __('ui.admin_active_user_count', ['count' => $onlineUsers->count()]) }}</p></div>
+                @if ($sessionControlAvailable)
+                    <button type="button" wire:click="endOtherSessions" wire:loading.attr="disabled" wire:target="endOtherSessions" data-confirm="{{ __('ui.admin_end_sessions_confirm') }}" class="rounded-xl bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 disabled:opacity-50">{{ __('ui.admin_end_sessions') }}</button>
+                @endif
+            </div>
+            @if (! $sessionControlAvailable)
+                <p class="text-xs text-dark/60">{{ __('ui.admin_sessions_database_required') }}</p>
+            @else
+                <div class="space-y-1">
+                    @forelse ($onlineUsers as $onlineUser)
+                        <p wire:key="online-user-{{ $onlineUser->id }}" class="flex items-center gap-2 text-sm"><span class="size-2 rounded-full bg-emerald-500"></span><span class="truncate">{{ $onlineUser->name }}</span>@if ($onlineUser->id === 1)<span class="rounded-full bg-light px-2 py-0.5 text-[10px]">{{ __('ui.admin_label') }}</span>@endif</p>
+                    @empty
+                        <p class="text-xs text-dark/60">{{ __('ui.admin_no_active_users') }}</p>
+                    @endforelse
+                </div>
+            @endif
+        </section>
 
         <div class="flex items-center gap-2">
             <label class="flex min-w-0 flex-1 items-center gap-2 rounded-2xl bg-white px-4"><x-icon name="search" class="size-5 shrink-0 text-nav" /><span class="sr-only">{{ __('ui.admin_user_search') }}</span><input id="admin-user-search" type="search" wire:model.live.debounce.250ms="search" class="field min-w-0 flex-1 border-0 bg-transparent" placeholder="{{ __('ui.admin_user_search') }}"></label>
@@ -25,7 +45,7 @@
         <div class="space-y-2">
             @forelse ($users as $user)
                 <article wire:key="admin-user-{{ $user->id }}" class="card-3d flex items-center justify-between gap-2 rounded-2xl bg-white p-2">
-                    <div class="min-w-0"><p class="truncate font-semibold">{{ $user->name }}</p><p class="truncate text-sm text-dark/70">{{ $user->email }}</p><p class="flex items-center gap-2 text-xs text-dark/50"><span class="inline-flex items-center gap-1" title="{{ __('ui.admin_user_joined', ['date' => $user->created_at?->format('d M Y') ?? '—']) }}"><x-icon name="calendar" class="size-3" />{{ $user->created_at?->format('d M Y') ?? '—' }}</span><x-icon name="{{ $user->email_verified_at ? 'check' : 'close' }}" class="size-3" title="{{ $user->email_verified_at ? __('ui.admin_user_verified') : __('ui.admin_user_unverified') }}" /></p></div>
+                    <div class="min-w-0"><p class="flex items-center gap-1 truncate font-semibold">@if ($user->is_online)<span class="size-2 shrink-0 rounded-full bg-emerald-500" title="{{ __('ui.chat_online') }}"></span>@endif{{ $user->name }}</p><p class="truncate text-sm text-dark/70">{{ $user->email }}</p><p class="flex items-center gap-2 text-xs text-dark/50"><span class="inline-flex items-center gap-1" title="{{ __('ui.admin_user_joined', ['date' => $user->created_at?->format('d M Y') ?? '—']) }}"><x-icon name="calendar" class="size-3" />{{ $user->created_at?->format('d M Y') ?? '—' }}</span><x-icon name="{{ $user->email_verified_at ? 'check' : 'close' }}" class="size-3" title="{{ $user->email_verified_at ? __('ui.admin_user_verified') : __('ui.admin_user_unverified') }}" /></p></div>
                     <div class="grid shrink-0 grid-cols-1 gap-0"><button type="button" wire:click="edit({{ $user->id }})" aria-label="{{ __('ui.edit_profile') }}" title="{{ __('ui.edit_profile') }}" class="inline-flex size-7 items-center justify-center text-nav"><x-icon name="edit" class="size-4" /></button><button type="button" wire:click="toggleEmailVerification({{ $user->id }})" aria-label="{{ $user->email_verified_at ? __('ui.admin_user_unverify_action') : __('ui.admin_user_verify_action') }}" title="{{ $user->email_verified_at ? __('ui.admin_user_unverify_action') : __('ui.admin_user_verify_action') }}" class="inline-flex size-7 items-center justify-center text-nav"><x-icon name="{{ $user->email_verified_at ? 'security' : 'check' }}" class="size-4" /></button><button type="button" wire:click="delete({{ $user->id }})" aria-label="{{ __('ui.delete') }}" title="{{ __('ui.delete') }}" data-confirm="{{ __('ui.admin_user_delete_confirm', ['name' => $user->name]) }}" class="inline-flex size-7 items-center justify-center text-red-600"><x-icon name="trash" class="size-4" /></button></div>
                 </article>
             @empty

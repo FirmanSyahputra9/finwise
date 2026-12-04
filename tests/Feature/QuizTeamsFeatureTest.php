@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\NotificationsMenu;
 use App\Livewire\Quiz as QuizPage;
 use App\Livewire\QuizTeamGame;
 use App\Livewire\QuizTeams;
@@ -8,6 +9,8 @@ use App\Models\Quiz;
 use App\Models\QuizTeam;
 use App\Models\QuizTeamSession;
 use App\Models\User;
+use App\Notifications\QuizTeamNotification;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 
 function quizTeamFixture(): Quiz
@@ -48,7 +51,9 @@ it('deletes an unfinished team when its leader leaves and redirects remaining pl
         ->call('backToTeams')->assertRedirect(route('quiz.teams.for', $quiz->id));
 
     expect(QuizTeam::query()->find($team->id))->toBeNull()
-        ->and(QuizTeamSession::query()->find($session->id))->toBeNull();
+        ->and(QuizTeamSession::query()->find($session->id))->toBeNull()
+        ->and($member->notifications()->where('data->title_key', 'quiz_team_notification_disbanded_title')->count())->toBe(1)
+        ->and($member->notifications()->first()->data['message_params'])->toMatchArray(['team' => 'Bintang', 'actor' => $leader->name]);
 
     $memberGame->call('pollRoom')->assertRedirect(route('quiz.teams.for', $quiz->id));
 });
@@ -72,6 +77,88 @@ it('keeps completed team results when the leader leaves', function () {
         ->and(QuizTeamSession::query()->find($session->id))->not->toBeNull();
 });
 
+it('notifies a member removed by the team leader', function () {
+    $quiz = quizTeamFixture();
+    $leader = User::factory()->create();
+    $member = User::factory()->create();
+    $team = QuizTeam::query()->create([
+        'quiz_id' => $quiz->id, 'leader_id' => $leader->id, 'name' => 'Bintang',
+        'member_ids' => [$leader->id, $member->id],
+        'members' => [['id' => $leader->id, 'name' => $leader->name], ['id' => $member->id, 'name' => $member->name]],
+        'invitee_ids' => [],
+    ]);
+
+    Livewire::actingAs($leader)->test(QuizTeams::class, ['quiz' => $quiz->id])
+        ->assertSeeHtml('wire:click="removeMember('.$team->id.', '.$member->id.')"')
+        ->call('removeMember', $team->id, $member->id)
+        ->assertHasNoErrors();
+
+    $notification = $member->notifications()->firstOrFail();
+    expect($team->fresh()->member_ids)->not->toContain($member->id)
+        ->and($notification->data['title_key'])->toBe('quiz_team_notification_removed_title')
+        ->and($notification->data['message_params'])->toMatchArray(['team' => 'Bintang', 'actor' => $leader->name]);
+});
+
+it('lets a member leave after one minute if the leader has not started the quiz', function () {
+    $quiz = quizTeamFixture();
+    $leader = User::factory()->create();
+    $member = User::factory()->create();
+    ChatConnection::query()->create([
+        'user_one_id' => min($leader->id, $member->id), 'user_two_id' => max($leader->id, $member->id),
+        'requested_by' => $leader->id, 'status' => 'accepted',
+    ]);
+    $team = QuizTeam::query()->create([
+        'quiz_id' => $quiz->id, 'leader_id' => $leader->id, 'name' => 'Bintang',
+        'member_ids' => [$leader->id], 'members' => [['id' => $leader->id, 'name' => $leader->name]],
+        'invitee_ids' => [$member->id],
+    ]);
+
+    Livewire::actingAs($member)->test(QuizTeams::class, ['quiz' => $quiz->id])
+        ->call('acceptInvitation', $team->id)
+        ->assertHasNoErrors()
+        ->assertSee(__('ui.quiz_team_leave'))
+        ->assertSee(__('ui.quiz_team_leave_wait', ['seconds' => 60]));
+
+    $joinedMember = collect($team->fresh()->members)->firstWhere('id', $member->id);
+    expect($joinedMember['joined_at'])->not->toBeNull();
+
+    Livewire::actingAs($member)->test(QuizTeams::class, ['quiz' => $quiz->id])
+        ->call('leaveTeam', $team->id)
+        ->assertHasErrors('teamLeave');
+    expect($team->fresh()->member_ids)->toContain($member->id);
+
+    $this->travel(61)->seconds();
+    Livewire::actingAs($member)->test(QuizTeams::class, ['quiz' => $quiz->id])
+        ->call('leaveTeam', $team->id)
+        ->assertHasNoErrors()
+        ->assertSee(__('ui.quiz_team_left'));
+
+    expect($team->fresh()->member_ids)->not->toContain($member->id)
+        ->and($leader->notifications()->where('data->title_key', 'quiz_team_notification_member_left_title')->exists())->toBeTrue();
+});
+
+it('keeps an accepted team member from leaving after the leader starts the quiz', function () {
+    $quiz = quizTeamFixture();
+    $leader = User::factory()->create();
+    $member = User::factory()->create();
+    $team = QuizTeam::query()->create([
+        'quiz_id' => $quiz->id, 'leader_id' => $leader->id, 'name' => 'Bintang',
+        'member_ids' => [$leader->id, $member->id],
+        'members' => [
+            ['id' => $leader->id, 'name' => $leader->name],
+            ['id' => $member->id, 'name' => $member->name, 'joined_at' => now()->subMinutes(2)->toIso8601String()],
+        ],
+        'invitee_ids' => [],
+    ]);
+    quizTeamSession($quiz, $team, $leader);
+
+    Livewire::actingAs($member)->test(QuizTeams::class, ['quiz' => $quiz->id])
+        ->call('leaveTeam', $team->id)
+        ->assertHasErrors('teamLeave');
+
+    expect($team->fresh()->member_ids)->toContain($member->id);
+});
+
 it('shows incoming invitations and moves an accepted invitee into the team roster', function () {
     $quiz = quizTeamFixture();
     $leader = User::factory()->create();
@@ -87,6 +174,9 @@ it('shows incoming invitations and moves an accepted invitee into the team roste
         'member_ids' => [$leader->id], 'members' => [['id' => $leader->id, 'name' => $leader->name]],
         'invitee_ids' => [$invitee->id],
     ]);
+    foreach (range(1, 2) as $attempt) {
+        $invitee->notify(new QuizTeamNotification('invited', ['team' => $team->name, 'actor' => $leader->name, 'team_id' => (int) $team->id]));
+    }
 
     Livewire::actingAs($invitee)->test(QuizPage::class)
         ->assertSee(__('ui.quiz_team_invitation_notice', ['count' => 1]));
@@ -99,7 +189,135 @@ it('shows incoming invitations and moves an accepted invitee into the team roste
 
     expect($team->fresh()->invitee_ids)->toBe([])
         ->and($team->fresh()->member_ids)->toContain($invitee->id)
-        ->and(collect($team->fresh()->members)->pluck('id'))->toContain($invitee->id);
+        ->and(collect($team->fresh()->members)->pluck('id'))->toContain($invitee->id)
+        ->and($invitee->notifications()->where('data->type', 'quiz_team_invitation')->whereNull('read_at')->count())->toBe(0);
+
+    Livewire::actingAs($invitee)->test(NotificationsMenu::class)
+        ->assertDontSee(__('ui.quiz_team_accept'))
+        ->assertDontSee(__('ui.quiz_team_decline'));
+});
+
+it('marks a team invite notification as handled when the invitation is declined from the quiz page', function () {
+    $quiz = quizTeamFixture();
+    $leader = User::factory()->create();
+    $invitee = User::factory()->create();
+    $team = QuizTeam::query()->create([
+        'quiz_id' => $quiz->id, 'leader_id' => $leader->id, 'name' => 'Tim tolak',
+        'member_ids' => [$leader->id], 'members' => [['id' => $leader->id, 'name' => $leader->name]],
+        'invitee_ids' => [$invitee->id],
+    ]);
+    $invitee->notify(new QuizTeamNotification('invited', ['team' => $team->name, 'actor' => $leader->name, 'team_id' => (int) $team->id]));
+
+    Livewire::actingAs($invitee)->test(QuizTeams::class)
+        ->call('declineInvitation', $team->id)
+        ->assertHasNoErrors();
+
+    expect($team->fresh()->invitee_ids)->toBe([])
+        ->and($invitee->unreadNotifications()->count())->toBe(0);
+});
+
+it('automatically sends active team members from the team hub into the started session', function () {
+    $quiz = quizTeamFixture();
+    $leader = User::factory()->create();
+    $member = User::factory()->create();
+    $team = QuizTeam::query()->create([
+        'quiz_id' => $quiz->id, 'leader_id' => $leader->id, 'name' => 'Bintang',
+        'member_ids' => [$leader->id, $member->id],
+        'members' => [['id' => $leader->id, 'name' => $leader->name], ['id' => $member->id, 'name' => $member->name]],
+        'invitee_ids' => [],
+    ]);
+    $session = quizTeamSession($quiz, $team, $leader);
+
+    Livewire::actingAs($member)->test(QuizTeams::class, ['quiz' => $quiz->id])
+        ->assertSee(__('ui.quiz_team_active_badge'))
+        ->call('pollTeams')
+        ->assertRedirect(route('quiz.team-games.show', $session->id));
+});
+
+it('keeps the quiz team icon tappable but shows the current team modal first', function () {
+    $quiz = quizTeamFixture();
+    $leader = User::factory()->create();
+    $member = User::factory()->create();
+    $team = QuizTeam::query()->create([
+        'quiz_id' => $quiz->id, 'leader_id' => $leader->id, 'name' => 'Tim aktif',
+        'member_ids' => [$leader->id, $member->id],
+        'members' => [['id' => $leader->id, 'name' => $leader->name], ['id' => $member->id, 'name' => $member->name]],
+        'invitee_ids' => [],
+    ]);
+    DB::table('quiz_participants')->insert(['quiz_id' => $quiz->id, 'user_id' => $member->id, 'created_at' => now()]);
+
+    Livewire::actingAs($member)->test(QuizPage::class)
+        ->assertSee(__('ui.quiz_team_already_active'))
+        ->assertSeeHtml('wire:click="openQuizTeams('.$quiz->id.')"')
+        ->call('openQuizTeams', $quiz->id)
+        ->assertSet('showActiveTeamModal', true)
+        ->assertSet('activeTeamId', $team->id)
+        ->assertSee(__('ui.quiz_team_active_title'))
+        ->assertSee('Tim aktif')
+        ->assertSee(__('ui.quiz_team_see_active'))
+        ->call('closeActiveTeamModal')
+        ->assertSet('showActiveTeamModal', false);
+});
+
+it('opens a quiz team page directly when the user has no active team', function () {
+    $quiz = quizTeamFixture();
+    $user = User::factory()->create();
+
+    Livewire::actingAs($user)->test(QuizPage::class)
+        ->call('openQuizTeams', $quiz->id)
+        ->assertRedirect(route('quiz.teams.for', $quiz->id));
+});
+
+it('allows pending invitations from multiple teams but removes the user from invite lists after accepting one', function () {
+    $quiz = quizTeamFixture();
+    $firstLeader = User::factory()->create();
+    $secondLeader = User::factory()->create();
+    $invitee = User::factory()->create();
+    foreach ([$firstLeader, $secondLeader] as $leader) {
+        ChatConnection::query()->create([
+            'user_one_id' => min($leader->id, $invitee->id),
+            'user_two_id' => max($leader->id, $invitee->id),
+            'requested_by' => $leader->id,
+            'status' => 'accepted',
+        ]);
+    }
+    $firstTeam = QuizTeam::query()->create([
+        'quiz_id' => $quiz->id, 'leader_id' => $firstLeader->id, 'name' => 'Tim satu',
+        'member_ids' => [$firstLeader->id], 'members' => [['id' => $firstLeader->id, 'name' => $firstLeader->name]],
+        'invitee_ids' => [],
+    ]);
+    $secondTeam = QuizTeam::query()->create([
+        'quiz_id' => $quiz->id, 'leader_id' => $secondLeader->id, 'name' => 'Tim dua',
+        'member_ids' => [$secondLeader->id], 'members' => [['id' => $secondLeader->id, 'name' => $secondLeader->name]],
+        'invitee_ids' => [],
+    ]);
+
+    Livewire::actingAs($firstLeader)->test(QuizTeams::class, ['quiz' => $quiz->id])
+        ->set("inviteUserIds.{$firstTeam->id}", $invitee->id)
+        ->call('inviteMember', $firstTeam->id)
+        ->assertHasNoErrors();
+    Livewire::actingAs($secondLeader)->test(QuizTeams::class, ['quiz' => $quiz->id])
+        ->assertViewHas('availableContactsByTeam', fn ($contactsByTeam): bool => $contactsByTeam->get($secondTeam->id)->contains('id', $invitee->id))
+        ->set("inviteUserIds.{$secondTeam->id}", $invitee->id)
+        ->call('inviteMember', $secondTeam->id)
+        ->assertHasNoErrors();
+    expect($firstTeam->fresh()->invitee_ids)->toContain($invitee->id)
+        ->and($secondTeam->fresh()->invitee_ids)->toContain($invitee->id);
+
+    Livewire::actingAs($invitee)->test(QuizTeams::class)
+        ->call('acceptInvitation', $firstTeam->id)
+        ->assertHasNoErrors();
+
+    expect($firstTeam->fresh()->member_ids)->toContain($invitee->id)
+        ->and($secondTeam->fresh()->invitee_ids)->not->toContain($invitee->id)
+        ->and($invitee->notifications()->where('data->title_key', 'quiz_team_notification_invited_title')->count())->toBe(2)
+        ->and($firstLeader->notifications()->where('data->title_key', 'quiz_team_notification_accepted_title')->count())->toBe(1);
+
+    Livewire::actingAs($secondLeader)->test(QuizTeams::class, ['quiz' => $quiz->id])
+        ->assertViewHas('availableContactsByTeam', fn ($contactsByTeam): bool => ! $contactsByTeam->get($secondTeam->id)->contains('id', $invitee->id))
+        ->set("inviteUserIds.{$secondTeam->id}", $invitee->id)
+        ->call('inviteMember', $secondTeam->id)
+        ->assertHasErrors("inviteUserIds.{$secondTeam->id}");
 });
 
 it('limits a user to one active team and allows joining after the current team is completed', function () {
@@ -145,16 +363,62 @@ it('limits a user to one active team and allows joining after the current team i
     expect($invitedTeam->fresh()->member_ids)->toContain($member->id);
 });
 
+it('shows pending invites as name, waiting, and cancel and lets only the leader cancel them', function () {
+    $quiz = quizTeamFixture();
+    $leader = User::factory()->create();
+    $invitee = User::factory()->create();
+    $team = QuizTeam::query()->create([
+        'quiz_id' => $quiz->id, 'leader_id' => $leader->id, 'name' => 'Bintang',
+        'member_ids' => [$leader->id], 'members' => [['id' => $leader->id, 'name' => $leader->name]],
+        'invitee_ids' => [$invitee->id],
+    ]);
+    $invitee->notify(new QuizTeamNotification('invited', ['team' => $team->name, 'actor' => $leader->name, 'team_id' => (int) $team->id]));
+
+    Livewire::actingAs($leader)->test(QuizTeams::class, ['quiz' => $quiz->id])
+        ->assertSee($invitee->name)
+        ->assertSee(__('ui.quiz_team_invite_pending'))
+        ->assertSee(__('ui.quiz_team_cancel_invite'))
+        ->assertSeeHtml('wire:target="cancelInvitation('.$team->id.', '.$invitee->id.')" class="shrink-0 font-semibold text-red-700')
+        ->call('cancelInvitation', $team->id, $invitee->id)
+        ->assertHasNoErrors()
+        ->assertSee(__('ui.quiz_team_invite_canceled'));
+
+    expect($team->fresh()->invitee_ids)->toBe([])
+        ->and($invitee->notifications()->count())->toBe(0);
+});
+
+it('does not allow canceling a pending invite after the team quiz starts', function () {
+    $quiz = quizTeamFixture();
+    $leader = User::factory()->create();
+    $invitee = User::factory()->create();
+    $team = QuizTeam::query()->create([
+        'quiz_id' => $quiz->id, 'leader_id' => $leader->id, 'name' => 'Bintang',
+        'member_ids' => [$leader->id], 'members' => [['id' => $leader->id, 'name' => $leader->name]],
+        'invitee_ids' => [$invitee->id],
+    ]);
+    quizTeamSession($quiz, $team, $leader);
+
+    Livewire::actingAs($leader)->test(QuizTeams::class, ['quiz' => $quiz->id])
+        ->call('cancelInvitation', $team->id, $invitee->id)
+        ->assertHasErrors('team');
+
+    expect($team->fresh()->invitee_ids)->toContain($invitee->id);
+});
+
 it('lets the leader delete an unplayed team but preserves a team after a game starts', function () {
     $quiz = quizTeamFixture();
     $leader = User::factory()->create();
+    $invitee = User::factory()->create();
     $emptyTeam = QuizTeam::query()->create([
         'quiz_id' => $quiz->id, 'leader_id' => $leader->id, 'name' => 'Kosong',
         'member_ids' => [$leader->id], 'members' => [['id' => $leader->id, 'name' => $leader->name]],
-        'invitee_ids' => [],
+        'invitee_ids' => [$invitee->id],
     ]);
+    $invitee->notify(new QuizTeamNotification('invited', ['team' => $emptyTeam->name, 'actor' => $leader->name, 'team_id' => (int) $emptyTeam->id]));
 
     Livewire::actingAs($leader)->test(QuizTeams::class, ['quiz' => $quiz->id])
+        ->assertSeeHtml('x-show="open" x-cloak role="menu"')
+        ->assertSeeHtml('wire:click="requestDeleteTeam('.$emptyTeam->id.')"')
         ->call('requestDeleteTeam', $emptyTeam->id)
         ->assertSet('pendingDeleteTeamId', $emptyTeam->id)
         ->assertSee(__('ui.quiz_team_delete_confirm'))
@@ -164,7 +428,9 @@ it('lets the leader delete an unplayed team but preserves a team after a game st
         ->call('deleteTeam')
         ->assertHasNoErrors()
         ->assertSee(__('ui.quiz_team_deleted'));
-    expect(QuizTeam::query()->find($emptyTeam->id))->toBeNull();
+    expect(QuizTeam::query()->find($emptyTeam->id))->toBeNull()
+        ->and($invitee->unreadNotifications()->count())->toBe(1)
+        ->and($invitee->notifications()->where('data->title_key', 'quiz_team_notification_disbanded_title')->exists())->toBeTrue();
 
     $playedTeam = QuizTeam::query()->create([
         'quiz_id' => $quiz->id, 'leader_id' => $leader->id, 'name' => 'Sudah mulai',

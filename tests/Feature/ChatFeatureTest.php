@@ -8,10 +8,12 @@ use App\Models\ChatGroup;
 use App\Models\ChatMessage;
 use App\Models\ChatReadPosition;
 use App\Models\User;
+use App\Support\ActiveUsers;
 use App\Support\ChatConversationUuid;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
@@ -32,6 +34,38 @@ it('sends a connection request using the formatted account ID', function () {
         ->assertDispatched('app-toast');
 
     expect(ChatConnection::query()->where('requested_by', $sender->id)->where('status', 'pending')->exists())->toBeTrue();
+});
+
+it('shows online and offline states for connected contacts', function () {
+    config(['session.driver' => 'database']);
+    $viewer = User::factory()->create();
+    $online = User::factory()->create(['name' => 'Online contact']);
+    $offline = User::factory()->create(['name' => 'Offline contact']);
+
+    foreach ([$online, $offline] as $contact) {
+        ChatConnection::create([
+            'user_one_id' => min($viewer->id, $contact->id),
+            'user_two_id' => max($viewer->id, $contact->id),
+            'requested_by' => $viewer->id,
+            'status' => 'accepted',
+        ]);
+    }
+
+    DB::table('sessions')->insert([
+        'id' => (string) str()->uuid(),
+        'user_id' => $online->id,
+        'payload' => '',
+        'last_activity' => now()->timestamp,
+    ]);
+
+    expect(ActiveUsers::ids())->toContain($online->id);
+
+    Livewire::actingAs($viewer)
+        ->test(Chat::class)
+        ->assertSee('Online contact')
+        ->assertSee('Offline contact')
+        ->assertSeeHtml('title="'.__('ui.chat_online').'"')
+        ->assertSeeHtml('title="'.__('ui.chat_offline').'"');
 });
 
 it('shows the latest message preview and sorts mixed conversations by newest message', function () {
@@ -240,7 +274,7 @@ it('returns an empty incoming-call response when there is no call to answer', fu
 });
 
 it('keeps incoming-call polling available before call tables are migrated', function () {
-    \Illuminate\Support\Facades\Schema::shouldReceive('hasTable')
+    Schema::shouldReceive('hasTable')
         ->once()->with('chat_calls')->andReturnFalse();
 
     $this->actingAs(User::factory()->create())
