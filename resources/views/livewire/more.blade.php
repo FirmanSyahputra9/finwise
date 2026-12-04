@@ -7,6 +7,7 @@
                 if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || this.launchCard) return;
                 event.preventDefault();
                 this.launchCard = { name: link.dataset.gameName, icon: link.dataset.gameIcon };
+                try { sessionStorage.setItem('finwise-game-launch', new URL(link.href).pathname); } catch (_) {}
                 window.setTimeout(() => window.location.assign(link.href), 700);
             }
         }">

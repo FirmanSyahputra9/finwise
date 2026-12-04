@@ -1,7 +1,7 @@
 <?php
 
-use App\Models\User;
 use App\Livewire\Mario;
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 
@@ -12,6 +12,8 @@ it('lists the Mario game in More and opens it inside the game layout', function 
         ->assertOk()
         ->assertSee('app-shell relative mx-auto min-h-dvh max-w-[430px] bg-main shadow-xl', false)
         ->assertSee('game-loading-screen', false)
+        ->assertSee("sessionStorage.getItem('finwise-game-launch')", false)
+        ->assertSee("dataset.gameLaunch !== 'true'", false)
         ->assertSee('class="game-loader"', false)
         ->assertSee('animation: ph1 3s ease infinite', false)
         ->assertDontSee('game-loader-spinner', false)
@@ -39,6 +41,7 @@ it('lists the Mario game in More and opens it inside the game layout', function 
         ->assertSee('data-game-icon="mario"', false)
         ->assertSee('data-game-icon="sudoku"', false)
         ->assertSee('launchGame($event)', false)
+        ->assertSee("sessionStorage.setItem('finwise-game-launch'", false)
         ->assertSee(__('ui.mario_game'));
 
     Livewire::test(Mario::class)

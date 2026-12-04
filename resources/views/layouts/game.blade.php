@@ -23,6 +23,11 @@
                 Object.keys(defaults).map((key) => [key, allowed[key].includes(value[key]) ? value[key] : defaults[key]])
             );
             const root = document.documentElement;
+            try {
+                const launchPath = sessionStorage.getItem('finwise-game-launch');
+                sessionStorage.removeItem('finwise-game-launch');
+                if (launchPath === window.location.pathname) root.dataset.gameLaunch = 'true';
+            } catch (_) {}
             const apply = (value) => {
                 const settings = normalize(value);
                 root.dataset.theme = settings.theme;
@@ -104,6 +109,12 @@
             const splash = document.getElementById('game-loading-screen');
             if (!splash) return;
 
+            if (document.documentElement.dataset.gameLaunch !== 'true') {
+                splash.remove();
+                document.getElementById('game-loading-audio')?.remove();
+                return;
+            }
+
             const audio = document.getElementById('game-loading-audio');
             const appearance = window.finwiseAppearance?.read?.() ?? {};
             const soundEnabled = appearance.gameLoaderSound === true;
@@ -115,7 +126,10 @@
                 if (hidden) return;
                 hidden = true;
                 splash.classList.add('game-loading-screen-hidden');
-                window.setTimeout(() => splash.remove(), 250);
+                window.setTimeout(() => {
+                    splash.remove();
+                    delete document.documentElement.dataset.gameLaunch;
+                }, 250);
             };
             const hideWhenReady = () => {
                 if (pageReady && audioDone) hide();
