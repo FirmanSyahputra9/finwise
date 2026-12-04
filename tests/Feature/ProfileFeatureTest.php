@@ -67,6 +67,12 @@ it('groups appearance controls without removing any settings', function () {
         ->assertSee(__('ui.appearance_mascot'))
         ->assertSee(__('ui.game_loader_sound'))
         ->assertSee(__('ui.game_loader_sound_hint'))
+        ->assertSee(__('ui.game_loader_style'))
+        ->assertSee(__('ui.game_loader_style_hint'))
+        ->assertSee(__('ui.game_loader_style_1'))
+        ->assertSee(__('ui.game_loader_style_2'))
+        ->assertSee(__('ui.game_loader_style_3'))
+        ->assertSee('appearance.gameLoaderStyle =', false)
         ->assertSee('appearanceGroup: null', false)
         ->assertSee("appearanceGroup === 'colors'", false)
         ->assertSee("appearanceGroup === 'text'", false)
@@ -87,6 +93,7 @@ it('groups appearance controls without removing any settings', function () {
         ->assertSee(__('ui.sparkle_color'))
         ->assertDontSee('gameLoaderEnabled', false)
         ->assertSee('gameLoaderSound: false', false)
+        ->assertSee("gameLoaderStyle: '1'", false)
         ->assertSee('appearance.gameLoaderSound.toString()', false);
 });
 
@@ -111,8 +118,8 @@ it('shows selectable click effects, particle counts, and colors in profile appea
         ->assertSee('Rare Snake')
         ->assertSee('fuzzy-duck-40')
         ->assertSee('rare-snake-68')
-        ->assertSee(asset('pattern/fuzzy-duck-40/style.css').'?v=2', false)
-        ->assertSee(asset('pattern/rare-snake-68/style.css').'?v=2', false);
+        ->assertSee(asset('pattern/fuzzy-duck-40/style.css').'?v=3', false)
+        ->assertSee(asset('pattern/rare-snake-68/style.css').'?v=3', false);
 });
 
 it('links the saved profile photo through the image fallback route', function () {

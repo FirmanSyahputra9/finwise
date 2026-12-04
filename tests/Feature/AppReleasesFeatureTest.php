@@ -10,16 +10,20 @@ use Livewire\Livewire;
 it('loads versioned release notes from the single release log file', function () {
     $releases = app(ReleaseLogRepository::class)->all();
 
-    expect($releases)->toHaveCount(1)
-        ->and($releases[0]['version'])->toBe('1.0.0')
+    expect($releases)->toHaveCount(2)
+        ->and($releases[0]['version'])->toBe('1.0.1')
         ->and($releases[0]['new'])->not->toBeEmpty()
         ->and($releases[0]['changed'])->not->toBeEmpty()
         ->and($releases[0]['removed'])->not->toBeEmpty();
 
     Livewire::actingAs(User::factory()->create())
         ->test(AppUpdates::class)
+        ->assertSee('1.0.1')
         ->assertSee('1.0.0')
         ->assertSee('Rilis Stabil finWise')
+        ->call('showRelease', '1.0.1')
+        ->assertSee('Pilihan Loader Game')
+        ->assertSee('tiga animasi loader game dan kuis')
         ->call('showRelease', '1.0.0')
         ->assertSee('Diperbarui sejak beta')
         ->assertSee('Tidak ada fitur yang dihapus');

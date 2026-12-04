@@ -687,6 +687,10 @@ html[data-theme="light"] .game-nav-item { color: rgb(14 62 62 / 76%); }
 .game-nav-item[aria-current="page"]:hover { color: var(--color-main); }
 .game-nav-item:hover { background: rgb(255 255 255 / 9%); color: #fff; }
 .game-loading-screen { position: fixed; top: 0; bottom: 0; left: 50%; width: min(100vw, 430px); z-index: 200; display: none; align-items: center; justify-content: center; overflow: hidden; transform: translateX(-50%); background: #071c22; color: #eff8f6; transition: opacity .25s ease; }
+.game-loader-variant { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; }
+html[data-game-loader-style="1"] .game-loader-variant[data-game-loader-variant="1"],
+html[data-game-loader-style="2"] .game-loader-variant[data-game-loader-variant="2"],
+html[data-game-loader-style="3"] .game-loader-variant[data-game-loader-variant="3"] { display: flex; }
 html[data-game-launch="true"], html[data-game-launch="true"] body { overflow: hidden; overscroll-behavior: none; }
 html[data-game-launch="true"] [data-game-launch-content] { visibility: hidden; }
 html[data-game-launch="true"] .game-loading-screen { display: flex; }

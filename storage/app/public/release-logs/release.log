@@ -1,5 +1,17 @@
 # finWise Release Log
 
+## [1.0.1] - 2026-12-05
+### Pilihan Loader Game
+
+#### Fitur Baru
+- Pilih satu dari tiga animasi loader game dan kuis di pengaturan Profil; pilihan tersimpan di perangkat ini.
+
+#### Diperbarui
+- Pilihan animasi loader tidak mengubah durasi atau alur pemuatan game.
+
+#### Dihapus
+- Tidak ada.
+
 ## [1.0.0] - 2026-12-04
 ### Rilis Stabil finWise
 

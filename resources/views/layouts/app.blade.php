@@ -8,7 +8,7 @@
     <script>
         (() => {
             if (window.finwiseAppearance) return;
-            const defaults = { theme: 'light', accent: 'green', textColor: 'default', font: 'poppins', size: '16', pattern: 'none', analysisChart: 'bar', disableZoom: true, gameLoaderSound: false };
+            const defaults = { theme: 'light', accent: 'green', textColor: 'default', font: 'poppins', size: '16', pattern: 'none', analysisChart: 'bar', disableZoom: true, gameLoaderSound: false, gameLoaderStyle: '1' };
             const allowed = {
                 theme: ['light', 'dark'],
                 accent: ['green', 'blue', 'pink', 'purple', 'orange', 'red'],
@@ -19,6 +19,7 @@
                 analysisChart: ['bar', 'line', 'pie'],
                 disableZoom: [true, false],
                 gameLoaderSound: [true, false],
+                gameLoaderStyle: ['1', '2', '3'],
             };
             const normalize = (value = {}) => Object.fromEntries(
                 Object.keys(defaults).map((key) => [key, allowed[key].includes(value[key]) ? value[key] : defaults[key]])
@@ -37,6 +38,7 @@
                 root.dataset.font = settings.font;
                 root.dataset.fontSize = settings.size;
                 root.dataset.pattern = settings.pattern;
+                root.dataset.gameLoaderStyle = settings.gameLoaderStyle;
                 root.dataset.disableZoom = String(settings.disableZoom);
                 root.style.touchAction = settings.disableZoom ? 'pan-x pan-y' : '';
                 const viewport = document.querySelector('meta[name="viewport"]');
@@ -66,10 +68,10 @@
                     try { apply(JSON.parse(event.newValue || '{}')); } catch (_) { apply(defaults); }
                 }
             });
-            const appearanceAttributes = ['data-theme', 'data-accent', 'data-text-color', 'data-font', 'data-font-size', 'data-pattern'];
+            const appearanceAttributes = ['data-theme', 'data-accent', 'data-text-color', 'data-font', 'data-font-size', 'data-pattern', 'data-game-loader-style'];
             new MutationObserver(() => {
                 const settings = window.finwiseAppearance.read();
-                const values = [settings.theme, settings.accent, settings.textColor, settings.font, settings.size, settings.pattern];
+                const values = [settings.theme, settings.accent, settings.textColor, settings.font, settings.size, settings.pattern, settings.gameLoaderStyle];
                 if (appearanceAttributes.some((attribute, index) => root.getAttribute(attribute) !== values[index])) apply(settings);
             }).observe(root, { attributes: true, attributeFilter: appearanceAttributes });
         })();
@@ -90,7 +92,9 @@
     <div class="app-shell relative mx-auto min-h-dvh max-w-[430px] bg-main shadow-xl">
         @if (request()->query('game_launch') === '1')
         <div id="game-loading-screen" class="game-loading-screen" style="display:flex" role="status" aria-live="polite">
-            <x-game.loader />
+            <div class="game-loader-variant" data-game-loader-variant="1"><x-game.loader /></div>
+            <div class="game-loader-variant" data-game-loader-variant="2"><x-game.loader-2 /></div>
+            <div class="game-loader-variant" data-game-loader-variant="3"><x-game.loader-3 /></div>
             <span class="sr-only">{{ __('ui.sudoku_loading') }}</span>
         </div>
         <audio id="game-loading-audio" data-src="{{ asset('games/audio/game-loader-sound.mp4') }}" preload="none" playsinline aria-hidden="true" tabindex="-1"></audio>

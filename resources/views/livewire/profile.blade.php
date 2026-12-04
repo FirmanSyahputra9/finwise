@@ -1,4 +1,4 @@
-            <div x-data="{ open: false, edit: false, security: false, help: false, appearanceGroup: null, appearance: { theme: 'light', accent: 'green', textColor: 'default', font: 'poppins', size: '16', pattern: 'none', analysisChart: 'bar', disableZoom: true, gameLoaderSound: false }, init() { this.appearance = window.finwiseAppearance.read() }, saveAppearance() { this.appearance = window.finwiseAppearance.save(this.appearance); window.dispatchEvent(new CustomEvent('app-toast', { detail: { message: @js(__('ui.saved')), type: 'success' } })) } }" x-on:profile-updated.window="edit = false" x-on:password-updated.window="security = false">
+            <div x-data="{ open: false, edit: false, security: false, help: false, appearanceGroup: null, appearance: { theme: 'light', accent: 'green', textColor: 'default', font: 'poppins', size: '16', pattern: 'none', analysisChart: 'bar', disableZoom: true, gameLoaderSound: false, gameLoaderStyle: '1' }, init() { this.appearance = window.finwiseAppearance.read() }, saveAppearance() { this.appearance = window.finwiseAppearance.save(this.appearance); window.dispatchEvent(new CustomEvent('app-toast', { detail: { message: @js(__('ui.saved')), type: 'success' } })) } }" x-on:profile-updated.window="edit = false" x-on:password-updated.window="security = false">
     <x-screen :title="__('ui.profile')">
         <x-slot:top>
             <div class="mt-6 flex justify-center" data-profile-photo-area>
@@ -156,6 +156,28 @@
                     <button type="button" role="switch" aria-label="{{ __('ui.game_loader_sound') }}" x-bind:aria-checked="appearance.gameLoaderSound.toString()" x-bind:class="appearance.gameLoaderSound ? 'bg-blue' : 'bg-dark/20'" x-on:click="appearance.gameLoaderSound = !appearance.gameLoaderSound; saveAppearance()" class="relative grid h-7 w-12 shrink-0 place-items-center rounded-full transition-colors">
                         <span x-bind:class="appearance.gameLoaderSound ? 'translate-x-5' : 'translate-x-0'" class="absolute left-1 size-5 rounded-full bg-white shadow transition-transform"></span>
                     </button>
+                </div>
+                <div class="border-t border-dark/10 py-3">
+                    <div>
+                        <p class="text-sm font-medium text-dark">{{ __('ui.game_loader_style') }}</p>
+                        <p class="mt-1 text-xs text-dark/60">{{ __('ui.game_loader_style_hint') }}</p>
+                    </div>
+                    <div class="mt-3 grid grid-cols-3 gap-2" role="group" aria-label="{{ __('ui.game_loader_style') }}">
+                        @foreach (['1', '2', '3'] as $style)
+                            <button type="button" aria-label="{{ __('ui.game_loader_style_'.$style) }}" x-bind:aria-pressed="(appearance.gameLoaderStyle || '1') === '{{ $style }}'" x-bind:class="(appearance.gameLoaderStyle || '1') === '{{ $style }}' ? 'border-blue bg-white' : 'border-dark/10 bg-white'" x-on:click="appearance.gameLoaderStyle = '{{ $style }}'; saveAppearance()" class="min-w-0 rounded-xl border p-2 text-center text-xs font-medium text-dark transition-colors">
+                                <span class="relative flex h-14 items-center justify-center overflow-hidden rounded-lg bg-slate-50">
+                                    @if ($style === '1')
+                                        <x-game.loader />
+                                    @elseif ($style === '2')
+                                        <x-game.loader-2 />
+                                    @else
+                                        <x-game.loader-3 />
+                                    @endif
+                                </span>
+                                <span class="mt-2 block truncate">{{ __('ui.game_loader_style_'.$style) }}</span>
+                            </button>
+                        @endforeach
+                    </div>
                 </div>
                     </div>
                 </details>
