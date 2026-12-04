@@ -558,26 +558,26 @@
     @endif
 
     @if ($pendingQuiz)
-        <div class="fixed inset-0 z-[60] flex items-end justify-center bg-black/50 p-4 sm:items-center" wire:keydown.escape.window="cancelQuizIntro">
-            <section role="dialog" aria-modal="true" aria-labelledby="quiz-intro-title" class="w-full max-w-[430px] space-y-4 rounded-3xl bg-white p-5 shadow-2xl" wire:click.stop>
+        <div class="fixed inset-0 z-[60] flex items-end justify-center bg-black/50 px-6 py-4 sm:items-center" wire:keydown.escape.window="cancelQuizIntro">
+            <section role="dialog" aria-modal="true" aria-labelledby="quiz-intro-title" class="mx-auto w-full max-w-[430px] space-y-4 rounded-3xl bg-white p-5 shadow-2xl" wire:click.stop>
                 <div>
                     <h2 id="quiz-intro-title" class="text-lg font-semibold">{{ __('ui.quiz_intro_title') }}</h2>
-                    <p class="mt-1 text-sm text-dark/60">{{ $pendingQuiz->title }}</p>
+                    <p class="mt-1 text-sm text-dark/75">{{ $pendingQuiz->title }}</p>
                 </div>
                 @if (filled($pendingQuiz->description))
-                    <p class="whitespace-pre-line text-sm leading-relaxed text-dark/70">{{ $pendingQuiz->description }}</p>
+                    <p class="whitespace-pre-line text-sm leading-relaxed text-dark/75">{{ $pendingQuiz->description }}</p>
                 @endif
                 <div class="grid grid-cols-2 gap-3">
-                    <div class="rounded-2xl bg-light/70 p-3">
-                        <p class="text-xs text-dark/55">{{ __('ui.quiz_question_count_label') }}</p>
+                    <div class="rounded-2xl border border-dark/10 bg-white p-3">
+                        <p class="text-xs text-dark/75">{{ __('ui.quiz_question_count_label') }}</p>
                         <p class="mt-1 font-semibold">{{ __('ui.quiz_question_count', ['count' => count($pendingQuiz->questions)]) }}</p>
                     </div>
-                    <div class="rounded-2xl bg-light/70 p-3">
-                        <p class="text-xs text-dark/55">{{ __('ui.quiz_intro_duration_label') }}</p>
+                    <div class="rounded-2xl border border-dark/10 bg-white p-3">
+                        <p class="text-xs text-dark/75">{{ __('ui.quiz_intro_duration_label') }}</p>
                         <p class="mt-1 font-semibold">{{ __('ui.quiz_intro_duration', ['minutes' => $pendingQuiz->duration_minutes]) }}</p>
                     </div>
                 </div>
-                <p class="text-xs text-dark/55">{{ __('ui.quiz_intro_timer_note') }}</p>
+                <p class="text-xs text-dark/75">{{ __('ui.quiz_intro_timer_note') }}</p>
                 <div class="flex gap-2">
                     <button type="button" wire:click="cancelQuizIntro" class="min-h-11 flex-1 rounded-xl bg-light px-4 text-sm font-semibold text-dark">{{ __('ui.cancel') }}</button>
                     <button type="button" wire:click="beginQuiz" class="btn min-h-11 flex-1">{{ __('ui.quiz_intro_start') }}</button>
@@ -587,11 +587,11 @@
     @endif
 
     @if ($showActiveTeamModal && $activeTeam)
-        <div class="fixed inset-0 z-[60] flex items-end justify-center bg-black/50 p-4 sm:items-center" wire:keydown.escape.window="closeActiveTeamModal">
-            <section role="dialog" aria-modal="true" aria-labelledby="quiz-active-team-title" class="w-full max-w-[430px] space-y-4 rounded-3xl bg-white p-5 shadow-2xl" wire:click.stop>
+        <div class="fixed inset-0 z-[60] flex items-end justify-center bg-black/50 px-6 py-4 sm:items-center" wire:keydown.escape.window="closeActiveTeamModal">
+            <section role="dialog" aria-modal="true" aria-labelledby="quiz-active-team-title" class="mx-auto w-full max-w-[430px] space-y-4 rounded-3xl bg-white p-5 shadow-2xl" wire:click.stop>
                 <div>
                     <h2 id="quiz-active-team-title" class="text-lg font-semibold">{{ __('ui.quiz_team_active_title') }}</h2>
-                    <p class="mt-2 text-sm text-dark/65">{{ __('ui.quiz_team_active_message', ['name' => $activeTeam->name]) }}</p>
+                    <p class="mt-2 text-sm text-dark/75">{{ __('ui.quiz_team_active_message', ['name' => $activeTeam->name]) }}</p>
                 </div>
                 <div class="flex gap-2">
                     <button type="button" wire:click="closeActiveTeamModal" class="grid min-h-11 min-w-0 flex-1 place-items-center rounded-xl bg-light px-4 text-center text-sm font-semibold text-dark">{{ __('ui.cancel') }}</button>

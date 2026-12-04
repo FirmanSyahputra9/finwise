@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" data-game-launch="{{ request()->query('game_launch') === '1' ? 'true' : 'false' }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -24,6 +24,11 @@
                 Object.keys(defaults).map((key) => [key, allowed[key].includes(value[key]) ? value[key] : defaults[key]])
             );
             const root = document.documentElement;
+            if (root.dataset.gameLaunch === 'true') {
+                const launchUrl = new URL(window.location.href);
+                launchUrl.searchParams.delete('game_launch');
+                window.history.replaceState(window.history.state, '', launchUrl);
+            }
             const apply = (value) => {
                 const settings = normalize(value);
                 root.dataset.theme = settings.theme;
@@ -83,7 +88,14 @@
 </head>
 <body class="bg-slate-200 font-poppins">
     <div class="app-shell relative mx-auto min-h-dvh max-w-[430px] bg-main shadow-xl">
-        {{ $slot }}
+        @if (request()->query('game_launch') === '1')
+        <div id="game-loading-screen" class="game-loading-screen" style="display:flex" role="status" aria-live="polite">
+            <x-game.loader />
+            <span class="sr-only">{{ __('ui.sudoku_loading') }}</span>
+        </div>
+        <audio id="game-loading-audio" data-src="{{ asset('games/audio/game-loader-sound.mp4') }}" preload="none" playsinline aria-hidden="true" tabindex="-1"></audio>
+        @endif
+        <div data-game-launch-content>{{ $slot }}</div>
         <livewire:deletion-undo />
         <div id="app-confirm-modal" class="fixed inset-0 z-[80] hidden items-center justify-center bg-black/50 p-5" role="presentation" aria-hidden="true" inert data-confirm-modal>
             <section class="w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl" role="alertdialog" aria-modal="true" aria-labelledby="app-confirm-title" aria-describedby="app-confirm-message">
@@ -148,6 +160,51 @@
         @endunless
     </div>
     @livewireScripts
+    @if (request()->query('game_launch') === '1')
+    <script>
+        (() => {
+            const splash = document.getElementById('game-loading-screen');
+            if (!splash) return;
+            if (document.documentElement.dataset.gameLaunch !== 'true') {
+                splash.remove();
+                document.getElementById('game-loading-audio')?.remove();
+                return;
+            }
+            splash.style.display = 'flex';
+
+            const audio = document.getElementById('game-loading-audio');
+            const soundEnabled = window.finwiseAppearance?.read?.().gameLoaderSound === true;
+            let pageReady = document.readyState === 'complete';
+            let audioDone = !audio;
+            let hidden = false;
+            const hide = () => {
+                if (hidden) return;
+                hidden = true;
+                splash.classList.add('game-loading-screen-hidden');
+                window.setTimeout(() => {
+                    splash.remove();
+                    delete document.documentElement.dataset.gameLaunch;
+                }, 250);
+            };
+            const hideWhenReady = () => { if (pageReady && audioDone) hide(); };
+            const finishTrack = () => {
+                if (audioDone) return;
+                window.setTimeout(() => { audioDone = true; hideWhenReady(); }, 3300);
+            };
+            window.setTimeout(hide, 12000);
+            if (!pageReady) window.addEventListener('load', () => { pageReady = true; hideWhenReady(); }, { once: true });
+            if (audio && soundEnabled) {
+                audio.src = audio.dataset.src;
+                audio.addEventListener('ended', () => { audioDone = true; hideWhenReady(); }, { once: true });
+                audio.addEventListener('error', finishTrack, { once: true });
+                try {
+                    const playback = audio.play();
+                    if (playback && typeof playback.catch === 'function') playback.catch(finishTrack);
+                } catch (_) { finishTrack(); }
+            } else if (audio) finishTrack();
+        })();
+    </script>
+    @endif
     <script src="{{ asset('offline.js') }}" defer data-navigate-once></script>
     @stack('scripts')
 </body>

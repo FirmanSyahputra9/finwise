@@ -1,0 +1,35 @@
+CATATAN PEMBARUAN FINWISE
+Snapshot perubahan sesi: 2026-12-04
+
+UNGGAH / GANTI DI SERVER PRODUKSI
+- resources/views/layouts/app.blade.php
+- resources/views/layouts/game.blade.php
+- resources/views/livewire/more.blade.php
+- resources/views/livewire/quiz.blade.php
+- public/build/manifest.json
+- public/build/assets/app-BNu60xSv.css
+
+SUMBER CSS
+- resources/css/app.css
+  Sertakan jika source proyek juga disimpan/diperbarui di server. Untuk aplikasi yang memakai aset build, file runtime CSS-nya adalah berkas public/build yang tercantum di atas.
+
+HAPUS DARI SERVER AGAR SESUAI DENGAN WORKSPACE
+- resources/views/analysis.blade.php
+- resources/views/app.css
+- resources/views/categories.blade.php
+- resources/views/components/budgets/⚡index.blade.php
+- resources/views/components/transactions/⚡index.blade.php
+- resources/views/components/⚡dashboard.blade.php
+- resources/views/profile.blade.php
+- resources/views/welcome.blade.php
+- public/build/assets/app-BjaHJ7aD.css
+
+TES LOKAL, TIDAK PERLU DIUNGGAH KE PRODUKSI
+- tests/Feature/MarioGameTest.php
+- tests/Feature/QuizLibraryTest.php
+- catatan.log (daftar ini untuk referensi deploy)
+
+PERUBAHAN LOKAL LAIN YANG PERLU DITINJAU SEBELUM DEPLOY
+- loader-game.html berstatus terhapus di Git, tetapi penghapusannya bukan bagian dari perubahan fitur pada sesi ini. Pastikan penghapusan ini memang diinginkan sebelum menerapkannya ke server.
+
+Catatan: manifest Vite harus diunggah bersama aset CSS dengan hash yang dirujuknya. Jika nama aset hasil build berubah, gunakan nama terbaru dari public/build/manifest.json.

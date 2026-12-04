@@ -7,8 +7,9 @@
                 if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || this.launchCard) return;
                 event.preventDefault();
                 this.launchCard = { name: link.dataset.gameName, icon: link.dataset.gameIcon };
-                try { sessionStorage.setItem('finwise-game-launch', new URL(link.href).pathname); } catch (_) {}
-                window.setTimeout(() => window.location.assign(link.href), 700);
+                const destination = new URL(link.href);
+                destination.searchParams.set('game_launch', '1');
+                window.setTimeout(() => window.location.assign(destination), 700);
             }
         }">
         <section>
@@ -16,7 +17,7 @@
             <div class="grid grid-cols-2 gap-3">
                 <a href="{{ route('sudoku') }}" data-game-name="{{ __('ui.sudoku') }}" data-game-icon="sudoku" x-on:click="launchGame($event)" class="card-3d flex items-center gap-3 rounded-2xl bg-white p-4 text-sm font-medium text-dark"><x-icon name="sudoku" class="size-5 shrink-0 text-nav" />{{ __('ui.sudoku') }}</a>
                 <a href="{{ route('mario') }}" data-game-name="{{ __('ui.mario_game') }}" data-game-icon="mario" x-on:click="launchGame($event)" class="card-3d flex min-w-0 items-center gap-2 rounded-2xl bg-white p-4 text-sm font-medium text-dark"><img src="{{ asset('games/super-mario/images/icon.png') }}" alt="" class="size-6 shrink-0 rounded-md object-contain"><span class="min-w-0 truncate whitespace-nowrap">{{ __('ui.mario_game') }}</span></a>
-                <a href="{{ route('quiz') }}" wire:navigate class="card-3d flex items-center gap-3 rounded-2xl bg-white p-4 text-sm font-medium text-dark"><x-icon name="quiz" class="size-6 shrink-0" />{{ __('ui.quiz') }}</a>
+                <a href="{{ route('quiz') }}" data-game-name="{{ __('ui.quiz') }}" data-game-icon="quiz" x-on:click="launchGame($event)" class="card-3d flex items-center gap-3 rounded-2xl bg-white p-4 text-sm font-medium text-dark"><x-icon name="quiz" class="size-6 shrink-0" />{{ __('ui.quiz') }}</a>
             </div>
         </section>
         <section>
@@ -45,6 +46,7 @@
             <div class="flex flex-col items-center text-center" x-transition.scale.duration.200ms>
                 <div x-show="launchCard && launchCard.icon === 'sudoku'" class="grid size-24 place-items-center rounded-[1.75rem] bg-mint text-dark shadow-xl shadow-black/20"><x-icon name="sudoku" class="size-12" /></div>
                 <div x-show="launchCard && launchCard.icon === 'mario'" class="size-24 overflow-hidden rounded-[1.75rem] bg-mint shadow-xl shadow-black/20"><img src="{{ asset('games/super-mario/images/icon.png') }}" alt="" class="size-full object-cover"></div>
+                <div x-show="launchCard && launchCard.icon === 'quiz'" class="grid size-24 place-items-center rounded-[1.75rem] bg-mint text-dark shadow-xl shadow-black/20"><x-icon name="quiz" class="size-12" /></div>
                 <p class="mt-5 text-xl font-semibold tracking-wide" x-text="launchCard ? launchCard.name : ''"></p>
             </div>
         </div>

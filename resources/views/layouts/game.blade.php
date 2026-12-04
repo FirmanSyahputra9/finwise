@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" data-game-launch="{{ request()->query('game_launch') === '1' ? 'true' : 'false' }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -23,11 +23,11 @@
                 Object.keys(defaults).map((key) => [key, allowed[key].includes(value[key]) ? value[key] : defaults[key]])
             );
             const root = document.documentElement;
-            try {
-                const launchPath = sessionStorage.getItem('finwise-game-launch');
-                sessionStorage.removeItem('finwise-game-launch');
-                if (launchPath === window.location.pathname) root.dataset.gameLaunch = 'true';
-            } catch (_) {}
+            if (root.dataset.gameLaunch === 'true') {
+                const launchUrl = new URL(window.location.href);
+                launchUrl.searchParams.delete('game_launch');
+                window.history.replaceState(window.history.state, '', launchUrl);
+            }
             const apply = (value) => {
                 const settings = normalize(value);
                 root.dataset.theme = settings.theme;
@@ -82,13 +82,13 @@
 </head>
 <body class="min-h-dvh bg-slate-200 font-poppins">
     <div class="app-shell relative mx-auto min-h-dvh max-w-[430px] bg-main shadow-xl">
-    <div id="game-loading-screen" class="game-loading-screen" role="status" aria-live="polite">
+    <div id="game-loading-screen" class="game-loading-screen" style="display:{{ request()->query('game_launch') === '1' ? 'flex' : 'none' }}" role="status" aria-live="polite">
         <x-game.loader />
         <span class="sr-only">{{ __('ui.sudoku_loading') }}</span>
     </div>
     <audio id="game-loading-audio" data-src="{{ asset('games/audio/game-loader-sound.mp4') }}" preload="none" playsinline aria-hidden="true" tabindex="-1"></audio>
 
-    {{ $slot }}
+    <div data-game-launch-content>{{ $slot }}</div>
 
     <div id="app-confirm-modal" class="fixed inset-0 z-[120] hidden items-center justify-center bg-black/60 p-5" role="presentation" aria-hidden="true" inert data-confirm-modal>
         <section class="w-full max-w-sm rounded-3xl bg-white p-6 text-dark shadow-2xl" role="alertdialog" aria-modal="true" aria-labelledby="app-confirm-title" aria-describedby="app-confirm-message">
@@ -114,6 +114,7 @@
                 document.getElementById('game-loading-audio')?.remove();
                 return;
             }
+            splash.style.display = 'flex';
 
             const audio = document.getElementById('game-loading-audio');
             const appearance = window.finwiseAppearance?.read?.() ?? {};

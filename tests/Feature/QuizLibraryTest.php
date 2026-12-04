@@ -7,6 +7,29 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 
+it('shows the launch loader for the quiz page while keeping launch selection in More', function () {
+    $this->actingAs(User::factory()->create());
+
+    $this->get(route('more'))
+        ->assertOk()
+        ->assertSee('data-game-icon="quiz"', false)
+        ->assertSee("searchParams.set('game_launch', '1')", false)
+        ->assertSee('launchCard.icon === \'quiz\'', false);
+
+    $this->get(route('quiz'))
+        ->assertOk()
+        ->assertSee('data-game-launch="false"', false)
+        ->assertDontSee('id="game-loading-screen"', false);
+
+    $this->get(route('quiz', ['game_launch' => '1']))
+        ->assertOk()
+        ->assertSee('data-game-launch="true"', false)
+        ->assertSee('id="game-loading-screen" class="game-loading-screen" style="display:flex"', false)
+        ->assertSee('data-game-launch-content', false)
+        ->assertSee("dataset.gameLaunch !== 'true'", false)
+        ->assertSee('class="game-loader"', false);
+});
+
 it('lists quizzes from all users with pagination in the quiz library', function () {
     $owner = User::factory()->create();
     $viewer = User::factory()->create();
@@ -329,6 +352,10 @@ it('preserves question line breaks when saving and displays them in a quiz', fun
         ->assertSee($description)
         ->assertSee(__('ui.quiz_question_count', ['count' => 1]))
         ->assertSee(__('ui.quiz_intro_duration', ['minutes' => 30]))
+        ->assertSee('px-6 py-4 sm:items-center', false)
+        ->assertSee('mx-auto w-full max-w-[430px] space-y-4 rounded-3xl bg-white p-5 shadow-2xl', false)
+        ->assertSee('border border-dark/10 bg-white p-3', false)
+        ->assertSee('text-dark/75', false)
         ->assertDontSee($prompt);
 
     expect(DB::table('quiz_participants')->where('quiz_id', $quiz->id)->where('user_id', $user->id)->count())->toBe(0);
@@ -380,6 +407,9 @@ it('centers both actions in the active team modal', function () {
     Livewire::actingAs($user)->test(QuizLibrary::class)
         ->call('openQuizTeams', $quiz->id)
         ->assertSee(__('ui.quiz_team_active_title'))
+        ->assertSee('px-6 py-4 sm:items-center', false)
+        ->assertSee('mx-auto w-full max-w-[430px] space-y-4 rounded-3xl bg-white p-5 shadow-2xl', false)
+        ->assertSee('text-dark/75', false)
         ->assertSee(__('ui.quiz_team_active_banner'))
         ->assertSee('Tim aktif')
         ->assertSee(__('ui.quiz_team_enter'))
