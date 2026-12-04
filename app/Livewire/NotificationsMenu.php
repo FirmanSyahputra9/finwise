@@ -37,7 +37,7 @@ class NotificationsMenu extends Component
         $releaseId = (int) ($notification->data['release_id'] ?? 0);
         $release = AppRelease::query()->whereNotNull('published_at')->findOrFail($releaseId);
         $notification->markAsRead();
-        $this->redirectRoute('updates', ['release' => $release->id], navigate: true);
+        $this->redirectRoute('updates', ['release' => $release->version], navigate: true);
     }
 
     public function markAllRead(): void

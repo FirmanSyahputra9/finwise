@@ -7,7 +7,6 @@ use App\Http\Controllers\OfflineTransactionSyncController;
 use App\Http\Controllers\ProfilePhotoController;
 use App\Http\Controllers\PushSubscriptionController;
 use App\Http\Controllers\QuizPdfImportController;
-use App\Livewire\Admin\AppReleases;
 use App\Livewire\Admin\Database as AdminDatabase;
 use App\Livewire\Admin\Users as AdminUsers;
 use App\Livewire\Analysis;
@@ -65,7 +64,6 @@ Route::middleware('auth')->group(function () {
     Route::get('/updates', AppUpdates::class)->name('updates');
     Route::get('/admin/users', AdminUsers::class)->name('admin.users');
     Route::get('/admin/database', AdminDatabase::class)->name('admin.database');
-    Route::get('/admin/updates', AppReleases::class)->name('admin.updates');
     Route::get('/chat', Chat::class)->name('chat');
     Route::get('/chat/{type}/{id}', Chat::class)->whereIn('type', ['direct', 'group'])->whereUuid('id')->name('chat.conversation');
     Route::get('/chat/attachments/{uuid}', ChatAttachmentController::class)->whereUuid('uuid')->name('chat.attachment');

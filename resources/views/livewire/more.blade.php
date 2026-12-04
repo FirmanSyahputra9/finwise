@@ -37,7 +37,6 @@
                 @if (auth()->id() === 1)
                     <a href="{{ route('admin.users') }}" wire:navigate class="card-3d flex items-center gap-3 rounded-2xl bg-white p-4 text-sm font-medium text-dark"><x-icon name="users" class="size-5 shrink-0 text-nav" />{{ __('ui.admin_management_short') }}</a>
                     <a href="{{ route('admin.database') }}" wire:navigate class="card-3d flex items-center gap-3 rounded-2xl bg-white p-4 text-sm font-medium text-dark"><x-icon name="database" class="size-5 shrink-0 text-nav" />{{ __('ui.admin_db_title') }}</a>
-                    <a href="{{ route('admin.updates') }}" wire:navigate class="card-3d flex items-center gap-3 rounded-2xl bg-white p-4 text-sm font-medium text-dark"><x-icon name="inbox" class="size-5 shrink-0 text-nav" />{{ __('ui.app_releases_admin_title') }}</a>
                 @endif
             </div>
         </section>

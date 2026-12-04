@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'app_release_features' => "\u{6A5F}\u{80FD}", 'app_release_updated_since_beta' => "\u{30D9}\u{30FC}\u{30BF}\u{7248}\u{304B}\u{3089}\u{306E}\u{66F4}\u{65B0}",
     'quiz' => 'クイズ',
     'quiz_title' => 'クイズ',
     'quiz_subtitle' => 'クイズを作成し、他のユーザーのクイズに挑戦して順位を確認できます。',

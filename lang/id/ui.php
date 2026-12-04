@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'app_release_features' => 'Fitur', 'app_release_updated_since_beta' => 'Diperbarui sejak beta',
     'quiz' => 'Kuis',
     'quiz_title' => 'Kuis',
     'quiz_subtitle' => 'Buat kuis sendiri, mainkan kuis pengguna lain, dan lihat peringkatmu.',

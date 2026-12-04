@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'app_release_features' => 'Features', 'app_release_updated_since_beta' => 'Updated since beta',
     'quiz' => 'Quiz',
     'quiz_title' => 'Quiz',
     'quiz_subtitle' => 'Create quizzes, play quizzes made by others, and see your rank.',

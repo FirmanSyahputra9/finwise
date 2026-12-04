@@ -1,0 +1,37 @@
+# finWise Release Log
+
+## [1.0.0] - 2026-12-04
+### Rilis Stabil finWise
+
+#### Fitur
+- Akun pengguna dengan pendaftaran, masuk, profil, dan pengaturan bahasa Indonesia, Inggris, serta Jepang.
+- Catat pemasukan, pengeluaran, dan transfer antarakun; cari transaksi dan saring riwayat berdasarkan periode dan kategori.
+- Kelola akun keuangan, kategori, anggaran bulanan, target simpanan, ringkasan saldo, dan analisis arus uang.
+- Baca analisis melalui grafik tren dan komposisi kategori; pilih jenis grafik dan tampilan sesuai preferensi.
+- Pulihkan data finansial yang dihapus dari trash selama masa pemulihan tiga hari.
+- Gunakan PWA dan snapshot offline untuk membaca data terakhir serta mencatat transaksi baru yang disinkronkan dengan aman saat online.
+- Buat, cari, impor, dan mainkan kuis solo; atur deskripsi dan durasi, lihat hasil, serta ikuti peringkat kuis dan global.
+- Impor soal kuis dari teks atau lapisan teks PDF, periksa hasilnya, dan pilih halaman yang akan diproses.
+- Mainkan kuis tim dengan undangan kontak, jawaban sementara dan final, sinkronisasi sesi, serta peringkat tim.
+- Mainkan Sudoku 9x9 dalam empat tingkat kesulitan, gunakan tutorial interaktif, lanjutkan game, dan kumpulkan skor hanya setelah selesai.
+- Mainkan Super Mario dan lihat peringkat skor terbaik atau total skor.
+- Hubungkan akun untuk memakai chat pribadi dan grup dengan foto privat, stiker, status baca, retensi pesan, dan panggilan suara.
+- Terima notifikasi dalam aplikasi dan Web Push untuk aktivitas yang didukung.
+- Atur tema, aksen, font, ukuran teks, pola, visibilitas saldo, grafik, bahasa, dan suara loader game.
+- Gunakan akses cepat Beranda dan halaman Lainnya untuk membuka fitur tambahan.
+- Admin dapat mengelola pengguna, melihat aktivitas sesi, mengakhiri sesi lain, mengatur maintenance, dan menjelajahi data SQLite dengan batasan keamanan.
+- Baca riwayat pembaruan aplikasi dari satu berkas release log yang dipisah berdasarkan header versi.
+
+#### Diperbarui sejak beta
+- Panel SQLite menyediakan pencarian serta aksi tambah, ubah, dan hapus baris yang diizinkan sesuai relasi tabel.
+- Manajemen admin dilengkapi pengelolaan akun, daftar pengguna aktif, dan aksi mengakhiri sesi lain sebelum maintenance.
+- Waktu Sudoku berhenti saat kembali ke beranda dan berlanjut dari durasi tersimpan; game Mario jeda saat tab disembunyikan.
+- Data game Sudoku yang belum selesai tidak lagi menumpuk saat game baru dimulai; skor tetap hanya berasal dari game selesai.
+- Kuis tim, undangan, notifikasi, dan peringkat diselaraskan dengan status anggota serta sesi di server.
+- Pagination kuis dinormalkan agar nomor halaman tidak melewati hasil terakhir.
+- Sinkronisasi transaksi offline memeriksa kepemilikan, validasi transaksi, dan idempotensi di server.
+- Penghapusan data finansial memakai trash dan pemeriksaan kepemilikan sebelum pemulihan atau penghapusan permanen.
+- Catatan rilis kini dibaca langsung dari berkas ini, sehingga versi berikutnya dapat ditambahkan sebagai bagian baru.
+
+#### Dihapus
+- Tidak ada fitur yang dihapus pada transisi dari beta ke versi 1.0.0.

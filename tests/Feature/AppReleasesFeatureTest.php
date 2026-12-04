@@ -1,66 +1,60 @@
 <?php
 
-use App\Livewire\Admin\AppReleases;
 use App\Livewire\AppUpdates;
 use App\Livewire\NotificationsMenu;
 use App\Models\AppRelease;
 use App\Models\User;
-use Illuminate\Support\Facades\DB;
+use App\Support\ReleaseLogRepository;
 use Livewire\Livewire;
 
-it('lets only admin id one publish multilingual release notes and notifies every user', function () {
-    $admin = User::factory()->create(['id' => 1]);
-    $user = User::factory()->create(['id' => 2]);
+it('loads versioned release notes from the single release log file', function () {
+    $releases = app(ReleaseLogRepository::class)->all();
 
-    Livewire::actingAs($user)->test(AppReleases::class)->assertForbidden();
+    expect($releases)->toHaveCount(1)
+        ->and($releases[0]['version'])->toBe('1.0.0')
+        ->and($releases[0]['new'])->not->toBeEmpty()
+        ->and($releases[0]['changed'])->not->toBeEmpty()
+        ->and($releases[0]['removed'])->not->toBeEmpty();
 
-    Livewire::actingAs($admin)
-        ->test(AppReleases::class)
-        ->call('create')
-        ->set('version', '2.4.0')
-        ->set('title', 'Pembaruan kuis')
-        ->set('features.id.new', "Banner pembaruan\nCatatan rilis")
-        ->set('features.en.new', 'Update banner')
-        ->set('features.ja.changed', 'クイズを改善')
-        ->call('save')
-        ->assertHasNoErrors()
-        ->assertSee(__('ui.app_release_published'));
-
-    $release = AppRelease::query()->where('version', '2.4.0')->firstOrFail();
-    expect($release->new_features['id'])->toBe(['Banner pembaruan', 'Catatan rilis'])
-        ->and($release->new_features['en'])->toBe(['Update banner'])
-        ->and($release->changed_features['ja'])->toBe(['クイズを改善'])
-        ->and(DB::table('notifications')->where('notifiable_id', $admin->id)->whereJsonContains('data->release_id', $release->id)->exists())->toBeTrue()
-        ->and(DB::table('notifications')->where('notifiable_id', $user->id)->whereJsonContains('data->release_id', $release->id)->exists())->toBeTrue();
+    Livewire::actingAs(User::factory()->create())
+        ->test(AppUpdates::class)
+        ->assertSee('1.0.0')
+        ->assertSee('Rilis Stabil finWise')
+        ->call('showRelease', '1.0.0')
+        ->assertSee('Diperbarui sejak beta')
+        ->assertSee('Tidak ada fitur yang dihapus');
 });
 
-it('shows localized release notes and opens them from a notification', function () {
+it('rejects release versions that are absent from the release log', function () {
+    Livewire::actingAs(User::factory()->create())
+        ->test(AppUpdates::class)
+        ->call('showRelease', '9.9.9')
+        ->assertNotFound();
+});
+
+it('opens a logged release from an existing release notification', function () {
     $user = User::factory()->create();
     $release = AppRelease::query()->create([
-        'version' => '2.5.0',
-        'title' => 'Pembaruan profil',
-        'new_features' => ['id' => ['Foto baru'], 'en' => ['New photos'], 'ja' => ['新しい写真']],
-        'changed_features' => ['id' => [], 'en' => [], 'ja' => []],
-        'removed_features' => ['id' => ['Tema lama'], 'en' => ['Old theme'], 'ja' => ['旧テーマ']],
+        'version' => '1.0.0',
+        'title' => 'Rilis Stabil finWise',
         'published_at' => now(),
     ]);
     $notification = $user->notifications()->create([
         'id' => (string) str()->uuid(),
         'type' => 'app_release',
-        'data' => ['type' => 'app_release', 'title_key' => 'app_release_notification_title', 'message_key' => 'app_release_notification_message', 'message_params' => ['version' => $release->version], 'release_id' => $release->id],
+        'data' => [
+            'type' => 'app_release',
+            'title_key' => 'app_release_notification_title',
+            'message_key' => 'app_release_notification_message',
+            'message_params' => ['version' => $release->version],
+            'release_id' => $release->id,
+        ],
     ]);
-
-    app()->setLocale('en');
-    Livewire::actingAs($user)
-        ->test(AppUpdates::class)
-        ->set('releaseId', $release->id)
-        ->assertSee('New photos')
-        ->assertSee('Old theme');
 
     Livewire::actingAs($user)
         ->test(NotificationsMenu::class)
         ->call('openAppRelease', $notification->id)
-        ->assertRedirect(route('updates', ['release' => $release->id]));
+        ->assertRedirect(route('updates', ['release' => '1.0.0']));
 
     expect($notification->fresh()->read_at)->not->toBeNull();
 });
