@@ -10,3 +10,15 @@ it('shows the custom quiz icon on the more page', function () {
         ->assertSee('viewBox="0 0 240 240"', false)
         ->assertSee('fill="#534AB7"', false);
 });
+
+it('shows a localized exit to More on feature pages opened from More', function () {
+    $this->actingAs(User::factory()->create());
+
+    foreach (['categories', 'quiz', 'chat', 'updates'] as $route) {
+        $this->get(route($route))
+            ->assertOk()
+            ->assertSee('href="'.route('more').'"', false)
+            ->assertSee('aria-label="'.__('ui.sudoku_exit_app').'"', false)
+            ->assertSeeInOrder(['aria-label="'.__('ui.sudoku_exit_app').'"', '<h1']);
+    }
+});

@@ -198,6 +198,12 @@ class Sudoku extends Component
         $this->notice = '';
     }
 
+    public function exitToMore(): void
+    {
+        $this->pauseGameTimer();
+        $this->redirectRoute('more', navigate: true);
+    }
+
     public function resumeGame(): void
     {
         $game = $this->currentGame();

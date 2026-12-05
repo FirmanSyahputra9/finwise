@@ -65,6 +65,14 @@ it('shows the Sudoku exit button that opens More', function () {
         ->assertSee('aria-label="'.__('ui.sudoku_exit_app').'"', false);
 });
 
+it('keeps Sudoku internal navigation while hiding the exit button outside its home screen', function () {
+    Livewire::actingAs(User::factory()->create())->test(Sudoku::class)
+        ->call('startGame', 'easy')
+        ->assertSee('wire:click="goHome"', false)
+        ->assertDontSee('wire:click="exitToMore"', false)
+        ->assertDontSee('href="'.route('more').'"', false);
+});
+
 it('pauses Sudoku elapsed time when leaving and resumes from the saved duration', function () {
     $player = User::factory()->create();
     $now = now();

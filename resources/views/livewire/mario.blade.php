@@ -74,9 +74,6 @@
                 @endif
             </nav>
     @else
-        <a href="{{ route('more') }}" aria-label="{{ __('ui.sudoku_back_home') }}" class="mario-back absolute z-[110] grid size-10 place-items-center rounded-full bg-black/60 text-white ring-1 ring-white/25">
-            <x-icon name="back" class="size-5" />
-        </a>
         <div wire:ignore class="absolute inset-0">
             <canvas aria-label="{{ __('ui.mario_game') }}"></canvas>
             <div id="container" aria-live="polite">

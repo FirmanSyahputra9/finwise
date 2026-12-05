@@ -117,6 +117,7 @@ it('lists the Mario game in More and opens it inside the game layout', function 
     Livewire::test(Mario::class)
         ->call('startGame')
         ->assertSet('gameStarted', true)
+        ->assertDontSee('href="'.route('more').'"', false)
         ->assertSee('<canvas', false)
         ->assertSee('id="score-value"', false)
         ->assertSee('id="audio-icon"', false)

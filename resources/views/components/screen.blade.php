@@ -5,11 +5,16 @@
             {{ $header }}
         @elseif ($title)
             <div data-screen-title class="relative flex min-h-8 items-center justify-between gap-3">
-                <div class="min-w-0 text-left">
-                    <h1 class="truncate text-lg font-semibold leading-tight text-white">{{ $title }}</h1>
-                    @if ($subtitle)
-                        <p class="truncate font-spartan text-sm text-white/80">{{ $subtitle }}</p>
+                <div class="flex min-w-0 items-center gap-3 text-left">
+                    @if (request()->routeIs('categories', 'quiz', 'chat', 'updates', 'admin.users', 'admin.database'))
+                        <x-exit-to-more />
                     @endif
+                    <div class="min-w-0">
+                        <h1 class="truncate text-lg font-semibold leading-tight text-white">{{ $title }}</h1>
+                        @if ($subtitle)
+                            <p class="truncate font-spartan text-sm text-white/80">{{ $subtitle }}</p>
+                        @endif
+                    </div>
                 </div>
                 <div class="flex shrink-0 items-center gap-2">
                     <x-balance-visibility-toggle />
