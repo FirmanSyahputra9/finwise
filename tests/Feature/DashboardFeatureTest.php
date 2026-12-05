@@ -1,8 +1,8 @@
 <?php
 
 use App\Livewire\Dashboard;
-use App\Models\Budget;
 use App\Models\Account;
+use App\Models\Budget;
 use App\Models\Category;
 use App\Models\Transaction;
 use App\Models\User;
@@ -46,6 +46,7 @@ it('embeds an owner-scoped finance snapshot for offline use', function () {
 
     $this->get(route('dashboard'))
         ->assertOk()
+        ->assertSee(asset('app/sound/mascot/cat001.mp3'), false)
         ->assertSee('"name":"Dompet offline"', false)
         ->assertDontSee('"name":"Rahasia orang lain"', false)
         ->assertSee('"summary"', false);

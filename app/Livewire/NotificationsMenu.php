@@ -12,11 +12,32 @@ use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 class NotificationsMenu extends Component
 {
     public bool $open = false;
+
+    /** @var array<int, string> */
+    #[Locked]
+    public array $seenNotificationIds = [];
+
+    public function mount(): void
+    {
+        $this->seenNotificationIds = auth()->user()->notifications()->latest()->limit(8)->pluck('id')->all();
+    }
+
+    public function pollNotifications(): void
+    {
+        $latestNotificationIds = auth()->user()->notifications()->latest()->limit(8)->pluck('id')->all();
+        $hasNewNotification = array_diff($latestNotificationIds, $this->seenNotificationIds) !== [];
+        $this->seenNotificationIds = $latestNotificationIds;
+
+        if ($hasNewNotification) {
+            $this->dispatch('notification-arrived');
+        }
+    }
 
     public function toggleOpen(): void
     {

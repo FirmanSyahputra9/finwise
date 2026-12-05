@@ -23,7 +23,7 @@
     </x-slot:header>
     <x-slot:top>
         <div class="relative min-h-[320px] px-5 pb-12 pt-24">
-            <svg id="dashboard-cat" data-sound="{{ asset('storage/sound/cat/cat001.mp3') }}" viewBox="0 0 240 220" role="button" tabindex="0" aria-label="Ajak kucing bermain" title="Gerakkan pointer untuk mengarahkan matanya, klik untuk bermain" class="absolute -top-1 right-5 z-10 h-36 w-auto cursor-pointer touch-manipulation sm:right-10 sm:h-40">
+            <svg id="dashboard-cat" data-sound="{{ asset('app/sound/mascot/cat001.mp3') }}" viewBox="0 0 240 220" role="button" tabindex="0" aria-label="Ajak kucing bermain" title="Gerakkan pointer untuk mengarahkan matanya, klik untuk bermain" class="absolute -top-1 right-5 z-10 h-36 w-auto cursor-pointer touch-manipulation sm:right-10 sm:h-40">
                 <defs>
                     <radialGradient id="dashboard-fur" cx="34%" cy="24%" r="78%"><stop offset="0%" stop-color="var(--cat-highlight)" /><stop offset="58%" stop-color="var(--cat-coat)" /><stop offset="100%" stop-color="var(--cat-shadow)" /></radialGradient>
                     <linearGradient id="dashboard-tail" x1="0" y1="0" x2="1" y2="1"><stop stop-color="var(--cat-highlight)" /><stop offset="100%" stop-color="var(--cat-shadow)" /></linearGradient>

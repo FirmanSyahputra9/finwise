@@ -23,7 +23,17 @@ it('refreshes notification updates on a regular polling interval', function () {
     $this->actingAs(User::factory()->create());
 
     Livewire::test(NotificationsMenu::class)
-        ->assertSee('wire:poll.5s', false);
+        ->assertSee('wire:poll.5s="pollNotifications"', false)
+        ->assertSee(asset('app/sound/notifications/notification.mp3'), false);
+});
+
+it('plays the local sound when a new notification arrives during polling', function () {
+    $user = User::factory()->create();
+    $this->actingAs($user);
+    $menu = Livewire::test(NotificationsMenu::class);
+    $user->notify(new FinanceActivityNotification(['title_key' => 'notification_saved', 'message' => 'Baru masuk']));
+
+    $menu->call('pollNotifications')->assertDispatched('notification-arrived');
 });
 
 it('loads the latest notifications when the global menu is opened', function () {
