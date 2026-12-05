@@ -11,6 +11,7 @@
 
 #### Diperbarui
 - Pilihan animasi loader tidak mengubah durasi atau alur pemuatan game.
+- Ikon game dan kuis tetap terlihat di atas bar saat loader Progres berjalan.
 - Hasil kuis menampilkan judul, skor, ketepatan, waktu pengerjaan, dan batas waktu.
 - Tombol aksi saat mengerjakan kuis memakai tinggi dan padding yang konsisten.
 

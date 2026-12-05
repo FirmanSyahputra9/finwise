@@ -97,7 +97,7 @@
 <body class="min-h-dvh bg-slate-200 font-poppins">
     <div class="app-shell relative mx-auto min-h-dvh max-w-[430px] bg-main shadow-xl">
     <div id="game-loading-screen" class="game-loading-screen" style="display:{{ request()->query('game_launch') === '1' ? 'flex' : 'none' }}" role="status" aria-live="polite">
-        @if (request()->query('game_launch') === '1' && in_array(request()->query('game_icon'), ['mario', 'sudoku', 'quiz'], true) && in_array(request()->query('game_loader_style'), ['2', '3'], true))
+        @if (request()->query('game_launch') === '1' && in_array(request()->query('game_icon'), ['mario', 'sudoku', 'quiz'], true))
         <div class="game-loading-launch-icon" aria-hidden="true">
             @if (request()->query('game_icon') === 'mario')
                 <div class="game-launch-icon-tile"><img src="{{ asset('games/super-mario/images/icon.png') }}" alt=""></div>

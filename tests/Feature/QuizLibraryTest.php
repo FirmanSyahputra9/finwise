@@ -44,6 +44,11 @@ it('shows the launch loader for the quiz page while keeping launch selection in 
         ->assertDontSee('window.setTimeout(hide, 12000)', false)
         ->assertSee("dataset.gameLaunch !== 'true'", false)
         ->assertSee('class="game-loader-1-progress"', false);
+
+    $this->get(route('quiz', ['game_launch' => '1', 'game_icon' => 'quiz', 'game_loader_style' => '1']))
+        ->assertOk()
+        ->assertSee('class="game-loading-launch-icon"', false)
+        ->assertSee('data-game-loader-variant="1"', false);
 });
 
 it('lists quizzes from all users with pagination in the quiz library', function () {

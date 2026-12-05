@@ -73,6 +73,9 @@ it('lists the Mario game in More and opens it inside the game layout', function 
         ->toContain('animation-iteration-count: 1 !important; animation-fill-mode: forwards !important;')
         ->toContain('.game-loader-classic-hold .game-loader-variant[data-game-loader-variant="3"] .record')
         ->toContain('.game-loader-progress-complete .game-loader-1-bar')
+        ->toContain('game-loading-progress-icon-arrive 650ms')
+        ->toContain('--game-loading-icon-target-top: calc(50% - 68px)')
+        ->toContain('z-index: 10; width: 48px; height: 48px; visibility: visible; opacity: 1;')
         ->toContain('background: var(--color-mint); color: var(--color-ink);')
         ->toContain('.game-launch-icon-tile { width: 100%; height: 100%; overflow: hidden; border-radius: 14px; background: var(--color-mint); color: var(--color-ink); }')
         ->toContain('game-loading-launch-icon-arrive')
@@ -87,6 +90,12 @@ it('lists the Mario game in More and opens it inside the game layout', function 
         ->assertSee('hideWhenReady()', false)
         ->assertDontSee('window.setTimeout(hide, 12000)', false)
         ->assertSee("searchParams.delete('game_icon')", false);
+
+    $this->get(route('mario', ['game_launch' => '1', 'game_icon' => 'mario', 'game_loader_style' => '1']))
+        ->assertOk()
+        ->assertSee('class="game-loading-launch-icon"', false)
+        ->assertSee('data-game-loader-variant="1"', false)
+        ->assertSee('data-src-progress=', false);
 
     expect(file_get_contents(resource_path('views/components/game/loader-2.blade.php')))
         ->toContain('var(--color-main)')
