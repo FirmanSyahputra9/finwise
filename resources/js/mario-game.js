@@ -402,16 +402,22 @@ let boolrightrun = true;
 let boolleftrun = true;
 document.onkeydown = (e) => {
     if (gamePaused) return;
-    
+
     e = e || window.event;
-    if (e.key === 'ArrowUp') {
+    const isJumpKey = e.key === 'ArrowUp' || e.code === 'KeyW';
+    const isLeftKey = e.key === 'ArrowLeft' || e.code === 'KeyA';
+    const isRightKey = e.key === 'ArrowRight' || e.code === 'KeyD';
+
+    if (isJumpKey) {
+        e.preventDefault();
         if (booljump) {
             object.velocity.y = -15;
             booljump = false;
             jumpSound.currentTime = 0;
             jumpSound.play();
         }
-    } else if (e.key === 'ArrowLeft') {
+    } else if (isLeftKey) {
+        e.preventDefault();
         if (boolleftrun) {
             object.frame = { x: 0, start: 0, end: 3 }
             boolleftrun = false;
@@ -419,7 +425,8 @@ document.onkeydown = (e) => {
         object.charimg.src = `${assetBase}/images/runleft.png`;
         keys.left.pressed = true;
 
-    } else if (e.key === 'ArrowRight') {
+    } else if (isRightKey) {
+        e.preventDefault();
         object.charimg.src = `${assetBase}/images/runright.png`;
         if (boolrightrun) {
             object.frame = { x: 0, start: 0, end: 3 }
@@ -431,17 +438,21 @@ document.onkeydown = (e) => {
 
 document.onkeyup = (e) => {
     if (gamePaused) return;
-    
+
     e = e || window.event;
-    if (e.key === 'ArrowUp') {
+    const isJumpKey = e.key === 'ArrowUp' || e.code === 'KeyW';
+    const isLeftKey = e.key === 'ArrowLeft' || e.code === 'KeyA';
+    const isRightKey = e.key === 'ArrowRight' || e.code === 'KeyD';
+
+    if (isJumpKey) {
         object.velocity.y = 0;
-    } else if (e.key === 'ArrowLeft') {
+    } else if (isLeftKey) {
         object.velocity.x = 0;
         object.charimg.src = `${assetBase}/images/standleft.png`;
         object.frame = { x: 0, start: 0, end: 1 }
         boolleftrun = true;
         keys.left.pressed = false;
-    } else if (e.key === 'ArrowRight') {
+    } else if (isRightKey) {
         object.velocity.x = 0;
         object.charimg.src = `${assetBase}/images/standright.png`;
         object.frame = { x: 0, start: 0, end: 1 }

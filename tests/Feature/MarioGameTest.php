@@ -124,6 +124,18 @@ it('lists the Mario game in More and opens it inside the game layout', function 
         ->assertDispatched('mario-game-started');
 });
 
+it('supports WASD as aliases for Mario movement and jump keys', function () {
+    $source = file_get_contents(resource_path('js/mario-game.js'));
+
+    expect($source)
+        ->toContain("e.code === 'KeyW'")
+        ->toContain("e.code === 'KeyA'")
+        ->toContain("e.code === 'KeyD'")
+        ->toContain("e.key === 'ArrowUp'")
+        ->toContain("e.key === 'ArrowLeft'")
+        ->toContain("e.key === 'ArrowRight'");
+});
+
 it('records completed scores and displays the Mario leaderboard', function () {
     $player = User::factory()->create(['name' => 'Pemain Mario']);
 
