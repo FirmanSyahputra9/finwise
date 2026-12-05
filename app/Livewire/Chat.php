@@ -7,6 +7,7 @@ use App\Models\ChatGroup;
 use App\Models\ChatMessage;
 use App\Models\ChatReadPosition;
 use App\Models\User;
+use App\Notifications\ChatActivityNotification;
 use App\Notifications\ChatMentionNotification;
 use App\Support\ActiveUsers;
 use App\Support\ChatConversationUuid;
@@ -113,6 +114,14 @@ class Chat extends Component
             ['requested_by' => $me, 'status' => 'pending'],
         );
 
+        if ($connection->wasRecentlyCreated) {
+            $target->notify(new ChatActivityNotification('connection_request', [
+                'sender' => auth()->user()->name,
+                'connection_id' => $connection->id,
+                'sender_id' => $me,
+            ]));
+        }
+
         if ($connection->status === 'accepted') {
             $this->redirectRoute('chat.conversation', ['type' => 'direct', 'id' => ChatConversationUuid::from('direct', $connection->id)], navigate: true);
             $this->notice = __('ui.chat_already_connected');
@@ -141,13 +150,27 @@ class Chat extends Component
 
         if ($accept) {
             $connection->update(['status' => 'accepted']);
+            User::query()->findOrFail($connection->requested_by)->notify(new ChatActivityNotification(
+                'connection_accepted',
+                ['actor' => auth()->user()->name],
+            ));
             $this->redirectRoute('chat.conversation', ['type' => 'direct', 'id' => ChatConversationUuid::from('direct', $connection->id)], navigate: true);
             $this->notice = __('ui.chat_connected');
         } else {
             $connection->delete();
             $this->notice = __('ui.chat_request_declined');
         }
+        $this->markConnectionRequestNotificationsRead($connection->id);
         $this->dispatch('app-toast', message: $this->notice);
+    }
+
+    private function markConnectionRequestNotificationsRead(int $connectionId): void
+    {
+        auth()->user()->unreadNotifications()
+            ->where('data->type', 'chat_connection_request')
+            ->where('data->connection_id', $connectionId)
+            ->get()
+            ->each->markAsRead();
     }
 
     public function open(int $connectionId): void
@@ -182,6 +205,11 @@ class Chat extends Component
 
             return $group;
         });
+
+        User::query()->whereKey($inviteIds)->get()->each(fn (User $member) => $member->notify(new ChatActivityNotification(
+            'group_added',
+            ['actor' => auth()->user()->name, 'group' => $group->name],
+        )));
 
         $this->selectedGroup = $group->id;
         $this->selectedConnection = null;
@@ -240,6 +268,10 @@ class Chat extends Component
         abort_unless($this->connectedUsers()->contains('id', $userId), 403);
         abort_if($group->members()->whereKey($userId)->exists(), 409);
         $group->members()->attach($userId, ['role' => 'member']);
+        User::query()->findOrFail($userId)->notify(new ChatActivityNotification(
+            'group_added',
+            ['actor' => auth()->user()->name, 'group' => $group->name],
+        ));
         $this->reset('inviteUserId');
         $this->dispatch('app-toast', message: __('ui.chat_group_invited'));
     }
@@ -253,6 +285,10 @@ class Chat extends Component
 
             return;
         }
+        $member->notify(new ChatActivityNotification(
+            'group_removed',
+            ['actor' => auth()->user()->name, 'group' => $group->name],
+        ));
         $group->members()->detach($userId);
         if ($userId === (int) auth()->id()) {
             $this->redirectRoute('chat', navigate: true);
@@ -642,6 +678,29 @@ class Chat extends Component
             $hasOlderMessages = $messages->count() < $totalMessageCount;
         }
         $messages ??= collect();
+        $chatDisplayTimezone = config('app.display_timezone', 'Asia/Jakarta');
+        $chatToday = now($chatDisplayTimezone)->toDateString();
+        $chatYesterday = now($chatDisplayTimezone)->subDay()->toDateString();
+        $previousMessageDate = null;
+        $chatDateSeparators = [];
+        foreach ($messages as $chatMessage) {
+            $messageDateTime = $chatMessage->created_at->copy()->timezone($chatDisplayTimezone)->locale(app()->getLocale());
+            $messageDate = $messageDateTime->toDateString();
+            if ($messageDate === $previousMessageDate) {
+                continue;
+            }
+
+            $chatDateSeparators[$chatMessage->id] = [
+                'date' => $messageDate,
+                'label' => match ($messageDate) {
+                    $chatToday => __('ui.today'),
+                    $chatYesterday => __('ui.yesterday'),
+                    default => $messageDateTime->translatedFormat('j F Y'),
+                },
+                'sticky' => $messageDate !== $chatToday,
+            ];
+            $previousMessageDate = $messageDate;
+        }
         $connectedUsers = $this->connectedUsers();
         $connectedUsers->each(fn (User $user) => $user->setAttribute('is_online', $onlineIds->contains((int) $user->id)));
         $filteredConnectedUsers = trim($this->contactSearch) === ''
@@ -688,6 +747,6 @@ class Chat extends Component
 
         $view = $connection || $group ? 'livewire.chat-conversation' : 'livewire.chat';
 
-        return view($view, compact('connections', 'pending', 'outgoing', 'connection', 'group', 'groups', 'messages', 'totalMessageCount', 'unreadMessageId', 'hasOlderMessages', 'hasNewerMessages', 'connectedUsers', 'filteredConnectedUsers', 'filteredGroups', 'conversationItems', 'inviteableUsers', 'mentionOptions'));
+        return view($view, compact('connections', 'pending', 'outgoing', 'connection', 'group', 'groups', 'messages', 'totalMessageCount', 'unreadMessageId', 'hasOlderMessages', 'hasNewerMessages', 'chatDateSeparators', 'connectedUsers', 'filteredConnectedUsers', 'filteredGroups', 'conversationItems', 'inviteableUsers', 'mentionOptions'));
     }
 }

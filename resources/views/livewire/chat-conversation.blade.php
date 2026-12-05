@@ -75,6 +75,12 @@
                 <div class="py-1 text-center"><button type="button" wire:click="loadOlderMessages" class="rounded-full bg-light px-3 py-1.5 text-xs text-dark/70">{{ __('ui.chat_load_older') }}</button></div>
             @endif
             @forelse ($messages as $chatMessage)
+                @if (isset($chatDateSeparators[$chatMessage->id]))
+                    @php($dateSeparator = $chatDateSeparators[$chatMessage->id])
+                    <div data-chat-date-separator="{{ $dateSeparator['date'] }}" class="{{ $dateSeparator['sticky'] ? 'sticky top-1 z-20 flex justify-center py-1' : 'flex justify-center py-1' }}">
+                        <span class="rounded-full bg-light/95 px-3 py-1 text-[11px] font-medium text-dark/70 shadow-sm backdrop-blur">{{ $dateSeparator['label'] }}</span>
+                    </div>
+                @endif
                 @if ($chatMessage->id === $unreadMessageId)
                     <div data-chat-first-unread class="py-2 text-center"><span class="rounded-full bg-sky/10 px-3 py-1 text-[10px] font-medium text-nav">{{ __('ui.chat_unread_messages') }}</span></div>
                 @endif

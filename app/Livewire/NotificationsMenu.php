@@ -7,7 +7,9 @@ use App\Models\ChatConnection;
 use App\Models\QuizTeam;
 use App\Models\QuizTeamSession;
 use App\Models\User;
+use App\Notifications\ChatActivityNotification;
 use App\Notifications\QuizTeamNotification;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -47,7 +49,7 @@ class NotificationsMenu extends Component
     public function markRead(string $id): void
     {
         $notification = $this->notification($id);
-        abort_unless(($notification?->data['type'] ?? null) !== 'quiz_team_invitation', 422);
+        abort_unless(! in_array($notification?->data['type'] ?? null, ['quiz_team_invitation', 'chat_connection_request'], true), 422);
         $notification?->markAsRead();
     }
 
@@ -64,7 +66,7 @@ class NotificationsMenu extends Component
     public function markAllRead(): void
     {
         auth()->user()->unreadNotifications()->get()
-            ->reject(fn (DatabaseNotification $notification): bool => ($notification->data['type'] ?? null) === 'quiz_team_invitation')
+            ->reject(fn (DatabaseNotification $notification): bool => in_array($notification->data['type'] ?? null, ['quiz_team_invitation', 'chat_connection_request'], true))
             ->each->markAsRead();
     }
 
@@ -76,7 +78,7 @@ class NotificationsMenu extends Component
     public function delete(string $id): void
     {
         $notification = $this->notification($id);
-        abort_unless(($notification?->data['type'] ?? null) !== 'quiz_team_invitation', 422);
+        abort_unless(! in_array($notification?->data['type'] ?? null, ['quiz_team_invitation', 'chat_connection_request'], true), 422);
         $notification?->delete();
         if ($notification) {
             $this->dispatch('deletion-made', type: 'notification', id: $notification->id);
@@ -148,6 +150,41 @@ class NotificationsMenu extends Component
         $notification->markAsRead();
     }
 
+    public function respondToChatConnection(string $id, bool $accept): void
+    {
+        $notification = $this->notification($id);
+        abort_unless($notification && ($notification->data['type'] ?? null) === 'chat_connection_request', 404);
+        $connectionId = (int) ($notification->data['connection_id'] ?? 0);
+        abort_if($connectionId < 1, 404);
+        $userId = (int) Auth::id();
+        $notificationSenderId = $notification->data['sender_id'] ?? null;
+
+        $connection = DB::transaction(function () use ($connectionId, $userId, $accept, $notificationSenderId): ChatConnection {
+            $connection = ChatConnection::query()->whereKey($connectionId)->lockForUpdate()->firstOrFail();
+            abort_unless($connection->status === 'pending', 404);
+            abort_unless(in_array($userId, [(int) $connection->user_one_id, (int) $connection->user_two_id], true), 404);
+            abort_unless((int) $connection->requested_by !== $userId, 403);
+            abort_unless(! isset($notificationSenderId) || (int) $connection->requested_by === (int) $notificationSenderId, 404);
+
+            if ($accept) {
+                $connection->update(['status' => 'accepted']);
+            } else {
+                $connection->delete();
+            }
+
+            return $connection;
+        });
+
+        $notification->markAsRead();
+
+        if ($accept) {
+            User::query()->findOrFail($connection->requested_by)->notify(new ChatActivityNotification(
+                'connection_accepted',
+                ['actor' => Auth::user()->name],
+            ));
+        }
+    }
+
     private function teamInvitationNotification(string $id): DatabaseNotification
     {
         $notification = $this->notification($id);
@@ -164,6 +201,7 @@ class NotificationsMenu extends Component
     public function render()
     {
         $notifications = auth()->user()->notifications()->latest()->limit(8)->get();
+        $this->prepareLegacyChatConnectionNotifications($notifications);
         $timezone = config('app.display_timezone', 'Asia/Jakarta');
 
         foreach ($notifications as $notification) {
@@ -210,5 +248,35 @@ class NotificationsMenu extends Component
             'unreadCount' => auth()->user()->unreadNotifications()->count(),
             'notifications' => $notifications,
         ]);
+    }
+
+    /** @param Collection<int, DatabaseNotification> $notifications */
+    private function prepareLegacyChatConnectionNotifications(Collection $notifications): void
+    {
+        foreach ($notifications as $notification) {
+            $data = $notification->data;
+            if (($data['type'] ?? null) !== 'chat_activity' || ($data['title_key'] ?? null) !== 'chat_connection_request_title' || isset($data['connection_id'])) {
+                continue;
+            }
+
+            $senderName = $data['message_params']['sender'] ?? null;
+            if (! is_string($senderName) || $senderName === '') {
+                continue;
+            }
+
+            $senderIds = User::query()->where('name', $senderName)->pluck('id');
+            $connections = ChatConnection::query()->where('status', 'pending')->whereIn('requested_by', $senderIds)
+                ->where(fn ($query) => $query->where('user_one_id', Auth::id())->orWhere('user_two_id', Auth::id()))
+                ->limit(2)->get();
+            if ($connections->count() !== 1) {
+                continue;
+            }
+
+            $connection = $connections->first();
+            $data['type'] = 'chat_connection_request';
+            $data['connection_id'] = $connection->id;
+            $data['sender_id'] = $connection->requested_by;
+            $notification->forceFill(['data' => $data])->save();
+        }
     }
 }

@@ -6,6 +6,7 @@ use App\Models\DatabaseNotification;
 use App\Models\Quiz;
 use App\Models\QuizTeam;
 use App\Models\User;
+use App\Notifications\ChatActivityNotification;
 use App\Notifications\ChatMentionNotification;
 use App\Notifications\FinanceActivityNotification;
 use App\Notifications\QuizTeamNotification;
@@ -69,6 +70,139 @@ it('shows chat mentions in the global notifications menu', function () {
     Livewire::test(NotificationsMenu::class)
         ->assertSee(__('ui.chat_mention_title'))
         ->assertSee(__('ui.chat_mention_message', ['sender' => 'Mira', 'conversation' => 'Keluarga']));
+});
+
+it('shows chat connection and group activity in the global notifications menu', function () {
+    $user = User::factory()->create();
+    $user->notify(new ChatActivityNotification('group_added', ['actor' => 'Mira', 'group' => 'Keluarga']));
+    $this->actingAs($user);
+
+    Livewire::test(NotificationsMenu::class)
+        ->assertSee(__('ui.chat_group_added_title'))
+        ->assertSee(__('ui.chat_group_added_message', ['actor' => 'Mira', 'group' => 'Keluarga']));
+});
+
+it('accepts a connection request from the global notification', function () {
+    $requester = User::factory()->create(['name' => 'Peminta']);
+    $recipient = User::factory()->create(['name' => 'Penerima']);
+    $connection = ChatConnection::query()->create([
+        'user_one_id' => min($requester->id, $recipient->id),
+        'user_two_id' => max($requester->id, $recipient->id),
+        'requested_by' => $requester->id,
+        'status' => 'pending',
+    ]);
+    $notification = $recipient->notifications()->create([
+        'id' => (string) str()->uuid(),
+        'type' => ChatActivityNotification::class,
+        'data' => [
+            'type' => 'chat_connection_request',
+            'connection_id' => $connection->id,
+            'title_key' => 'chat_connection_request_title',
+            'message_key' => 'chat_connection_request_message',
+            'message_params' => ['sender' => $requester->name],
+            'sender_id' => $requester->id,
+        ],
+    ]);
+
+    Livewire::actingAs($recipient)->test(NotificationsMenu::class)
+        ->assertSee(__('ui.quiz_team_accept'))
+        ->assertSee(__('ui.quiz_team_decline'))
+        ->call('respondToChatConnection', $notification->id, true)
+        ->assertHasNoErrors();
+
+    expect($connection->fresh()->status)->toBe('accepted')
+        ->and($notification->fresh()->read_at)->not->toBeNull()
+        ->and($requester->notifications()->where('data->title_key', 'chat_connection_accepted_title')->exists())->toBeTrue();
+});
+
+it('adds accept and decline actions to an existing connection request notification', function () {
+    $requester = User::factory()->create(['name' => 'Test User']);
+    $recipient = User::factory()->create();
+    $connection = ChatConnection::query()->create([
+        'user_one_id' => min($requester->id, $recipient->id),
+        'user_two_id' => max($requester->id, $recipient->id),
+        'requested_by' => $requester->id,
+        'status' => 'pending',
+    ]);
+    $notification = $recipient->notifications()->create([
+        'id' => (string) str()->uuid(),
+        'type' => ChatActivityNotification::class,
+        'data' => [
+            'type' => 'chat_activity',
+            'title_key' => 'chat_connection_request_title',
+            'message_key' => 'chat_connection_request_message',
+            'message_params' => ['sender' => $requester->name],
+        ],
+    ]);
+
+    Livewire::actingAs($recipient)->test(NotificationsMenu::class)
+        ->assertSee(__('ui.quiz_team_accept'))
+        ->assertSee(__('ui.quiz_team_decline'))
+        ->call('respondToChatConnection', $notification->id, true)
+        ->assertHasNoErrors();
+
+    expect($connection->fresh()->status)->toBe('accepted')
+        ->and($notification->fresh()->read_at)->not->toBeNull()
+        ->and($notification->fresh()->data['connection_id'])->toBe($connection->id);
+});
+
+it('declines a connection request from the global notification', function () {
+    $requester = User::factory()->create();
+    $recipient = User::factory()->create();
+    $connection = ChatConnection::query()->create([
+        'user_one_id' => min($requester->id, $recipient->id),
+        'user_two_id' => max($requester->id, $recipient->id),
+        'requested_by' => $requester->id,
+        'status' => 'pending',
+    ]);
+    $notification = $recipient->notifications()->create([
+        'id' => (string) str()->uuid(),
+        'type' => ChatActivityNotification::class,
+        'data' => [
+            'type' => 'chat_connection_request',
+            'connection_id' => $connection->id,
+            'title_key' => 'chat_connection_request_title',
+            'message_key' => 'chat_connection_request_message',
+            'message_params' => ['sender' => $requester->name],
+            'sender_id' => $requester->id,
+        ],
+    ]);
+
+    Livewire::actingAs($recipient)->test(NotificationsMenu::class)
+        ->call('respondToChatConnection', $notification->id, false)
+        ->assertHasNoErrors();
+
+    expect($connection->fresh())->toBeNull()
+        ->and($notification->fresh()->read_at)->not->toBeNull();
+});
+
+it('does not let the requester accept their own connection notification', function () {
+    $requester = User::factory()->create();
+    $recipient = User::factory()->create();
+    $connection = ChatConnection::query()->create([
+        'user_one_id' => min($requester->id, $recipient->id),
+        'user_two_id' => max($requester->id, $recipient->id),
+        'requested_by' => $requester->id,
+        'status' => 'pending',
+    ]);
+    $notification = $requester->notifications()->create([
+        'id' => (string) str()->uuid(),
+        'type' => ChatActivityNotification::class,
+        'data' => [
+            'type' => 'chat_connection_request',
+            'connection_id' => $connection->id,
+            'sender_id' => $requester->id,
+            'title_key' => 'chat_connection_request_title',
+            'message_key' => 'chat_connection_request_message',
+            'message_params' => ['sender' => $requester->name],
+        ],
+    ]);
+
+    Livewire::actingAs($requester)->test(NotificationsMenu::class)
+        ->call('respondToChatConnection', $notification->id, true)
+        ->assertForbidden();
+
+    expect($connection->fresh()->status)->toBe('pending');
 });
 
 it('shows team quiz invitations in the global notifications menu', function () {

@@ -49,6 +49,13 @@
                                     <button type="button" wire:click="acceptTeamInvitation('{{ $notification->id }}')" wire:loading.attr="disabled" class="rounded-lg bg-nav px-2.5 py-1.5 text-xs font-semibold text-white disabled:opacity-50">{{ __('ui.quiz_team_accept') }}</button>
                                     <button type="button" wire:click="declineTeamInvitation('{{ $notification->id }}')" wire:loading.attr="disabled" class="rounded-lg bg-light px-2.5 py-1.5 text-xs font-semibold text-dark disabled:opacity-50">{{ __('ui.quiz_team_decline') }}</button>
                                 @endif
+                            @elseif (($notification->data['type'] ?? null) === 'chat_connection_request')
+                                @if (! $notification->read_at)
+                                    <button type="button" wire:click="respondToChatConnection('{{ $notification->id }}', true)" wire:loading.attr="disabled" wire:target="respondToChatConnection" class="rounded-lg bg-nav px-2.5 py-1.5 text-xs font-semibold text-white disabled:opacity-50">{{ __('ui.quiz_team_accept') }}</button>
+                                    <button type="button" wire:click="respondToChatConnection('{{ $notification->id }}', false)" wire:loading.attr="disabled" wire:target="respondToChatConnection" class="rounded-lg bg-light px-2.5 py-1.5 text-xs font-semibold text-dark disabled:opacity-50">{{ __('ui.quiz_team_decline') }}</button>
+                                @else
+                                    <button type="button" wire:click="delete('{{ $notification->id }}')" wire:loading.attr="disabled" wire:target="delete" aria-label="{{ __('ui.delete_notification') }}" class="text-sm text-red-500 disabled:opacity-50">&times;</button>
+                                @endif
                             @elseif (! $notification->read_at)
                                 <button type="button" wire:click="markRead('{{ $notification->id }}')" aria-label="{{ __('ui.mark_read') }}" title="{{ __('ui.mark_read') }}" class="grid size-8 place-items-center rounded-full bg-sky/10 text-blue"><x-icon name="check" class="size-4" /></button>
                                 <button type="button" wire:click="delete('{{ $notification->id }}')" wire:loading.attr="disabled" wire:target="delete" aria-label="{{ __('ui.delete_notification') }}" class="text-sm text-red-500 disabled:opacity-50">&times;</button>

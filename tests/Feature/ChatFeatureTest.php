@@ -8,6 +8,7 @@ use App\Models\ChatGroup;
 use App\Models\ChatMessage;
 use App\Models\ChatReadPosition;
 use App\Models\User;
+use App\Notifications\ChatActivityNotification;
 use App\Support\ActiveUsers;
 use App\Support\ChatConversationUuid;
 use Illuminate\Http\UploadedFile;
@@ -33,7 +34,15 @@ it('sends a connection request using the formatted account ID', function () {
         ->assertSee(__('ui.chat_waiting'))
         ->assertDispatched('app-toast');
 
-    expect(ChatConnection::query()->where('requested_by', $sender->id)->where('status', 'pending')->exists())->toBeTrue();
+    expect(ChatConnection::query()->where('requested_by', $sender->id)->where('status', 'pending')->exists())->toBeTrue()
+        ->and($receiver->notifications()->first()->data)->toMatchArray([
+            'type' => 'chat_connection_request',
+            'title_key' => 'chat_connection_request_title',
+            'message_key' => 'chat_connection_request_message',
+            'message_params' => ['sender' => $sender->name],
+            'connection_id' => ChatConnection::query()->where('requested_by', $sender->id)->value('id'),
+            'sender_id' => $sender->id,
+        ]);
 });
 
 it('shows online and offline states for connected contacts', function () {
@@ -153,6 +162,15 @@ it('allows text chat only after the recipient accepts the connection', function 
         'requested_by' => $sender->id,
         'status' => 'pending',
     ]);
+    $requestNotification = $receiver->notifications()->create([
+        'id' => (string) Str::uuid(),
+        'type' => ChatActivityNotification::class,
+        'data' => (new ChatActivityNotification('connection_request', [
+            'sender' => $sender->name,
+            'connection_id' => $connection->id,
+            'sender_id' => $sender->id,
+        ]))->toArray($receiver),
+    ]);
 
     Livewire::actingAs($sender)
         ->test(Chat::class)
@@ -165,6 +183,14 @@ it('allows text chat only after the recipient accepts the connection', function 
         ->test(Chat::class)
         ->call('respond', $connection->id, true)
         ->assertHasNoErrors();
+
+    expect($requestNotification->fresh()->read_at)->not->toBeNull();
+
+    expect($sender->notifications()->first()->data)->toMatchArray([
+        'title_key' => 'chat_connection_accepted_title',
+        'message_key' => 'chat_connection_accepted_message',
+        'message_params' => ['actor' => $receiver->name],
+    ]);
 
     Livewire::actingAs($sender)
         ->test(Chat::class)
@@ -374,7 +400,12 @@ it('creates a group with connected contacts and allows members to send encrypted
 
     $group = ChatGroup::where('name', 'Keluarga')->firstOrFail();
     expect($group->members()->whereKey($admin->id)->first()->pivot->role)->toBe('admin')
-        ->and($group->members()->whereKey($member->id)->exists())->toBeTrue();
+        ->and($group->members()->whereKey($member->id)->exists())->toBeTrue()
+        ->and($member->notifications()->first()->data)->toMatchArray([
+            'title_key' => 'chat_group_added_title',
+            'message_key' => 'chat_group_added_message',
+            'message_params' => ['actor' => $admin->name, 'group' => $group->name],
+        ]);
 
     $groupUuid = ChatConversationUuid::from('group', $group->id);
 
@@ -418,12 +449,23 @@ it('lets group admins manage members and delete the complete group history', fun
         ->set('inviteUserId', $member->id)
         ->call('inviteToGroup', $group->id)
         ->assertHasNoErrors();
-    expect($group->members()->whereKey($member->id)->exists())->toBeTrue();
+    expect($group->members()->whereKey($member->id)->exists())->toBeTrue()
+        ->and($member->notifications()->first()->data)->toMatchArray([
+            'title_key' => 'chat_group_added_title',
+            'message_key' => 'chat_group_added_message',
+            'message_params' => ['actor' => $admin->name, 'group' => $group->name],
+        ]);
 
     Livewire::actingAs($admin)->test(Chat::class)
         ->call('removeGroupMember', $group->id, $member->id)
         ->assertHasNoErrors();
-    expect($group->members()->whereKey($member->id)->exists())->toBeFalse();
+    expect($group->members()->whereKey($member->id)->exists())->toBeFalse()
+        ->and($member->notifications()->count())->toBe(2)
+        ->and($member->notifications()->where('data->message_key', 'chat_group_removed_message')->first()->data)->toMatchArray([
+            'title_key' => 'chat_group_removed_title',
+            'message_key' => 'chat_group_removed_message',
+            'message_params' => ['actor' => $admin->name, 'group' => $group->name],
+        ]);
 
     Livewire::actingAs($admin)->test(Chat::class)
         ->call('deleteGroup', $group->id)
@@ -595,6 +637,43 @@ it('opens at the latest message when there are no unread messages, including its
         ->assertSet('openedAtUnreadMessageId', null)
         ->assertViewHas('messages', fn ($messages) => $messages->last()?->id === $latestMessage->id)
         ->assertSee('Pesan terakhir saya');
+});
+
+it('groups conversation messages by date and makes only past dates sticky', function () {
+    $owner = User::factory()->create();
+    $other = User::factory()->create();
+    $connection = ChatConnection::create([
+        'user_one_id' => min($owner->id, $other->id),
+        'user_two_id' => max($owner->id, $other->id),
+        'requested_by' => $owner->id,
+        'status' => 'accepted',
+    ]);
+    $today = Carbon::parse('2026-12-05 10:00:00', 'Asia/Jakarta');
+    Carbon::setTestNow($today);
+    config(['app.display_timezone' => 'Asia/Jakarta', 'app.locale' => 'id']);
+
+    foreach ([0 => 'Hari ini', 1 => 'Kemarin', 3 => 'Pesan lama'] as $daysAgo => $body) {
+        ChatMessage::query()->forceCreate([
+            'connection_id' => $connection->id,
+            'sender_id' => $other->id,
+            'body' => $body,
+            'created_at' => $today->copy()->subDays($daysAgo)->setTime(9, 0),
+        ]);
+    }
+
+    $olderDateLabel = $today->copy()->subDays(3)->locale('id')->translatedFormat('j F Y');
+    Livewire::actingAs($owner)->test(Chat::class, [
+        'type' => 'direct',
+        'id' => ChatConversationUuid::from('direct', $connection->id),
+    ])
+        ->assertSee('data-chat-date-separator="2026-12-05" class="flex justify-center py-1"', false)
+        ->assertSee('data-chat-date-separator="2026-12-04" class="sticky top-1 z-20 flex justify-center py-1"', false)
+        ->assertSee('data-chat-date-separator="2026-12-02" class="sticky top-1 z-20 flex justify-center py-1"', false)
+        ->assertSee(__('ui.today'))
+        ->assertSee(__('ui.yesterday'))
+        ->assertSee($olderDateLabel);
+
+    Carbon::setTestNow();
 });
 
 it('sends private encrypted photo messages and only serves them to conversation members', function () {
