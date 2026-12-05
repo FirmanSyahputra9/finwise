@@ -4,10 +4,15 @@
 ### Pilihan Loader Game
 
 #### Fitur Baru
-- Pilih satu dari tiga animasi loader game dan kuis di pengaturan Profil; pilihan tersimpan di perangkat ini.
+- Pilih satu dari tiga animasi loader game dan kuis di pengaturan Profil; ikon tampil sendiri di tengah selama 2 detik, lalu lenyap sebelum loader dan suara mulai di halaman tujuan. Tanpa suara, loader mengulang siklus utuh hingga mendekati 3 detik; dengan suara, durasi mengikuti suara. Warna ikon dan loader mengikuti aksen serta tema.
+- Setiap gaya loader memakai suara pemuatannya sendiri.
+- Progres bergerak maju tanpa berulang dan terisi penuh saat halaman siap; loader klasik menetap di REC bercahaya jika pemuatan lama.
+- Urutan pilihan loader adalah Progres, Orbit, lalu Klasik. Pengaturan lama sekali dimigrasikan ke Progres sebagai nilai awal baru.
 
 #### Diperbarui
 - Pilihan animasi loader tidak mengubah durasi atau alur pemuatan game.
+- Hasil kuis menampilkan judul, skor, ketepatan, waktu pengerjaan, dan batas waktu.
+- Tombol aksi saat mengerjakan kuis memakai tinggi dan padding yang konsisten.
 
 #### Dihapus
 - Tidak ada.

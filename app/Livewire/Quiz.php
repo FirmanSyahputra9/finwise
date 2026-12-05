@@ -153,6 +153,9 @@ class Quiz extends Component
     public ?int $quizDurationMinutes = null;
 
     #[Locked]
+    public ?int $quizElapsedSeconds = null;
+
+    #[Locked]
     public bool $answerChecked = false;
 
     #[Locked]
@@ -622,6 +625,7 @@ class Quiz extends Component
         $this->lastAnswerCorrect = false;
         $this->quizStartedAt = now()->timestamp;
         $this->quizDurationMinutes = $quiz->duration_minutes;
+        $this->quizElapsedSeconds = null;
         $this->pendingQuizId = null;
     }
 
@@ -634,6 +638,7 @@ class Quiz extends Component
         abort_unless($this->quizDurationMinutes !== null && now()->timestamp >= $this->quizStartedAt + ($this->quizDurationMinutes * 60), 403);
 
         $this->saveAttempt($quiz);
+        $this->captureQuizElapsedSeconds();
         $this->quizFinished = true;
         $this->answerChecked = false;
     }
@@ -684,6 +689,7 @@ class Quiz extends Component
         }
         if ($this->activeQuestionIndex + 1 >= count($quiz->questions)) {
             $this->saveAttempt($quiz);
+            $this->captureQuizElapsedSeconds();
             $this->quizFinished = true;
 
             return;
@@ -702,6 +708,7 @@ class Quiz extends Component
         $this->activeQuizId = null;
         $this->quizStartedAt = null;
         $this->quizDurationMinutes = null;
+        $this->quizElapsedSeconds = null;
         $this->activeQuestionIndex = 0;
         $this->score = 0;
         $this->answerChecked = false;
@@ -738,6 +745,22 @@ class Quiz extends Component
         return $this->quizStartedAt !== null
             && $this->quizDurationMinutes !== null
             && now()->timestamp >= $this->quizStartedAt + ($this->quizDurationMinutes * 60);
+    }
+
+    private function captureQuizElapsedSeconds(): void
+    {
+        if ($this->quizStartedAt === null) {
+            $this->quizElapsedSeconds = 0;
+
+            return;
+        }
+
+        $elapsedSeconds = max(0, now()->timestamp - $this->quizStartedAt);
+        if ($this->quizDurationMinutes !== null) {
+            $elapsedSeconds = min($elapsedSeconds, $this->quizDurationMinutes * 60);
+        }
+
+        $this->quizElapsedSeconds = $elapsedSeconds;
     }
 
     private function saveAttempt(QuizModel $quiz): void

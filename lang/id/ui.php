@@ -191,6 +191,10 @@ return [
     'quiz_delete_confirm' => 'Hapus kuis ini?',
     'quiz_deleted' => 'Kuis berhasil dihapus.',
     'quiz_finished' => 'Kuis selesai',
+    'quiz_result_score_label' => 'Skor',
+    'quiz_result_duration_label' => 'Waktu pengerjaan',
+    'quiz_result_time_format' => ':minutes menit :seconds detik',
+    'quiz_result_accuracy_label' => 'Ketepatan',
     'quiz_progress' => 'Soal :current dari :total',
     'quiz_correct' => 'Jawaban benar!',
     'quiz_wrong' => 'Belum tepat.',
@@ -341,5 +345,5 @@ return [
     'chat_call_start' => 'Telepon suara', 'chat_call_title' => 'Panggilan suara', 'chat_call_calling' => 'Memanggil…', 'chat_call_connecting' => 'Menyambungkan…', 'chat_call_active' => 'Panggilan tersambung', 'chat_call_permission' => 'Izinkan akses mikrofon dan gunakan HTTPS untuk menelepon.', 'chat_call_failed' => 'Panggilan gagal tersambung. Jaringan mungkin memerlukan server relay.', 'chat_call_ended' => 'Panggilan berakhir', 'chat_call_incoming' => 'Panggilan masuk', 'chat_call_missed' => 'Panggilan tidak terjawab', 'chat_call_accept' => 'Jawab', 'chat_call_reject' => 'Tolak', 'chat_call_end' => 'Akhiri', 'chat_call_mute' => 'Bisukan mikrofon',
     'notifications_setup_failed' => 'Notifikasi gagal diaktifkan', 'push_prompt_title' => 'Aktifkan notifikasi finWise?', 'push_prompt_message' => 'Dapatkan kabar aktivitas keuangan saat aplikasi tidak sedang dibuka.', 'push_prompt_allow' => 'Izinkan notifikasi', 'push_prompt_later' => 'Nanti saja', 'push_invalid_endpoint' => 'Endpoint push tidak didukung.',
     'push_financial_activity' => 'Ada aktivitas keuangan baru. Buka finWise untuk melihatnya.',
-    'game_loader_style' => 'Gaya loader game', 'game_loader_style_hint' => 'Pilih animasi saat game dimuat', 'game_loader_style_1' => 'Klasik', 'game_loader_style_2' => 'Orbit', 'game_loader_style_3' => 'Progres',
+    'game_loader_style' => 'Gaya loader game', 'game_loader_style_hint' => 'Pilih animasi saat game dimuat', 'game_loader_style_1' => 'Progres', 'game_loader_style_2' => 'Orbit', 'game_loader_style_3' => 'Klasik',
 ];

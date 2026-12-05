@@ -14,6 +14,9 @@ it('shows the launch loader for the quiz page while keeping launch selection in 
         ->assertOk()
         ->assertSee('data-game-icon="quiz"', false)
         ->assertSee("searchParams.set('game_launch', '1')", false)
+        ->assertSee("searchParams.set('game_icon', link.dataset.gameIcon)", false)
+        ->assertSee("searchParams.set('game_loader_style', loaderStyle)", false)
+        ->assertSee("this.launchCard.phase = 'exit'", false)
         ->assertSee('launchCard.icon === \'quiz\'', false);
 
     $this->get(route('quiz'))
@@ -21,13 +24,26 @@ it('shows the launch loader for the quiz page while keeping launch selection in 
         ->assertSee('data-game-launch="false"', false)
         ->assertDontSee('id="game-loading-screen"', false);
 
-    $this->get(route('quiz', ['game_launch' => '1']))
+    $this->get(route('quiz', ['game_launch' => '1', 'game_icon' => 'quiz', 'game_loader_style' => '2']))
         ->assertOk()
         ->assertSee('data-game-launch="true"', false)
         ->assertSee('id="game-loading-screen" class="game-loading-screen" style="display:flex"', false)
         ->assertSee('data-game-launch-content', false)
+        ->assertSee('class="game-loading-launch-icon"', false)
+        ->assertSee('game-launch-icon-tile', false)
+        ->assertSee('games/audio/game-loader-sound-2.mp4', false)
+        ->assertSee('games/audio/game-loader-sound-3.mp4', false)
+        ->assertSee('audioSources[loaderStyle]', false)
+        ->assertSee('game-loader-classic-hold', false)
+        ->assertSee('updateProgress()', false)
+        ->assertSee('window.requestAnimationFrame(updateProgress)', false)
+        ->assertSee('game-launch-icon-tile', false)
+        ->assertSee("const cycleDurationMs = { '1': 3200, '2': 1200, '3': 3000 }", false)
+        ->assertSee('Math.floor(3000 / cycleDurationMs) * cycleDurationMs', false)
+        ->assertSee('hideWhenReady()', false)
+        ->assertDontSee('window.setTimeout(hide, 12000)', false)
         ->assertSee("dataset.gameLaunch !== 'true'", false)
-        ->assertSee('class="game-loader"', false);
+        ->assertSee('class="game-loader-1-progress"', false);
 });
 
 it('lists quizzes from all users with pagination in the quiz library', function () {
@@ -255,6 +271,35 @@ it('places the quiz ranking back button at the left side of the card header', fu
         ->call('showQuizRanking', $quiz->id)
         ->assertSeeHtml('wire:click="backToLibrary" title="Kembali" aria-label="Kembali" class="grid size-10 shrink-0')
         ->assertDontSeeHtml('mx-auto grid size-11 place-items-center rounded-xl bg-light text-dark');
+});
+
+it('places the quiz result back button at the upper left of the result card', function () {
+    $owner = User::factory()->create();
+    $quiz = Quiz::query()->create([
+        'user_id' => $owner->id,
+        'title' => 'Kuis ringkasan',
+        'questions' => [['prompt' => 'Question', 'choices' => ['A' => 'Answer'], 'answer' => 'A']],
+    ]);
+
+    $component = Livewire::actingAs($owner)->test(QuizLibrary::class)
+        ->call('startQuiz', $quiz->id)
+        ->call('beginQuiz');
+
+    $this->travel(83)->seconds();
+
+    $component->set('selectedAnswer', 'A')
+        ->call('submitAnswer')
+        ->assertSee(__('ui.quiz_show_result'))
+        ->assertSeeHtml('class="btn h-12 w-full px-8 py-3 text-base"')
+        ->call('nextQuestion')
+        ->assertSet('quizFinished', true)
+        ->assertSee(__('ui.quiz_finished'))
+        ->assertSee('Kuis ringkasan')
+        ->assertSee('1 menit 23 detik')
+        ->assertSee('100%')
+        ->assertSee('30 menit')
+        ->assertSeeHtml('wire:click="backToLibrary" title="Kembali" aria-label="Kembali" class="grid size-10 shrink-0 place-items-center rounded-xl bg-light text-dark transition hover:bg-dark/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nav"')
+        ->assertDontSeeHtml('wire:click="backToLibrary" title="Kembali" aria-label="Kembali" class="grid size-11 place-items-center rounded-xl bg-light text-dark"');
 });
 
 it('places the global ranking back button at the left side of the card header', function () {

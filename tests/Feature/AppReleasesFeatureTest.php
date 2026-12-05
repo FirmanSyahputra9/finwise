@@ -23,7 +23,7 @@ it('loads versioned release notes from the single release log file', function ()
         ->assertSee('Rilis Stabil finWise')
         ->call('showRelease', '1.0.1')
         ->assertSee('Pilihan Loader Game')
-        ->assertSee('tiga animasi loader game dan kuis')
+        ->assertSee('ikon tampil sendiri di tengah')
         ->call('showRelease', '1.0.0')
         ->assertSee('Diperbarui sejak beta')
         ->assertSee('Tidak ada fitur yang dihapus');

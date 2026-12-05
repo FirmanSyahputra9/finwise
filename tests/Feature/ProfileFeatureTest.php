@@ -94,7 +94,15 @@ it('groups appearance controls without removing any settings', function () {
         ->assertDontSee('gameLoaderEnabled', false)
         ->assertSee('gameLoaderSound: false', false)
         ->assertSee("gameLoaderStyle: '1'", false)
+        ->assertSee('gameLoaderStyleVersion !== 2', false)
+        ->assertSee('saved.gameLoaderStyle = defaults.gameLoaderStyle', false)
+        ->assertSee('gameLoaderStyleVersion: 2', false)
         ->assertSee('appearance.gameLoaderSound.toString()', false);
+
+    expect(file_get_contents(resource_path('views/livewire/profile.blade.php')))
+        ->toContain('<x-game.loader-1 />')
+        ->toContain('<x-game.loader-2 />')
+        ->toContain('<x-game.loader-3 />');
 });
 
 it('shows selectable click effects, particle counts, and colors in profile appearance settings', function () {

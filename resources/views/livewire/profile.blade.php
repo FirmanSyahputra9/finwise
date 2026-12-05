@@ -167,7 +167,7 @@
                             <button type="button" aria-label="{{ __('ui.game_loader_style_'.$style) }}" x-bind:aria-pressed="(appearance.gameLoaderStyle || '1') === '{{ $style }}'" x-bind:class="(appearance.gameLoaderStyle || '1') === '{{ $style }}' ? 'border-blue bg-white' : 'border-dark/10 bg-white'" x-on:click="appearance.gameLoaderStyle = '{{ $style }}'; saveAppearance()" class="min-w-0 rounded-xl border p-2 text-center text-xs font-medium text-dark transition-colors">
                                 <span class="relative flex h-14 items-center justify-center overflow-hidden rounded-lg bg-slate-50">
                                     @if ($style === '1')
-                                        <x-game.loader />
+                                        <x-game.loader-1 />
                                     @elseif ($style === '2')
                                         <x-game.loader-2 />
                                     @else

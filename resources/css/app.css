@@ -691,9 +691,30 @@ html[data-theme="light"] .game-nav-item { color: rgb(14 62 62 / 76%); }
 html[data-game-loader-style="1"] .game-loader-variant[data-game-loader-variant="1"],
 html[data-game-loader-style="2"] .game-loader-variant[data-game-loader-variant="2"],
 html[data-game-loader-style="3"] .game-loader-variant[data-game-loader-variant="3"] { display: flex; }
+#game-loading-screen[data-loader-synced="true"] .game-loader-variant[data-game-loader-variant="3"] *, #game-loading-screen[data-loader-synced="true"] .game-loader-variant[data-game-loader-variant="3"] *::before, #game-loading-screen[data-loader-synced="true"] .game-loader-variant[data-game-loader-variant="3"] *::after { animation-iteration-count: 1 !important; animation-fill-mode: forwards !important; }
+.game-loader-classic-hold .game-loader-variant[data-game-loader-variant="3"] .record { animation: none !important; opacity: 1; box-shadow: 0 0 12px var(--color-main), 0 0 28px color-mix(in srgb, var(--color-main) 70%, transparent); }
+.game-loader-classic-hold .game-loader-variant[data-game-loader-variant="3"] .record-text { color: var(--color-main); text-shadow: 0 0 8px color-mix(in srgb, var(--color-main) 70%, transparent); }
+.launch-game-icon-flight { position: absolute; top: 50%; left: 50%; z-index: 3; width: 96px; height: 96px; opacity: 1; transform: translate(-50%, -50%) scale(1); filter: drop-shadow(0 16px 28px rgb(0 0 0 / .3)); }
+.launch-game-icon-exit { animation: launch-game-icon-exit 220ms ease-in forwards; }
+.launch-game-title-exit { animation: launch-game-title-exit 220ms ease-in forwards; }
+.launch-game-title { position: absolute; top: calc(50% + 76px); left: 50%; z-index: 2; width: calc(100% - 40px); transform: translateX(-50%); text-align: center; font-size: 1.125rem; font-weight: 600; letter-spacing: .04em; }
+@keyframes launch-game-icon-exit { to { opacity: 0; transform: translate(-50%, -50%) scale(.72) rotate(-8deg); filter: blur(4px); } }
+@keyframes launch-game-title-exit { to { opacity: 0; transform: translate(-50%, 8px); } }
 html[data-game-launch="true"], html[data-game-launch="true"] body { overflow: hidden; overscroll-behavior: none; }
 html[data-game-launch="true"] [data-game-launch-content] { visibility: hidden; }
 html[data-game-launch="true"] .game-loading-screen { display: flex; }
+.game-loading-screen:not([data-loader-synced="true"]) .game-loader-variant { display: none !important; }
+.game-loader-progress-complete .game-loader-1-bar { transform: scaleX(1) !important; }
+.game-loading-launch-icon { position: absolute; top: 50%; left: 50%; z-index: 5; width: 48px; height: 48px; transform: translate(-50%, -50%); animation: game-loading-launch-icon-arrive 850ms cubic-bezier(.2,.8,.25,1) 180ms both; }
+html[data-game-loader-style="1"] .game-loading-launch-icon { --game-loading-icon-target-top: calc(50% - 36px); }
+.game-launch-icon-tile { width: 100%; height: 100%; overflow: hidden; border-radius: 14px; background: var(--color-mint); color: var(--color-ink); }
+.game-launch-icon-tile svg[data-game-launch-symbol="quiz"] > g > path:first-child { fill: color-mix(in srgb, var(--color-main) 12%, var(--color-mint)); stroke: var(--color-main); }
+.game-launch-icon-tile svg[data-game-launch-symbol="quiz"] > g > path:nth-child(2), .game-launch-icon-tile svg[data-game-launch-symbol="quiz"] > g > circle { fill: var(--color-ink); }
+.game-launch-icon-tile svg[data-game-launch-symbol="quiz"] > path:last-child { fill: var(--color-main); }
+.game-loading-launch-icon img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.game-loading-launch-icon svg { width: 28px; height: 28px; }
+@keyframes game-loading-launch-icon-arrive { 0% { top: 50%; opacity: 0; transform: translate(-50%, -50%) scale(2) rotate(-8deg); } 18% { opacity: 1; } 100% { top: var(--game-loading-icon-target-top, 50%); opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(0); } }
+@media (prefers-reduced-motion: reduce) { .launch-game-icon-exit, .launch-game-title-exit, .game-loading-launch-icon { animation-duration: .01ms; animation-delay: 0ms; } }
 html[data-theme="light"] .game-loading-screen { background: #f1f7f5; color: var(--color-ink); }
 .game-loading-screen-hidden { pointer-events: none; opacity: 0; }
 .chat-composer-action { color: #54656f; }

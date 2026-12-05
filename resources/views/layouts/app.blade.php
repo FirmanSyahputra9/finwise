@@ -28,6 +28,9 @@
             if (root.dataset.gameLaunch === 'true') {
                 const launchUrl = new URL(window.location.href);
                 launchUrl.searchParams.delete('game_launch');
+                launchUrl.searchParams.delete('game_icon');
+                launchUrl.searchParams.delete('game_loader_style');
+                launchUrl.searchParams.delete('game_loader_started_at');
                 window.history.replaceState(window.history.state, '', launchUrl);
             }
             const apply = (value) => {
@@ -49,12 +52,20 @@
             };
             window.finwiseAppearance = {
                 read() {
-                    try { return normalize(JSON.parse(localStorage.getItem('finwise-appearance') || '{}')); }
+                    try {
+                        const saved = JSON.parse(localStorage.getItem('finwise-appearance') || '{}');
+                        if (saved.gameLoaderStyleVersion !== 2) {
+                            saved.gameLoaderStyle = defaults.gameLoaderStyle;
+                            saved.gameLoaderStyleVersion = 2;
+                            localStorage.setItem('finwise-appearance', JSON.stringify(saved));
+                        }
+                        return normalize(saved);
+                    }
                     catch (_) { return { ...defaults }; }
                 },
                 save(value) {
                     const settings = apply(value);
-                    try { localStorage.setItem('finwise-appearance', JSON.stringify(settings)); } catch (_) {}
+                    try { localStorage.setItem('finwise-appearance', JSON.stringify({ ...settings, gameLoaderStyleVersion: 2 })); } catch (_) {}
                     return settings;
                 },
                 apply,
@@ -92,12 +103,27 @@
     <div class="app-shell relative mx-auto min-h-dvh max-w-[430px] bg-main shadow-xl">
         @if (request()->query('game_launch') === '1')
         <div id="game-loading-screen" class="game-loading-screen" style="display:flex" role="status" aria-live="polite">
-            <div class="game-loader-variant" data-game-loader-variant="1"><x-game.loader /></div>
+            @if (in_array(request()->query('game_icon'), ['mario', 'sudoku', 'quiz'], true) && in_array(request()->query('game_loader_style'), ['2', '3'], true))
+            <div class="game-loading-launch-icon" aria-hidden="true">
+                @if (request()->query('game_icon') === 'mario')
+                    <div class="game-launch-icon-tile"><img src="{{ asset('games/super-mario/images/icon.png') }}" alt=""></div>
+                @elseif (request()->query('game_icon') === 'sudoku')
+                    <div class="game-launch-icon-tile grid place-items-center"><x-icon name="sudoku" /></div>
+                @else
+                    <div class="game-launch-icon-tile grid place-items-center"><x-icon name="quiz" data-game-launch-symbol="quiz" /></div>
+                @endif
+            </div>
+            @endif
+            <div class="game-loader-variant" data-game-loader-variant="1"><x-game.loader-1 /></div>
             <div class="game-loader-variant" data-game-loader-variant="2"><x-game.loader-2 /></div>
             <div class="game-loader-variant" data-game-loader-variant="3"><x-game.loader-3 /></div>
             <span class="sr-only">{{ __('ui.sudoku_loading') }}</span>
         </div>
-        <audio id="game-loading-audio" data-src="{{ asset('games/audio/game-loader-sound.mp4') }}" preload="none" playsinline aria-hidden="true" tabindex="-1"></audio>
+        <audio id="game-loading-audio"
+            data-src-classic="{{ asset('games/audio/game-loader-sound.mp4') }}"
+            data-src-orbit="{{ asset('games/audio/game-loader-sound-2.mp4') }}"
+            data-src-progress="{{ asset('games/audio/game-loader-sound-3.mp4') }}"
+            preload="none" playsinline aria-hidden="true" tabindex="-1"></audio>
         @endif
         <div data-game-launch-content>{{ $slot }}</div>
         <livewire:deletion-undo />
@@ -177,10 +203,35 @@
             splash.style.display = 'flex';
 
             const audio = document.getElementById('game-loading-audio');
-            const soundEnabled = window.finwiseAppearance?.read?.().gameLoaderSound === true;
+            const appearance = window.finwiseAppearance?.read?.() ?? {};
+            const soundEnabled = appearance.gameLoaderSound === true;
+            const loaderStyle = appearance.gameLoaderStyle || '1';
+            const cycleDurationMs = { '1': 3200, '2': 1200, '3': 3000 }[loaderStyle] || 3200;
+            const audioSources = { '1': audio?.dataset.srcProgress, '2': audio?.dataset.srcOrbit, '3': audio?.dataset.srcClassic };
+            splash.dataset.loaderSynced = 'true';
+            const noSoundDurationMs = cycleDurationMs < 3000
+                ? Math.floor(3000 / cycleDurationMs) * cycleDurationMs
+                : cycleDurationMs;
+            const progressBar = loaderStyle === '1' ? splash.querySelector('.game-loader-1-bar') : null;
+            const progressStartedAt = performance.now();
+            let displayedProgress = 0;
             let pageReady = document.readyState === 'complete';
             let audioDone = !audio;
             let hidden = false;
+            let finishing = false;
+            const updateProgress = () => {
+                if (!progressBar || hidden || finishing) return;
+                const elapsed = performance.now() - progressStartedAt;
+                const audioDuration = Number(audio?.duration);
+                const audioProgress = soundEnabled && Number.isFinite(audioDuration) && audioDuration > 0
+                    ? (audio.currentTime / audioDuration) * 0.94
+                    : null;
+                const timeProgress = 0.94 * (1 - Math.exp(-elapsed / Math.max(1, noSoundDurationMs / 3)));
+                displayedProgress = Math.max(displayedProgress, Math.min(0.94, audioProgress ?? timeProgress));
+                progressBar.style.transform = 'scaleX(' + displayedProgress + ')';
+                window.requestAnimationFrame(updateProgress);
+            };
+            updateProgress();
             const hide = () => {
                 if (hidden) return;
                 hidden = true;
@@ -190,15 +241,28 @@
                     delete document.documentElement.dataset.gameLaunch;
                 }, 250);
             };
-            const hideWhenReady = () => { if (pageReady && audioDone) hide(); };
+            const hideWhenReady = () => {
+                if (!pageReady || !audioDone || finishing) return;
+                finishing = true;
+                if (progressBar) {
+                    splash.classList.add('game-loader-progress-complete');
+                    window.setTimeout(hide, 350);
+                } else {
+                    hide();
+                }
+            };
+            if (loaderStyle === '3') {
+                window.setTimeout(() => {
+                    if (!hidden) splash.classList.add('game-loader-classic-hold');
+                }, cycleDurationMs);
+            }
             const finishTrack = () => {
                 if (audioDone) return;
-                window.setTimeout(() => { audioDone = true; hideWhenReady(); }, 3300);
+                window.setTimeout(() => { audioDone = true; hideWhenReady(); }, noSoundDurationMs);
             };
-            window.setTimeout(hide, 12000);
             if (!pageReady) window.addEventListener('load', () => { pageReady = true; hideWhenReady(); }, { once: true });
             if (audio && soundEnabled) {
-                audio.src = audio.dataset.src;
+                audio.src = audioSources[loaderStyle];
                 audio.addEventListener('ended', () => { audioDone = true; hideWhenReady(); }, { once: true });
                 audio.addEventListener('error', finishTrack, { once: true });
                 try {

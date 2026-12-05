@@ -71,12 +71,35 @@
                     @endif
                 </section>
             @elseif ($quizFinished)
-                <section class="card-3d my-auto w-full rounded-2xl bg-white p-5 text-center">
-                    <h2 class="text-lg font-semibold">{{ __('ui.quiz_finished') }}</h2>
-                    <p class="mt-3 text-3xl font-bold text-nav">{{ $score }} / {{ count($playingQuiz->questions) }}</p>
-                    <div class="mt-5 flex justify-center gap-3">
+                @php($resultTotalQuestions = count($playingQuiz->questions))
+                @php($resultElapsedSeconds = $quizElapsedSeconds ?? 0)
+                @php($resultAccuracy = $resultTotalQuestions > 0 ? (int) round(($score / $resultTotalQuestions) * 100) : 0)
+                <section class="card-3d my-auto w-full space-y-4 rounded-2xl bg-white p-5">
+                    <div class="flex items-center gap-3">
+                        <button type="button" wire:click="backToLibrary" title="{{ __('ui.quiz_back') }}" aria-label="{{ __('ui.quiz_back') }}" class="grid size-10 shrink-0 place-items-center rounded-xl bg-light text-dark transition hover:bg-dark/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nav"><x-icon name="back" class="size-5" /></button>
+                        <h2 class="font-semibold">{{ __('ui.quiz_finished') }}</h2>
+                    </div>
+                    <p class="truncate text-sm font-medium text-dark/70">{{ $playingQuiz->title }}</p>
+                    <div class="rounded-2xl bg-light/70 px-4 py-5 text-center">
+                        <p class="text-xs font-medium text-dark/60">{{ __('ui.quiz_result_score_label') }}</p>
+                        <p class="mt-1 text-4xl font-bold tabular-nums text-nav">{{ $score }} / {{ $resultTotalQuestions }}</p>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="rounded-xl bg-light/50 p-3">
+                            <p class="text-xs text-dark/60">{{ __('ui.quiz_result_duration_label') }}</p>
+                            <p class="mt-1 text-sm font-semibold text-dark">{{ __('ui.quiz_result_time_format', ['minutes' => intdiv($resultElapsedSeconds, 60), 'seconds' => $resultElapsedSeconds % 60]) }}</p>
+                        </div>
+                        <div class="rounded-xl bg-light/50 p-3">
+                            <p class="text-xs text-dark/60">{{ __('ui.quiz_result_accuracy_label') }}</p>
+                            <p class="mt-1 text-sm font-semibold text-dark">{{ $resultAccuracy }}%</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center justify-between gap-3 rounded-xl border border-dark/10 px-3 py-2.5 text-sm">
+                        <span class="text-dark/60">{{ __('ui.quiz_duration') }}</span>
+                        <span class="font-medium text-dark">{{ __('ui.quiz_intro_duration', ['minutes' => $quizDurationMinutes ?? $playingQuiz->duration_minutes]) }}</span>
+                    </div>
+                    <div class="flex justify-center pt-1">
                         <button type="button" wire:click="showQuizRanking({{ $playingQuiz->id }})" title="{{ __('ui.quiz_ranking') }}" aria-label="{{ __('ui.quiz_ranking') }}" class="grid size-11 place-items-center rounded-xl bg-light text-dark"><x-icon name="trophy" class="size-5" /></button>
-                        <button type="button" wire:click="backToLibrary" title="{{ __('ui.quiz_back') }}" aria-label="{{ __('ui.quiz_back') }}" class="grid size-11 place-items-center rounded-xl bg-light text-dark"><x-icon name="back" class="size-5" /></button>
                     </div>
                 </section>
             @elseif ($playingQuestion)
@@ -103,10 +126,10 @@
                     </div>
                     @if ($answerChecked)
                         @php($nextActionLabel = $activeQuestionIndex + 1 === count($playingQuiz->questions) ? __('ui.quiz_show_result') : __('ui.quiz_next'))
-                        <button type="button" wire:click="nextQuestion" class="btn w-full">{{ $nextActionLabel }}</button>
+                        <button type="button" wire:click="nextQuestion" class="btn h-12 w-full px-8 py-3 text-base">{{ $nextActionLabel }}</button>
                     @else
                         @error('selectedAnswer') <p class="text-sm text-red-600">{{ $message }}</p> @enderror
-                        <button type="button" wire:click="submitAnswer" class="btn w-full">{{ __('ui.quiz_check') }}</button>
+                        <button type="button" wire:click="submitAnswer" class="btn h-12 w-full px-8 py-3 text-base">{{ __('ui.quiz_check') }}</button>
                     @endif
                     @if ($answerChecked)
                         <p role="status" class="text-sm font-medium {{ $lastAnswerCorrect ? 'text-emerald-700' : 'text-red-600' }}">
