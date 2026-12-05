@@ -58,6 +58,13 @@ it('rejects invalid Sudoku ranking modes', function () {
         ->assertForbidden();
 });
 
+it('shows the Sudoku exit button that opens More', function () {
+    Livewire::actingAs(User::factory()->create())
+        ->test(Sudoku::class)
+        ->assertSee('href="'.route('more').'"', false)
+        ->assertSee('aria-label="'.__('ui.sudoku_exit_app').'"', false);
+});
+
 it('pauses Sudoku elapsed time when leaving and resumes from the saved duration', function () {
     $player = User::factory()->create();
     $now = now();
@@ -83,7 +90,9 @@ it('pauses Sudoku elapsed time when leaving and resumes from the saved duration'
         ->and(DB::table('sudoku_games')->where('id', $gameId)->value('active_since'))->toBeNull();
 
     Carbon::setTestNow($now->copy()->addSeconds(1890));
-    $game->call('resumeGame');
+    $game->call('resumeGame')
+        ->assertSee('window.setInterval(() => this.elapsedSeconds++, 1000)', false)
+        ->assertSee('sudoku-elapsed-'.$gameId.'-playing', false);
     Carbon::setTestNow($now->copy()->addSeconds(1925));
     $game->call('selectCell', 0)->assertSee('02:05');
     Carbon::setTestNow();

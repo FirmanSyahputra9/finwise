@@ -56,6 +56,7 @@ it('lists the Mario game in More and opens it inside the game layout', function 
         ->assertSee('launchGame($event)', false)
         ->assertSee("gameLoaderStyle || '1'", false)
         ->assertSee("this.launchCard.phase = 'exit'", false)
+        ->assertSee("launchCard && launchCard.phase === 'exit'", false)
         ->assertSee('}, 2000);', false)
         ->assertSee('launch-game-icon-exit', false)
         ->assertDontSee('launch-orbit-target', false)

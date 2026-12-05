@@ -10,7 +10,7 @@
         @elseif (in_array($screen, ['game', 'ranking', 'help'], true))
             <button type="button" wire:click="goHome" aria-label="{{ __('ui.sudoku_back_home') }}" title="{{ __('ui.sudoku_back_home') }}" class="grid size-10 place-items-center rounded-full border border-white/20 text-white/80"><x-icon name="back" class="size-5" /></button>
         @else
-            <a href="{{ route('dashboard') }}" aria-label="{{ __('ui.sudoku_exit_app') }}" title="{{ __('ui.sudoku_exit_app') }}" class="grid size-10 place-items-center rounded-full border border-white/20 text-white/80"><x-icon name="logout" class="size-5" /></a>
+            <a href="{{ route('more') }}" aria-label="{{ __('ui.sudoku_exit_app') }}" title="{{ __('ui.sudoku_exit_app') }}" class="grid size-10 place-items-center rounded-full border border-white/20 text-white/80"><x-icon name="logout" class="size-5" /></a>
         @endif
         <div class="flex items-center gap-2 font-semibold tracking-wide"><x-icon name="sudoku" class="size-5 text-mint" />{{ __('ui.sudoku_title') }}</div>
         @if ($screen === 'home')
@@ -163,7 +163,9 @@
                 <div class="flex items-center justify-between gap-3">
                     <div>
                         <h1 class="font-semibold text-dark">{{ __('ui.sudoku_'.$game->difficulty) }}</h1>
-                        <p class="text-xs text-dark/60">{{ __('ui.sudoku_mistakes') }}: {{ $game->mistakes }} · {{ __('ui.sudoku_elapsed') }}: {{ sprintf('%02d:%02d', intdiv($elapsedSeconds, 60), $elapsedSeconds % 60) }}</p>
+                        <p class="text-xs text-dark/60">{{ __('ui.sudoku_mistakes') }}: {{ $game->mistakes }} · {{ __('ui.sudoku_elapsed') }}:
+                            <span wire:key="sudoku-elapsed-{{ $game->id }}-{{ $game->status }}" x-data="{ elapsedSeconds: {{ $elapsedSeconds }}, timer: null, active: @js($game->status === 'playing' && $screen === 'game'), init() { if (this.active) this.timer = window.setInterval(() => this.elapsedSeconds++, 1000) }, destroy() { if (this.timer) window.clearInterval(this.timer) }, format() { return String(Math.floor(this.elapsedSeconds / 60)).padStart(2, '0') + ':' + String(this.elapsedSeconds % 60).padStart(2, '0') } }" x-text="format()">{{ sprintf('%02d:%02d', intdiv($elapsedSeconds, 60), $elapsedSeconds % 60) }}</span>
+                        </p>
                     </div>
                     @if ($game->status === 'completed')
                         <div class="text-right"><p class="text-xs text-dark/60">{{ __('ui.sudoku_your_score') }}</p><p class="text-xl font-bold text-dark">{{ number_format($game->score) }}</p></div>

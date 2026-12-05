@@ -17,6 +17,7 @@ it('shows the launch loader for the quiz page while keeping launch selection in 
         ->assertSee("searchParams.set('game_icon', link.dataset.gameIcon)", false)
         ->assertSee("searchParams.set('game_loader_style', loaderStyle)", false)
         ->assertSee("this.launchCard.phase = 'exit'", false)
+        ->assertSee("launchCard && launchCard.phase === 'exit'", false)
         ->assertSee('launchCard.icon === \'quiz\'', false);
 
     $this->get(route('quiz'))
