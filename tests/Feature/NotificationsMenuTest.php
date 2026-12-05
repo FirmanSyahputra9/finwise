@@ -25,6 +25,8 @@ it('refreshes notification updates on a regular polling interval', function () {
 
     Livewire::test(NotificationsMenu::class)
         ->assertSee('wire:poll.5s="pollNotifications"', false)
+        ->assertSee('wire:click="toggleOpen"', false)
+        ->assertSee('x-on:click.outside="open = false"', false)
         ->assertSee(asset('app/sound/notifications/notification.mp3'), false);
 });
 
@@ -33,8 +35,34 @@ it('plays the local sound when a new notification arrives during polling', funct
     $this->actingAs($user);
     $menu = Livewire::test(NotificationsMenu::class);
     $user->notify(new FinanceActivityNotification(['title_key' => 'notification_saved', 'message' => 'Baru masuk']));
+    $user->notify(new FinanceActivityNotification(['title_key' => 'notification_saved', 'message' => 'Juga masuk']));
 
     $menu->call('pollNotifications')->assertDispatched('notification-arrived');
+    $event = collect($menu->effects['dispatches'])->firstWhere('name', 'notification-arrived');
+    $titles = array_column($event['params']['notifications'], 'title');
+
+    expect($titles)->toHaveCount(3)
+        ->toContain(__('ui.notification_saved'))
+        ->toContain(__('ui.app_release_notification_title'));
+});
+
+it('announces the latest release to a user and rings once in their login session', function () {
+    $user = User::factory()->create();
+    $this->actingAs($user);
+
+    $menu = Livewire::test(NotificationsMenu::class);
+    $releaseNotification = $user->notifications()->where('data->type', 'app_release')->firstOrFail();
+
+    $menu->assertSee(__('ui.app_release_notification_title'))
+        ->assertSee(__('ui.app_release_notification_message', ['version' => '1.0.2']))
+        ->assertSee('app-release-action', false)
+        ->call('pollNotifications')->assertDispatched('notification-arrived');
+    expect($releaseNotification->data['release_version'])->toBe('1.0.2')
+        ->and($user->notifications()->where('data->type', 'app_release')->count())->toBe(1);
+
+    Livewire::test(NotificationsMenu::class)
+        ->call('pollNotifications')
+        ->assertNotDispatched('notification-arrived');
 });
 
 it('loads the latest notifications when the global menu is opened', function () {
@@ -271,5 +299,5 @@ it('moves all of the current user notifications to soft delete', function () {
         ->assertHasNoErrors();
 
     expect($user->notifications()->count())->toBe(0)
-        ->and(DatabaseNotification::onlyTrashed()->where('notifiable_id', $user->id)->count())->toBe(2);
+        ->and(DatabaseNotification::onlyTrashed()->where('notifiable_id', $user->id)->count())->toBe(3);
 });

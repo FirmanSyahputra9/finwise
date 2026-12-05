@@ -91,3 +91,14 @@ it('renders the shared custom confirmation dialog in the app layout', function (
         ->assertSee(__('ui.confirmation'))
         ->assertSee(__('ui.confirm'));
 });
+
+it('shows a closable PWA install prompt above the bottom navigation', function () {
+    $this->actingAs(User::factory()->create());
+
+    $this->get(route('dashboard'))
+        ->assertOk()
+        ->assertSee('id="pwa-install-prompt"', false)
+        ->assertSee('fixed z-50 hidden items-center gap-1 rounded-full bg-dark', false)
+        ->assertSee('id="pwa-install-button"', false)
+        ->assertSee('id="pwa-install-dismiss"', false);
+});

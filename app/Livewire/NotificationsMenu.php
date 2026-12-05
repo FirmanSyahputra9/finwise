@@ -9,6 +9,8 @@ use App\Models\QuizTeamSession;
 use App\Models\User;
 use App\Notifications\ChatActivityNotification;
 use App\Notifications\QuizTeamNotification;
+use App\Notifications\ReleaseLogNotification;
+use App\Support\ReleaseLogRepository;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\Auth;
@@ -25,20 +27,71 @@ class NotificationsMenu extends Component
     #[Locked]
     public array $seenNotificationIds = [];
 
-    public function mount(): void
+    public function mount(ReleaseLogRepository $releaseLog): void
     {
-        $this->seenNotificationIds = auth()->user()->notifications()->latest()->limit(8)->pluck('id')->all();
+        $user = auth()->user();
+        $latestRelease = $releaseLog->all()[0] ?? null;
+        $releaseNotification = null;
+
+        if ($latestRelease !== null) {
+            $releaseNotification = $user->notifications()
+                ->where('data->type', 'app_release')
+                ->where(fn ($query) => $query
+                    ->where('data->release_version', $latestRelease['version'])
+                    ->orWhere('data->message_params->version', $latestRelease['version']))
+                ->latest()
+                ->first();
+
+            if ($releaseNotification === null) {
+                $user->notify(new ReleaseLogNotification($latestRelease['version']));
+                $releaseNotification = $user->notifications()->latest()->first();
+            }
+        }
+
+        $ringKey = 'release-notification-rung.'.$user->getKey();
+        $shouldRingRelease = $releaseNotification !== null
+            && $releaseNotification->read_at === null
+            && session()->get($ringKey) !== ($latestRelease['version'] ?? null);
+
+        if ($shouldRingRelease) {
+            $releaseNotification->forceFill(['created_at' => now()])->save();
+        }
+
+        $latestNotificationIds = $user->notifications()->latest()->limit(8)->pluck('id')->all();
+
+        if ($shouldRingRelease) {
+            $this->seenNotificationIds = array_values(array_diff($latestNotificationIds, [$releaseNotification->id]));
+            session()->put($ringKey, $latestRelease['version']);
+
+            return;
+        }
+
+        $this->seenNotificationIds = $latestNotificationIds;
     }
 
     public function pollNotifications(): void
     {
         $latestNotificationIds = auth()->user()->notifications()->latest()->limit(8)->pluck('id')->all();
-        $hasNewNotification = array_diff($latestNotificationIds, $this->seenNotificationIds) !== [];
+        $newNotificationIds = array_values(array_diff($latestNotificationIds, $this->seenNotificationIds));
         $this->seenNotificationIds = $latestNotificationIds;
 
-        if ($hasNewNotification) {
-            $this->dispatch('notification-arrived');
+        if ($newNotificationIds !== []) {
+            $notifications = auth()->user()->notifications()->whereIn('id', $newNotificationIds)->oldest()->get()
+                ->map(fn (DatabaseNotification $notification): array => $this->notificationToast($notification))
+                ->all();
+
+            $this->dispatch('notification-arrived', notifications: $notifications);
         }
+    }
+
+    /** @return array{title: string} */
+    private function notificationToast(DatabaseNotification $notification): array
+    {
+        $data = $notification->data;
+
+        return [
+            'title' => isset($data['title_key']) ? __('ui.'.$data['title_key']) : ($data['title'] ?? __('ui.financial_activity')),
+        ];
     }
 
     public function toggleOpen(): void
@@ -53,14 +106,17 @@ class NotificationsMenu extends Component
         $notification?->markAsRead();
     }
 
-    public function openAppRelease(string $id): void
+    public function openAppRelease(string $id, ReleaseLogRepository $releaseLog): void
     {
         $notification = $this->notification($id);
         abort_unless($notification && ($notification->data['type'] ?? null) === 'app_release', 404);
         $releaseId = (int) ($notification->data['release_id'] ?? 0);
-        $release = AppRelease::query()->whereNotNull('published_at')->findOrFail($releaseId);
+        $version = $releaseId > 0
+            ? AppRelease::query()->whereNotNull('published_at')->findOrFail($releaseId)->version
+            : ($notification->data['release_version'] ?? $notification->data['message_params']['version'] ?? null);
+        abort_unless(is_string($version) && $releaseLog->find($version) !== null, 404);
         $notification->markAsRead();
-        $this->redirectRoute('updates', ['release' => $release->version], navigate: true);
+        $this->redirectRoute('updates', ['release' => $version], navigate: true);
     }
 
     public function markAllRead(): void

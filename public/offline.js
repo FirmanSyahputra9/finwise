@@ -554,13 +554,19 @@ window.addEventListener('finance-notification', async (event) => {
 let installPrompt;
 window.addEventListener('beforeinstallprompt', (event) => {
     event.preventDefault(); installPrompt = event;
-    document.getElementById('pwa-install-button')?.classList.remove('hidden');
+    try { if (sessionStorage.getItem('finwise-install-prompt-dismissed') === '1') return; } catch (_) {}
+    document.getElementById('pwa-install-prompt')?.classList.remove('hidden');
 });
 document.getElementById('pwa-install-button')?.addEventListener('click', async (event) => {
     if (!installPrompt) return;
+    const promptContainer = event.currentTarget.closest('#pwa-install-prompt');
     await installPrompt.prompt();
     await installPrompt.userChoice;
-    installPrompt = null; event.currentTarget.classList.add('hidden');
+    installPrompt = null; promptContainer?.classList.add('hidden');
+});
+document.getElementById('pwa-install-dismiss')?.addEventListener('click', (event) => {
+    try { sessionStorage.setItem('finwise-install-prompt-dismissed', '1'); } catch (_) {}
+    event.currentTarget.closest('#pwa-install-prompt')?.classList.add('hidden');
 });
 document.addEventListener('DOMContentLoaded', () => { captureOnlineData(); setupOfflineForm(); refreshQueueStatus(); syncNotificationButton(); showFirstPushPrompt(); });
 document.addEventListener('livewire:navigated', () => { captureOnlineData(); setupOfflineForm(); refreshQueueStatus(); syncNotificationButton(); });

@@ -10,8 +10,9 @@ use Livewire\Livewire;
 it('loads versioned release notes from the single release log file', function () {
     $releases = app(ReleaseLogRepository::class)->all();
 
-    expect($releases)->toHaveCount(2)
-        ->and($releases[0]['version'])->toBe('1.0.1')
+    expect($releases)->toHaveCount(3)
+        ->and($releases[0]['version'])->toBe('1.0.2')
+        ->and($releases[0]['title'])->toBe('Notifikasi dan Navigasi')
         ->and($releases[0]['new'])->not->toBeEmpty()
         ->and($releases[0]['changed'])->not->toBeEmpty()
         ->and($releases[0]['removed'])->not->toBeEmpty();
@@ -59,6 +60,19 @@ it('opens a logged release from an existing release notification', function () {
         ->test(NotificationsMenu::class)
         ->call('openAppRelease', $notification->id)
         ->assertRedirect(route('updates', ['release' => '1.0.0']));
+
+    expect($notification->fresh()->read_at)->not->toBeNull();
+});
+
+it('opens the latest release log notification from the global menu', function () {
+    $user = User::factory()->create();
+    $this->actingAs($user);
+    Livewire::test(NotificationsMenu::class);
+    $notification = $user->notifications()->where('data->type', 'app_release')->firstOrFail();
+
+    Livewire::test(NotificationsMenu::class)
+        ->call('openAppRelease', $notification->id)
+        ->assertRedirect(route('updates', ['release' => '1.0.2']));
 
     expect($notification->fresh()->read_at)->not->toBeNull();
 });

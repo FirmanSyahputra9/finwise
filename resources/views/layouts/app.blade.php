@@ -138,7 +138,10 @@
             </section>
         </div>
         <div id="offline-sync-status" class="fixed top-20 left-1/2 z-40 hidden w-[min(390px,calc(100vw-32px))] -translate-x-1/2 rounded-xl bg-white p-3 text-xs text-dark shadow-lg" role="status"></div>
-        <button id="pwa-install-button" type="button" class="fixed right-4 top-3 z-40 hidden rounded-full bg-dark px-4 py-2 text-xs font-medium text-mint shadow">{{ __('ui.install_app') }}</button>
+        <div id="pwa-install-prompt" class="fixed z-50 hidden items-center gap-1 rounded-full bg-dark p-1 shadow-lg">
+            <button id="pwa-install-button" type="button" class="rounded-full px-4 py-2 text-xs font-medium text-mint transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mint">{{ __('ui.install_app') }}</button>
+            <button id="pwa-install-dismiss" type="button" aria-label="{{ __('ui.close') }}" title="{{ __('ui.close') }}" class="grid size-8 place-items-center rounded-full border-l border-white/50 text-mint transition hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mint">&times;</button>
+        </div>
         @auth
         @if ($pushPublicKey = app(\App\Support\WebPushSettings::class)->publicKey())
         <div data-push-first-prompt hidden class="fixed inset-0 z-[90] flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="push-first-title">
