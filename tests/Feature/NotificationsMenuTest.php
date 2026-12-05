@@ -26,7 +26,12 @@ it('refreshes notification updates on a regular polling interval', function () {
     Livewire::test(NotificationsMenu::class)
         ->assertSee('wire:poll.5s="pollNotifications"', false)
         ->assertSee('wire:click="toggleOpen"', false)
-        ->assertSee('x-on:click.outside="open = false"', false)
+        ->assertSee('x-on:click.outside="$wire.open = false"', false)
+        ->assertSee('x-show="$wire.open"', false)
+        ->assertSee('wire:ignore data-notification-toast', false)
+        ->assertSee('data-notification-toast-card', false)
+        ->assertDontSee('toastType', false)
+        ->assertDontSee('toastVisible', false)
         ->assertSee(asset('app/sound/notifications/notification.mp3'), false);
 });
 

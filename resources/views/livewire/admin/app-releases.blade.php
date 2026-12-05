@@ -12,15 +12,15 @@
             <form wire:submit="save" class="card-3d space-y-4 rounded-2xl bg-white p-4">
                 <h2 class="font-semibold">{{ $editingReleaseId ? __('ui.app_release_edit') : __('ui.app_release_create') }}</h2>
                 <div class="grid grid-cols-3 gap-2">
-                    <label class="col-span-1 text-sm">{{ __('ui.app_release_version') }}<input wire:model="version" maxlength="32" class="field mt-1 w-full">@error('version')<span class="text-xs text-red-600">{{ $message }}</span>@enderror</label>
-                    <label class="col-span-2 text-sm">{{ __('ui.app_release_title') }}<input wire:model="title" maxlength="160" class="field mt-1 w-full">@error('title')<span class="text-xs text-red-600">{{ $message }}</span>@enderror</label>
+                    <label class="col-span-1 text-sm">{{ __('ui.app_release_version') }}<input id="app-release-version" name="version" wire:model="version" maxlength="32" class="field mt-1 w-full">@error('version')<span class="text-xs text-red-600">{{ $message }}</span>@enderror</label>
+                    <label class="col-span-2 text-sm">{{ __('ui.app_release_title') }}<input id="app-release-title" name="title" wire:model="title" maxlength="160" class="field mt-1 w-full">@error('title')<span class="text-xs text-red-600">{{ $message }}</span>@enderror</label>
                 </div>
                 @foreach ([['code' => 'id', 'label' => 'Bahasa Indonesia'], ['code' => 'en', 'label' => 'English'], ['code' => 'ja', 'label' => '日本語']] as $locale)
                     <section class="space-y-2 rounded-xl bg-light p-3">
                         <h3 class="text-sm font-semibold">{{ $locale['label'] }}</h3>
                         @foreach (['new' => 'app_release_new', 'changed' => 'app_release_changed', 'removed' => 'app_release_removed'] as $kind => $label)
                             <label class="block text-xs">{{ __('ui.'.$label) }}
-                                <textarea wire:model="features.{{ $locale['code'] }}.{{ $kind }}" rows="2" class="field mt-1 w-full" placeholder="{{ __('ui.app_release_one_per_line') }}"></textarea>
+                                <textarea id="app-release-feature-{{ $locale['code'] }}-{{ $kind }}" name="features[{{ $locale['code'] }}][{{ $kind }}]" wire:model="features.{{ $locale['code'] }}.{{ $kind }}" rows="2" class="field mt-1 w-full" placeholder="{{ __('ui.app_release_one_per_line') }}"></textarea>
                                 @error('features.'.$locale['code'].'.'.$kind)<span class="text-red-600">{{ $message }}</span>@enderror
                             </label>
                         @endforeach

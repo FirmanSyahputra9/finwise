@@ -23,7 +23,7 @@
 
         @for ($page = $firstPage; $page <= $lastVisiblePage; $page++)
             <button type="button" wire:click="gotoPage({{ $page }}, '{{ $pageName }}')" @if ($page === $currentPage) aria-current="page" @endif
-                class="grid size-9 shrink-0 place-items-center rounded-xl border text-sm {{ $page === $currentPage ? 'border-nav bg-nav font-semibold text-white' : 'border-dark/10 text-nav' }}">{{ $page }}</button>
+                class="grid size-9 shrink-0 place-items-center rounded-xl border text-sm {{ $page === $currentPage ? 'border-nav bg-nav font-semibold text-on-nav' : 'border-dark/10 text-nav' }}">{{ $page }}</button>
         @endfor
 
         @if ($lastVisiblePage < $lastPage)

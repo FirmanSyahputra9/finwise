@@ -6,7 +6,7 @@
 
         <div role="group" aria-label="{{ __('ui.category_type') }}" class="segmented-control grid grid-cols-2 gap-1 rounded-[18px] bg-light p-1">
             @foreach (['expense' => __('ui.expense'), 'income' => __('ui.income')] as $value => $label)
-                <button type="button" aria-pressed="{{ $categoryType === $value ? 'true' : 'false' }}" wire:click="$set('categoryType', '{{ $value }}')" class="min-h-10 rounded-[14px] px-3 py-2 text-sm font-medium {{ $categoryType === $value ? 'bg-main text-ink shadow-sm' : 'text-dark/70' }}">{{ $label }}</button>
+                <button type="button" aria-pressed="{{ $categoryType === $value ? 'true' : 'false' }}" wire:click="$set('categoryType', '{{ $value }}')" class="min-h-10 rounded-[14px] px-3 py-2 text-sm font-medium {{ $categoryType === $value ? 'bg-main text-on-main shadow-sm' : 'text-dark/70' }}">{{ $label }}</button>
             @endforeach
         </div>
 
@@ -14,7 +14,7 @@
             @foreach ($categories as $c)
                 <div wire:key="c-{{ $c->id }}" class="group relative text-center">
                     <button type="button" wire:click="delete({{ $c->id }})" wire:loading.attr="disabled" wire:target="delete" data-confirm="{{ __('ui.delete_category_confirm', ['category' => $c->name]) }}" aria-label="{{ __('ui.delete') }} {{ $c->name }}" class="absolute -right-2 -top-2 z-10 grid size-7 place-items-center rounded-full bg-red-500 text-lg leading-none text-white shadow disabled:opacity-50">&times;</button>
-                    <button type="button" wire:click="$set('selectedCategory', {{ $selectedCategory === $c->id ? 'null' : $c->id }})" class="card-3d card-3d-hover w-full grid h-[98px] place-items-center rounded-[26px] text-4xl font-semibold text-mint {{ $selectedCategory === $c->id ? 'bg-dark' : ($loop->first ? 'bg-ocean' : 'bg-sky') }}">
+                    <button type="button" wire:click="$set('selectedCategory', {{ $selectedCategory === $c->id ? 'null' : $c->id }})" class="card-3d card-3d-hover w-full grid h-[98px] place-items-center rounded-[26px] text-4xl font-semibold {{ $selectedCategory === $c->id ? 'bg-dark text-mint' : ($loop->first ? 'bg-ocean text-on-ocean' : 'bg-sky text-on-sky') }}">
                         {{ mb_strtoupper(mb_substr($c->name, 0, 1)) }}
                     </button>
                     <p class="mt-2 truncate text-[15px] font-medium text-ink">{{ $c->name }}</p>
@@ -22,7 +22,7 @@
             @endforeach
 
             <button type="button" x-on:click="open = true" class="text-center">
-                <div class="card-3d grid h-[98px] place-items-center rounded-[26px] bg-sky text-mint"><x-icon name="plus" class="size-10" /></div>
+                <div class="card-3d grid h-[98px] place-items-center rounded-[26px] bg-sky text-on-sky"><x-icon name="plus" class="size-10" /></div>
                 <p class="mt-2 text-[15px] font-medium text-ink">{{ __('ui.add_category') }}</p>
             </button>
         </div>
@@ -39,7 +39,7 @@
         @endif
     </x-screen>
 
-    <div x-show="open" x-cloak class="fixed inset-0 z-40 grid place-items-center bg-black/50 px-6" x-on:keydown.escape.window="open = false">
+    <x-modal-backdrop x-show="open" x-cloak x-on:keydown.escape.window="open = false">
         <form wire:submit="save" x-on:click.outside="open = false" class="card-3d w-full max-w-[339px] rounded-[20px] bg-white p-8">
             <h2 class="text-center text-xl font-bold text-dark">{{ __('ui.new_category') }}</h2>
             <input id="category-name" name="name" type="text" autocomplete="off" wire:model="name" placeholder="{{ __('ui.category_name_placeholder') }}" class="field mt-6">
@@ -54,5 +54,5 @@
                 <button type="button" x-on:click="open = false" class="btn-soft w-full max-w-[218px]">{{ __('ui.cancel') }}</button>
             </div>
         </form>
-    </div>
+    </x-modal-backdrop>
 </div>

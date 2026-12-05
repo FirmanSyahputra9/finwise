@@ -6,7 +6,7 @@
         <div role="group" aria-label="{{ __('ui.period') }}" class="segmented-control flex gap-1 rounded-[22px] bg-light p-1.5">
                 @foreach (['daily' => __('ui.daily'), 'weekly' => __('ui.weekly'), 'monthly' => __('ui.monthly'), 'yearly' => __('ui.yearly')] as $key => $label)
                 <button type="button" aria-pressed="{{ $period === $key ? 'true' : 'false' }}" wire:click="$set('period', '{{ $key }}')"
-                        class="h-[50px] flex-1 rounded-[19px] text-[15px] text-nav {{ $period === $key ? 'bg-main font-medium' : '' }}">{{ $label }}</button>
+                        class="h-[50px] flex-1 rounded-[19px] text-[15px] {{ $period === $key ? 'bg-main font-medium text-on-main' : 'text-nav' }}">{{ $label }}</button>
             @endforeach
         </div>
 
@@ -18,8 +18,8 @@
             </button>
             <div x-show="categoryFilterOpen" x-cloak id="analysis-category-filter-options" class="card-3d mt-2 max-h-80 overflow-y-auto rounded-2xl bg-white p-2">
                 <div role="group" aria-label="{{ __('ui.category_type') }}" class="segmented-control grid grid-cols-2 gap-1 rounded-full bg-light p-1">
-                    <button type="button" aria-pressed="{{ $analysisCategoryType === 'income' ? 'true' : 'false' }}" wire:click="setAnalysisCategoryType('income')" class="rounded-full px-3 py-2 text-sm {{ $analysisCategoryType === 'income' ? 'bg-main font-medium text-ink' : 'text-dark/70' }}">{{ __('ui.in') }}</button>
-                    <button type="button" aria-pressed="{{ $analysisCategoryType === 'expense' ? 'true' : 'false' }}" wire:click="setAnalysisCategoryType('expense')" class="rounded-full px-3 py-2 text-sm {{ $analysisCategoryType === 'expense' ? 'bg-main font-medium text-ink' : 'text-dark/70' }}">{{ __('ui.out') }}</button>
+                    <button type="button" aria-pressed="{{ $analysisCategoryType === 'income' ? 'true' : 'false' }}" wire:click="setAnalysisCategoryType('income')" class="rounded-full px-3 py-2 text-sm {{ $analysisCategoryType === 'income' ? 'bg-main font-medium text-on-main' : 'text-dark/70' }}">{{ __('ui.in') }}</button>
+                    <button type="button" aria-pressed="{{ $analysisCategoryType === 'expense' ? 'true' : 'false' }}" wire:click="setAnalysisCategoryType('expense')" class="rounded-full px-3 py-2 text-sm {{ $analysisCategoryType === 'expense' ? 'bg-main font-medium text-on-main' : 'text-dark/70' }}">{{ __('ui.out') }}</button>
                 </div>
                 <section aria-label="{{ $analysisCategoryType === 'income' ? __('ui.in') : __('ui.out') }}" class="pt-2">
                     @if ($analysisCategoryType === 'income')
@@ -74,7 +74,7 @@
                 @unless ($chartType === 'pie')
                     <div role="group" aria-label="{{ __('ui.average_basis') }}" class="segmented-control flex gap-1 rounded-full bg-white/70 p-1">
                         @foreach (['all' => __('ui.average_all_periods'), 'active' => __('ui.average_active_periods')] as $value => $label)
-                            <button type="button" aria-pressed="{{ $averageMode === $value ? 'true' : 'false' }}" wire:click="$set('averageMode', '{{ $value }}')" class="rounded-full px-3 py-1.5 text-[10px] font-medium {{ $averageMode === $value ? 'bg-main text-ink' : 'text-dark/70' }}">{{ $label }}</button>
+                            <button type="button" aria-pressed="{{ $averageMode === $value ? 'true' : 'false' }}" wire:click="$set('averageMode', '{{ $value }}')" class="rounded-full px-3 py-1.5 text-[10px] font-medium {{ $averageMode === $value ? 'bg-main text-on-main' : 'text-dark/70' }}">{{ $label }}</button>
                         @endforeach
                     </div>
                 @endunless
@@ -147,7 +147,7 @@
         </div>
         <div class="mb-3 mt-6 flex items-center justify-between">
             <h2 class="text-[15px] font-medium text-ink">{{ __('ui.monthly_budget') }}</h2>
-            <button type="button" wire:click="createBudget" aria-label="{{ __('ui.add_budget') }}" title="{{ __('ui.add_budget') }}" class="dark-contrast-action grid size-9 place-items-center rounded-full bg-main text-ink"><x-icon name="plus" class="size-4" /></button>
+            <button type="button" wire:click="createBudget" aria-label="{{ __('ui.add_budget') }}" title="{{ __('ui.add_budget') }}" class="dark-contrast-action button-icon button-icon-primary size-9"><x-icon name="plus" class="size-4" /></button>
         </div>
         <form wire:submit="saveMonthlyBudget" class="card-3d mb-4 rounded-2xl bg-light p-4">
             <label for="monthly-budget" class="label mt-0">{{ __('ui.monthly_budget_limit') }}</label>
@@ -165,20 +165,21 @@
                 <p class="col-span-2 text-center text-sm text-nav/60">{{ $monthlyBudget ? __('ui.no_category_budget') : __('ui.no_budget') }}</p>
             @endif
             @foreach ($budgetCards as $card)
-                <div wire:key="budget-{{ $card['id'] }}" class="card-3d relative flex h-[190px] flex-col items-center justify-center gap-2 rounded-[36px] bg-sky px-2">
-                    <div class="absolute right-3 top-3 flex gap-2 text-xs font-medium text-white">
-                        <button type="button" wire:click="editBudget({{ $card['id'] }})" aria-label="{{ __('ui.edit_budget') }}" title="{{ __('ui.edit_budget') }}" class="grid size-6 place-items-center rounded-full bg-white/15"><x-icon name="edit" class="size-2.5" /></button>
-                        <button type="button" wire:click="deleteBudget({{ $card['id'] }})" wire:loading.attr="disabled" wire:target="deleteBudget" data-confirm="{{ __('ui.delete_category_budget') }}" aria-label="{{ __('ui.delete') }}" title="{{ __('ui.delete') }}" class="grid size-6 place-items-center rounded-full bg-white/15 disabled:opacity-50"><x-icon name="trash" class="size-2.5" /></button>
+                <div wire:key="budget-{{ $card['id'] }}" class="card-3d relative flex h-[190px] flex-col items-center justify-center gap-2 rounded-[36px] bg-sky px-2 text-on-sky">
+                    <div class="absolute right-3 top-3 flex gap-2 text-xs font-medium">
+                        <button type="button" wire:click="editBudget({{ $card['id'] }})" aria-label="{{ __('ui.edit_budget') }}" title="{{ __('ui.edit_budget') }}" class="grid size-6 place-items-center rounded-full bg-contrast-surface text-on-contrast-surface"><x-icon name="edit" class="size-2.5" /></button>
+                        <button type="button" wire:click="deleteBudget({{ $card['id'] }})" wire:loading.attr="disabled" wire:target="deleteBudget" data-confirm="{{ __('ui.delete_category_budget') }}" aria-label="{{ __('ui.delete') }}" title="{{ __('ui.delete') }}" class="grid size-6 place-items-center rounded-full bg-contrast-surface text-on-contrast-surface disabled:opacity-50"><x-icon name="trash" class="size-2.5" /></button>
                     </div>
                     <div class="grid size-[96px] place-items-center rounded-full" style="background: conic-gradient(var(--color-ocean) {{ $card['percentage'] }}%, #F1FFF3 0)">
-                        <div class="analysis-budget-percent grid size-[74px] place-items-center rounded-full bg-sky text-xl font-semibold text-mint">{{ $card['percentage'] }}%</div>
+                        <div class="analysis-budget-percent grid size-[74px] place-items-center rounded-full bg-sky text-xl font-semibold text-on-sky">{{ $card['percentage'] }}%</div>
                     </div>
-                    <p class="truncate text-[15px] font-medium text-mint">{{ $card['name'] }}</p>
-                    <p data-fit-amount class="max-w-full text-center text-[10px] text-mint/90">{{ \App\Support\Money::rp($card['spent']) }} / {{ \App\Support\Money::rp($card['amount']) }}</p>
+                    <p class="truncate text-[15px] font-medium">{{ $card['name'] }}</p>
+                    <p data-fit-amount class="max-w-full text-center text-[10px]">{{ \App\Support\Money::rp($card['spent']) }} / {{ \App\Support\Money::rp($card['amount']) }}</p>
                 </div>
             @endforeach
         </div>
-    <div x-data="{ open: @entangle('budgetModal') }" x-show="open" x-cloak class="fixed inset-0 z-40 grid place-items-center bg-black/50 px-6" x-on:keydown.escape.window="open = false">
+    <div x-data="{ open: @entangle('budgetModal') }">
+    <x-modal-backdrop x-show="open" x-cloak x-on:keydown.escape.window="open = false">
         <form wire:submit="saveBudget" x-on:click.outside="open = false" class="card-3d w-full max-w-[339px] rounded-[20px] bg-white p-7">
             <h2 class="text-center text-xl font-bold text-dark">{{ $budgetId ? __('ui.edit_budget') : __('ui.new_budget') }}</h2>
             <label for="budget-category" class="label">{{ __('ui.expense_category') }}</label>
@@ -194,5 +195,6 @@
             @error('budgetAmount') <p class="mt-1 text-xs text-red-500">{{ $message }}</p> @enderror
             <div class="mt-6 flex flex-col items-center gap-3"><button class="btn inline-flex items-center justify-center gap-2 w-full max-w-[218px]"><span wire:loading wire:target="saveBudget" class="app-spinner"></span>{{ __('ui.save') }}</button><button type="button" x-on:click="open = false" class="btn-soft w-full max-w-[218px]">{{ __('ui.cancel') }}</button></div>
         </form>
+    </x-modal-backdrop>
     </div>
 </x-screen>

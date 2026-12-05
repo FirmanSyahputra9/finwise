@@ -564,6 +564,10 @@ document.getElementById('pwa-install-button')?.addEventListener('click', async (
     await installPrompt.userChoice;
     installPrompt = null; promptContainer?.classList.add('hidden');
 });
+window.addEventListener('appinstalled', () => {
+    installPrompt = null;
+    document.getElementById('pwa-install-prompt')?.classList.add('hidden');
+});
 document.getElementById('pwa-install-dismiss')?.addEventListener('click', (event) => {
     try { sessionStorage.setItem('finwise-install-prompt-dismissed', '1'); } catch (_) {}
     event.currentTarget.closest('#pwa-install-prompt')?.classList.add('hidden');

@@ -64,7 +64,7 @@ class ProfilePhotoController
 
         return response()->json([
             'message' => __('ui.photo_saved'),
-            'url' => Storage::disk('public')->url($path),
+            'url' => route('profile.photo.show', ['path' => $path]),
         ]);
     }
 }

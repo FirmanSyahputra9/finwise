@@ -6,7 +6,7 @@
         @else
             @forelse ($releaseItems as $releaseData)
                 <article wire:key="release-{{ $releaseData['version'] }}" class="release-note-surface card-3d flex items-center justify-between gap-3 rounded-2xl border border-slate-500 p-4">
-                    <div class="min-w-0"><p class="text-xs font-bold text-mint">{{ __('ui.app_release_version_label', ['version' => $releaseData['version']]) }}</p><h2 class="mt-1 truncate font-semibold">{{ $releaseData['title'] }}</h2><time class="text-xs">{{ \Illuminate\Support\Carbon::parse($releaseData['date'])->locale(app()->getLocale())->translatedFormat('d M Y') }}</time></div>
+                    <div class="min-w-0"><p class="text-xs font-bold text-on-contrast-surface">{{ __('ui.app_release_version_label', ['version' => $releaseData['version']]) }}</p><h2 class="mt-1 truncate font-semibold">{{ $releaseData['title'] }}</h2><time class="text-xs">{{ \Illuminate\Support\Carbon::parse($releaseData['date'])->locale(app()->getLocale())->translatedFormat('d M Y') }}</time></div>
                     <button type="button" wire:click="showRelease('{{ $releaseData['version'] }}')" class="shrink-0 rounded-xl bg-light px-3 py-2 text-xs font-bold text-dark ring-1 ring-inset ring-slate-500">{{ __('ui.app_release_open') }}</button>
                 </article>
             @empty

@@ -20,6 +20,23 @@ it('renders the analysis page with daily chart buckets', function () {
         ->assertSee('Budget Bulan Ini');
 });
 
+it('compiles the budget modal entanglement in the Alpine scope', function () {
+    $this->actingAs(User::factory()->create());
+
+    Livewire::test(Analysis::class)
+        ->assertSee(".entangle('budgetModal')", false)
+        ->assertDontSee("@entangle('budgetModal')", false);
+});
+
+it('keeps summary amounts centered and shrinkable inside their columns', function () {
+    $this->actingAs(User::factory()->create());
+
+    $html = Livewire::test(Analysis::class)->html();
+
+    expect(substr_count($html, 'data-fit-min-size="8"'))->toBe(2)
+        ->and($html)->toContain('summary-amount');
+});
+
 it('clarifies that category budgets are missing when the monthly limit is already set', function () {
     $this->actingAs(User::factory()->create());
 

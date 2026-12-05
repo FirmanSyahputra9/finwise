@@ -13,7 +13,7 @@
             <div class="flex gap-2 overflow-x-auto pb-1">
                 @foreach ($tables as $table)
                     <button type="button" wire:click="selectTable('{{ $table }}')" @if ($selectedTable === $table) aria-current="true" @endif
-                        class="shrink-0 rounded-xl px-3 py-2 text-sm {{ $selectedTable === $table ? 'bg-nav text-white' : 'bg-light text-dark' }}">{{ $table }}</button>
+                        class="shrink-0 rounded-xl px-3 py-2 text-sm {{ $selectedTable === $table ? 'bg-nav text-on-nav' : 'bg-light text-dark' }}">{{ $table }}</button>
                 @endforeach
             </div>
         </section>
@@ -27,7 +27,7 @@
                     @endif
                 </div>
 
-                <label class="block"><span class="sr-only">{{ __('ui.admin_db_search') }}</span><input type="search" wire:model.live.debounce.250ms="search" class="field w-full" placeholder="{{ __('ui.admin_db_search') }}"></label>
+                <label class="block"><span class="sr-only">{{ __('ui.admin_db_search') }}</span><input id="admin-db-search" name="search" type="search" wire:model.live.debounce.250ms="search" class="field w-full" placeholder="{{ __('ui.admin_db_search') }}"></label>
 
                 @if ($creating || $editingKey !== null)
                     <form wire:submit="saveRow" class="card-3d space-y-3 rounded-2xl bg-white p-4">
@@ -36,9 +36,9 @@
                             @if (array_key_exists($column['name'], $values))
                                 <label class="block min-w-0 text-sm">{{ $column['name'] }} <span class="text-xs text-dark/50">{{ $column['type'] }}@if ($column['nullable']) · {{ __('ui.admin_db_nullable') }}@endif</span>
                                     @if (str_contains(strtolower($column['type']), 'text') || str_contains(strtolower($column['type']), 'json'))
-                                        <textarea wire:model="values.{{ $column['name'] }}" rows="3" class="field mt-1 w-full font-mono text-xs"></textarea>
+                                        <textarea id="admin-db-value-{{ $column['name'] }}" name="values[{{ $column['name'] }}]" wire:model="values.{{ $column['name'] }}" rows="3" class="field mt-1 w-full font-mono text-xs"></textarea>
                                     @else
-                                        <input wire:model="values.{{ $column['name'] }}" class="field mt-1 w-full">
+                                        <input id="admin-db-value-{{ $column['name'] }}" name="values[{{ $column['name'] }}]" wire:model="values.{{ $column['name'] }}" class="field mt-1 w-full">
                                     @endif
                                     @error('values.'.$column['name'])<span class="text-xs text-red-600">{{ $message }}</span>@enderror
                                 </label>
@@ -62,7 +62,7 @@
                                 <tr wire:key="db-row-{{ $selectedTable }}-{{ $loop->index }}">
                                     @foreach ($visibleColumns as $column)
                                         @php($columnName = $column['name'])
-                                        <td class="max-w-48 truncate whitespace-nowrap px-3 py-2" title="{{ is_scalar($row->{$columnName} ?? null) ? (string) $row->{$columnName} : '' }}">{{ is_scalar($row->{$columnName} ?? null) ? ($row->{$columnName} === null ? __('ui.admin_db_null') : \Illuminate\Support\Str::limit((string) $row->{$columnName}, 80)) : '' }}</td>
+                                        <td class="max-w-48 truncate whitespace-nowrap px-3 py-2" title="{{ $displayValues[spl_object_id($row)][$columnName] ?? '' }}">{{ $displayValues[spl_object_id($row)][$columnName] ?? '' }}</td>
                                     @endforeach
                                     @if ($primaryKey)
                                         <td class="sticky right-0 whitespace-nowrap bg-white px-2 py-2">

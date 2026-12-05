@@ -22,7 +22,7 @@
                     @error('team') <p class="rounded-xl bg-red-50 p-3 text-sm text-red-700">{{ $message }}</p> @enderror
                     <form id="quiz-team-create-form" wire:submit="createTeam" class="space-y-4">
                         <label class="block text-sm font-medium">{{ __('ui.quiz_team_name') }}
-                            <input wire:model="teamName" maxlength="80" required class="mt-1 w-full rounded-xl border border-dark/15 bg-white px-3 py-3 text-sm">
+                            <input id="quiz-team-name" name="team_name" wire:model="teamName" maxlength="80" required class="mt-1 w-full rounded-xl border border-dark/15 bg-white px-3 py-3 text-sm">
                         </label>
                         @error('teamName') <p class="text-sm text-red-600">{{ $message }}</p> @enderror
 
@@ -31,7 +31,7 @@
                             <div class="max-h-52 space-y-2 overflow-y-auto overscroll-contain">
                                 @forelse ($inviteableContacts as $contact)
                                     <label class="flex items-center gap-2 rounded-xl bg-light/60 px-3 py-2 text-sm">
-                                        <input type="checkbox" wire:model="selectedInvitees" value="{{ $contact->id }}" class="accent-nav">
+                                        <input id="quiz-team-invitee-{{ $contact->id }}" name="invitees[]" type="checkbox" wire:model="selectedInvitees" value="{{ $contact->id }}" class="accent-nav">
                                         <span>{{ $contact->name }}</span>
                                     </label>
                                 @empty
@@ -62,7 +62,7 @@
                     </div>
                 </article>
             @empty
-                <p class="rounded-xl bg-white/70 p-4 text-sm text-nav/65">{{ __('ui.quiz_team_no_invitations') }}</p>
+                <x-empty-state>{{ __('ui.quiz_team_no_invitations') }}</x-empty-state>
             @endforelse
         </section>
 
@@ -163,7 +163,7 @@
                     </div>
                 </article>
             @empty
-                <p class="rounded-xl bg-white/70 p-4 text-sm text-nav/65">{{ __('ui.quiz_team_empty') }}</p>
+                <x-empty-state>{{ __('ui.quiz_team_empty') }}</x-empty-state>
             @endforelse
         </section>
 
@@ -186,15 +186,15 @@
                         @endif
                     </article>
                 @empty
-                    <p class="rounded-xl bg-white/70 p-4 text-sm text-nav/65">{{ __('ui.quiz_team_ranking_empty') }}</p>
+                    <x-empty-state>{{ __('ui.quiz_team_ranking_empty') }}</x-empty-state>
                 @endforelse
             </section>
         @endif
     </div>
 
     @if ($pendingDeleteTeamId !== null)
-        <div class="fixed inset-0 z-[60] flex items-end justify-center bg-black/50 p-4 sm:items-center" wire:keydown.escape.window="cancelDeleteTeam">
-            <div role="dialog" aria-modal="true" aria-labelledby="quiz-team-delete-title" class="w-full max-w-[430px] space-y-4 rounded-3xl bg-white p-5 shadow-2xl" wire:click.stop>
+        <div class="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4" wire:keydown.escape.window="cancelDeleteTeam">
+            <div role="dialog" aria-modal="true" aria-labelledby="quiz-team-delete-title" class="max-h-[calc(100dvh-2rem)] w-full max-w-[430px] space-y-4 overflow-y-auto rounded-3xl bg-white p-5 shadow-2xl" wire:click.stop>
                 <div>
                     <h2 id="quiz-team-delete-title" class="text-lg font-semibold">{{ __('ui.quiz_team_delete_confirm') }}</h2>
                     <p class="mt-2 text-sm text-dark/65">{{ __('ui.quiz_team_delete_message', ['name' => $pendingDeleteTeamName]) }}</p>

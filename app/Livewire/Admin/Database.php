@@ -2,9 +2,11 @@
 
 namespace App\Livewire\Admin;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
@@ -173,6 +175,7 @@ class Database extends Component
         $columns = [];
         $visibleColumns = [];
         $rows = null;
+        $displayValues = [];
         $primaryKey = null;
         $canSoftDelete = false;
         $canHardDelete = false;
@@ -198,9 +201,47 @@ class Database extends Component
                 $query->orderBy($primaryKey);
             }
             $rows = $query->paginate(20, pageName: 'rowsPage');
+            foreach ($rows as $row) {
+                $rowId = spl_object_id($row);
+                foreach ($visibleColumns as $column) {
+                    $name = $column['name'];
+                    $displayValues[$rowId][$name] = $this->formatDisplayValue($column, $row->{$name} ?? null);
+                }
+            }
         }
 
-        return view('livewire.admin.database', compact('tables', 'columns', 'visibleColumns', 'rows', 'primaryKey', 'canSoftDelete', 'canHardDelete'));
+        return view('livewire.admin.database', compact('tables', 'columns', 'visibleColumns', 'rows', 'displayValues', 'primaryKey', 'canSoftDelete', 'canHardDelete'));
+    }
+
+    /** @param array<string, mixed> $column */
+    private function formatDisplayValue(array $column, mixed $value): string
+    {
+        if ($value === null) {
+            return __('ui.admin_db_null');
+        }
+
+        if (! is_scalar($value)) {
+            return '';
+        }
+
+        $text = (string) $value;
+        $type = strtolower((string) ($column['type'] ?? ''));
+        $name = strtolower((string) ($column['name'] ?? ''));
+        $hasTime = str_contains($text, ':') || preg_match('/\b\d{2}:\d{2}\b/', $text) === 1;
+        $isTimestamp = preg_match('/\b(datetime|timestamp)\b/', $type) === 1
+            || (str_ends_with($name, '_at') && $hasTime);
+
+        if ($isTimestamp) {
+            try {
+                return CarbonImmutable::parse($text, (string) config('app.timezone', 'UTC'))
+                    ->setTimezone((string) config('app.display_timezone', config('app.timezone', 'UTC')))
+                    ->format('Y-m-d H:i:s T');
+            } catch (\Throwable) {
+                // Keep malformed timestamp values visible for diagnosis.
+            }
+        }
+
+        return Str::limit($text, 80);
     }
 
     /** @return list<string> */

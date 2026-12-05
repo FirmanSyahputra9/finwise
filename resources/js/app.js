@@ -167,13 +167,102 @@ function bindLandingMotion() {
 }
 
 window.finwiseToast = window.finwiseToast || {
-    show(message, type = 'success', duration = 3000) {
-        window.dispatchEvent(new CustomEvent('app-toast', { detail: { message, type, duration } }));
+    show(message, type = 'success', duration = 3000, key = null) {
+        window.dispatchEvent(new CustomEvent('app-toast', { detail: { message, type, duration, key } }));
     },
-    dismiss() {
-        window.dispatchEvent(new CustomEvent('app-toast', { detail: { message: '', duration: 1 } }));
+    dismiss(key = null) {
+        window.dispatchEvent(new CustomEvent('app-toast-dismiss', { detail: { key } }));
     },
 };
+
+function bindNotificationToast() {
+    if (document.documentElement.dataset.notificationToastBound === 'true') return;
+    document.documentElement.dataset.notificationToastBound = 'true';
+
+    const queue = [];
+    let active = false;
+    let activeDetail = null;
+    let timer = null;
+    let hideTimer = null;
+
+    const finish = () => {
+        const card = document.querySelector('[data-notification-toast-card]');
+        if (card) {
+            card.classList.remove('is-visible');
+            card.classList.add('is-hiding');
+        }
+        window.clearTimeout(timer);
+        window.clearTimeout(hideTimer);
+        hideTimer = window.setTimeout(() => {
+            if (card) {
+                card.classList.add('hidden');
+                card.classList.remove('is-hiding');
+            }
+            active = false;
+            activeDetail = null;
+            showNext();
+        }, 250);
+    };
+
+    const showNext = () => {
+        if (active || queue.length === 0) return;
+        const host = document.querySelector('[data-notification-toast]');
+        const card = host?.querySelector('[data-notification-toast-card]');
+        const title = host?.querySelector('[data-notification-toast-title]');
+        if (!host || !card || !title) return;
+
+        const detail = queue.shift();
+        const type = detail.type || 'success';
+        activeDetail = detail;
+        title.textContent = detail.title || detail.message || '';
+        card.dataset.toastType = type;
+        card.querySelector('[data-notification-toast-spinner]')?.classList.toggle('hidden', type !== 'loading');
+        card.classList.remove('hidden', 'is-hiding');
+        active = true;
+        requestAnimationFrame(() => card.classList.add('is-visible'));
+
+        if (detail.duration !== 0) timer = window.setTimeout(finish, detail.duration || 3500);
+    };
+
+    const enqueue = (detail) => {
+        if (!detail) return;
+        if (detail.key) {
+            for (let index = queue.length - 1; index >= 0; index -= 1) {
+                if (queue[index].key === detail.key) queue.splice(index, 1);
+            }
+        }
+        queue.push(detail);
+        if (detail.key && active && activeDetail?.key === detail.key) {
+            finish();
+            return;
+        }
+        showNext();
+    };
+
+    const dismiss = (key = null) => {
+        for (let index = queue.length - 1; index >= 0; index -= 1) {
+            if (!key || queue[index].key === key) queue.splice(index, 1);
+        }
+        if (active && (!key || activeDetail?.key === key)) finish();
+    };
+
+    window.addEventListener('app-toast', (event) => enqueue(event.detail));
+    window.addEventListener('app-toast-dismiss', (event) => dismiss(event.detail?.key || null));
+    window.addEventListener('notification-arrived', (event) => {
+        const sound = document.querySelector('[data-notification-sound]');
+        if (sound) {
+            sound.currentTime = 0;
+            sound.play().catch(() => {});
+        }
+        (event.detail?.notifications || []).forEach((notification) => enqueue({ ...notification, type: 'success', duration: 5000 }));
+    });
+    document.addEventListener('click', (event) => {
+        if (!event.target.closest?.('[data-notification-toast-close]') || !active) return;
+        finish();
+    });
+}
+
+bindNotificationToast();
 
 function bindPasswordVisibility() {
     if (document.documentElement.dataset.passwordVisibilityBound === 'true') return;
@@ -383,10 +472,11 @@ function bindProfilePhotoInput() {
         if (!file) return;
 
         const status = input.closest('div')?.querySelector('[data-profile-photo-status]');
+        const toastKey = 'profile-photo';
         const setStatus = (message, type = 'success', duration = 3000) => {
             if (status) status.textContent = message;
-            if (message) window.finwiseToast.show(message, type, duration);
-            else window.finwiseToast.dismiss();
+            if (message) window.finwiseToast.show(message, type, duration, toastKey);
+            else window.finwiseToast.dismiss(toastKey);
         };
         const conversionError = input.dataset.photoError || 'Could not convert this image to WebP.';
         const uploadError = input.dataset.photoUploadError || 'Could not upload this photo. Please try again.';
@@ -593,49 +683,76 @@ function bindChatPhotoInputs() {
         sendButton.disabled = true;
         queue.hidden = false;
 
+        const total = queuedCount + files.length;
+        let completed = queuedCount;
+        let failed = 0;
+        let cancelled = false;
+        const counter = queue.querySelector('[data-chat-photo-count]');
+        const state = queue.querySelector('[data-chat-photo-state]');
+        const track = queue.querySelector('[data-chat-photo-progress]');
+        const bar = queue.querySelector('[data-chat-photo-progress-bar]');
+        const cancelButton = queue.querySelector('[data-chat-photo-cancel]');
+        const temporaryNames = form._chatTemporaryPhotoNames ??= [];
+        state.textContent = input.dataset.chatPhotoConverting || 'Compressing photos to WebP…';
+        bar.style.width = `${total > 0 ? (completed / total) * 100 : 0}%`;
+
+        const cancelQueue = () => {
+            if (cancelled) return;
+            cancelled = true;
+            wire.cancelUpload('photos');
+            temporaryNames.splice(0).forEach((filename) => wire.removeUpload('photos', filename));
+            form.dataset.photoCount = '0';
+            cancelButton.onclick = null;
+            queue.hidden = true;
+        };
+        cancelButton.onclick = cancelQueue;
+
+        const updateProgress = (currentProgress = 0) => {
+            counter.textContent = `${Math.min(total, completed + (completed < total ? 1 : 0))}/${total}`;
+            const percentage = ((completed + currentProgress / 100) / total) * 100;
+            bar.style.width = `${Math.min(100, percentage)}%`;
+            track.setAttribute('aria-valuenow', String(Math.round(Math.min(100, percentage))));
+        };
+        updateProgress();
+
         for (let index = 0; index < files.length; index++) {
+            if (cancelled) break;
             const file = files[index];
-            const row = document.createElement('div');
-            row.className = 'flex items-center gap-2 rounded-xl bg-light px-2 py-1.5 text-[10px]';
-            const icon = document.createElement('span');
-            icon.className = 'grid size-7 shrink-0 place-items-center rounded-lg bg-white text-nav';
-            icon.textContent = `${index + 1}/${files.length}`;
-            const details = document.createElement('div');
-            details.className = 'min-w-0 flex-1';
-            const name = document.createElement('div');
-            name.className = 'truncate font-medium text-dark';
-            name.textContent = file.name;
-            const state = document.createElement('div');
-            state.className = 'text-dark/50';
-            state.textContent = input.dataset.chatPhotoConverting || 'Compressing photo to WebP…';
-            const track = document.createElement('div');
-            track.className = 'mt-1 h-1 overflow-hidden rounded-full bg-dark/10';
-            const bar = document.createElement('div');
-            bar.className = 'h-full w-0 rounded-full bg-nav transition-[width]';
-            track.append(bar);
-            details.append(name, state, track);
-            row.append(icon, details);
-            queue.append(row);
+            updateProgress();
 
             try {
                 if (!file.type.startsWith('image/')) throw new Error('Unsupported photo.');
                 const blob = await compressChatPhoto(file);
                 const converted = new File([blob], `chat-photo-${Date.now()}-${index}.webp`, { type: 'image/webp' });
+                if (cancelled) break;
                 state.textContent = input.dataset.chatPhotoUploading || 'Uploading photo…';
                 await new Promise((resolve, reject) => {
-                    wire.uploadMultiple('photos', [converted], resolve, () => reject(new Error('Upload failed.')), (progressEvent) => {
-                        const progress = progressEvent.detail?.progress ?? 0;
-                        bar.style.width = `${progress}%`;
-                    });
+                    wire.uploadMultiple(
+                        'photos',
+                        [converted],
+                        (filenames) => {
+                            const uploadedNames = Array.isArray(filenames) ? filenames : [filenames];
+                            if (cancelled) uploadedNames.forEach((filename) => wire.removeUpload('photos', filename));
+                            else temporaryNames.push(...uploadedNames);
+                            resolve();
+                        },
+                        () => reject(new Error('Upload failed.')),
+                        (progressEvent) => updateProgress(progressEvent.detail?.progress ?? 0),
+                        () => reject(new Error('Upload cancelled.')),
+                    );
                 });
-                bar.style.width = '100%';
-                state.textContent = input.dataset.chatPhotoReady || 'Ready to send';
+                if (cancelled) break;
                 form.dataset.photoCount = String(Number(form.dataset.photoCount || 0) + 1);
             } catch (_) {
-                row.classList.add('text-red-600');
-                state.textContent = input.dataset.chatPhotoFailed || 'Processing failed';
+                if (cancelled) break;
+                failed++;
                 bar.classList.add('bg-red-500');
             }
+            completed++;
+            updateProgress();
+            state.textContent = index < files.length - 1
+                ? (input.dataset.chatPhotoConverting || 'Compressing photos to WebP…')
+                : (failed > 0 ? (input.dataset.chatPhotoFailed || 'Some photos could not be processed.') : (input.dataset.chatPhotoReady || 'Photos ready to send'));
         }
 
         input.disabled = false;
@@ -684,11 +801,17 @@ function bindChatPhotoInputs() {
     document.addEventListener('chat-photos-sent', () => {
         const queue = document.querySelector('[data-chat-photo-queue]');
         if (queue) {
-            queue.replaceChildren();
             queue.hidden = true;
+            const progress = queue.querySelector('[data-chat-photo-progress-bar]');
+            if (progress) progress.style.width = '0%';
+            const cancelButton = queue.querySelector('[data-chat-photo-cancel]');
+            if (cancelButton) cancelButton.onclick = null;
         }
         const form = document.querySelector('[data-chat-composer]');
-        if (form) delete form.dataset.photoCount;
+        if (form) {
+            delete form.dataset.photoCount;
+            form._chatTemporaryPhotoNames = [];
+        }
     });
 }
 
@@ -1166,7 +1289,10 @@ function fitAmount(element, force = false) {
     }
 
     const baseSize = Number.parseFloat(element.dataset.fitBaseSize);
-    const minSize = Math.max(10, baseSize * 0.62);
+    const configuredMinSize = Number.parseFloat(element.dataset.fitMinSize);
+    const minSize = Number.isFinite(configuredMinSize) && configuredMinSize > 0
+        ? configuredMinSize
+        : Math.max(10, baseSize * 0.62);
     let size = baseSize;
     element.style.fontSize = `${baseSize}px`;
     while (element.scrollWidth > element.clientWidth + 1 && size > minSize) {

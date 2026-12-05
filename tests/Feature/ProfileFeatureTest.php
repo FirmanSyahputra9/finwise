@@ -2,6 +2,7 @@
 
 use App\Livewire\Profile;
 use App\Models\User;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
@@ -47,6 +48,15 @@ it('shows the device zoom lock switch in appearance settings', function () {
         ->assertSee('disableZoom: true', false);
 });
 
+it('provides the account username to password managers in the security form', function () {
+    $user = User::factory()->create();
+    $this->actingAs($user);
+
+    Livewire::test(Profile::class)
+        ->assertSee('name="username" type="text" autocomplete="username" value="'.$user->email.'"', false)
+        ->assertSee('aria-label="'.__('ui.email').'" tabindex="-1" class="sr-only"', false);
+});
+
 it('serves a blurred fallback when a profile photo file is missing', function () {
     Storage::fake('public');
 
@@ -55,6 +65,29 @@ it('serves a blurred fallback when a profile photo file is missing', function ()
         ->assertHeader('Content-Type', 'image/svg+xml; charset=UTF-8')
         ->assertSee('feGaussianBlur', false)
         ->assertSee(__('ui.photo_unavailable'), false);
+});
+
+it('returns an app route for uploaded profile photos instead of a storage symlink URL', function () {
+    Storage::fake('public');
+    $user = User::factory()->create();
+    $photo = new UploadedFile(
+        base_path('tests/Fixtures/profile-photo-1024.webp'),
+        'profile-photo.webp',
+        'image/webp',
+        UPLOAD_ERR_OK,
+        true,
+    );
+
+    $response = $this->actingAs($user)->postJson(route('profile.photo'), ['photo' => $photo]);
+    $path = $user->fresh()->profile_photo_path;
+
+    $response->assertOk()
+        ->assertJsonPath('url', route('profile.photo.show', ['path' => $path]));
+    Storage::disk('public')->assertExists($path);
+
+    $this->get(route('profile.photo.show', ['path' => $path]))
+        ->assertOk()
+        ->assertHeader('Content-Type', 'image/webp');
 });
 
 it('groups appearance controls without removing any settings', function () {

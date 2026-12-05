@@ -1,6 +1,6 @@
 @props(['title' => null, 'subtitle' => null, 'left' => false, 'variant' => 'default'])
 <div data-screen-scroll data-screen-variant="{{ $variant }}" class="flex min-w-0 flex-col {{ $variant === 'quiz-game' ? 'h-dvh min-h-dvh overflow-hidden' : 'min-h-dvh' }}">
-    <header data-screen-header class="{{ $variant === 'quiz-game' ? 'hidden' : 'app-screen-header sticky top-0 z-30 bg-[#052224] px-5 pt-12 sm:px-9 sm:pt-14' }}">
+    <header data-screen-header class="{{ $variant === 'quiz-game' ? 'hidden' : 'app-screen-header sticky top-0 z-30 bg-contrast-surface px-5 pt-12 sm:px-9 sm:pt-14' }}">
         @if (isset($header))
             {{ $header }}
         @elseif ($title)
@@ -10,9 +10,9 @@
                         <x-exit-to-more />
                     @endif
                     <div class="min-w-0">
-                        <h1 class="truncate text-lg font-semibold leading-tight text-white">{{ $title }}</h1>
+                        <h1 class="truncate text-lg font-semibold leading-tight text-on-contrast-surface">{{ $title }}</h1>
                         @if ($subtitle)
-                            <p class="truncate font-spartan text-sm text-white/80">{{ $subtitle }}</p>
+                            <p class="truncate font-spartan text-sm text-on-contrast-surface">{{ $subtitle }}</p>
                         @endif
                     </div>
                 </div>

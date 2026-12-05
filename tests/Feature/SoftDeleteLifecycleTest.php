@@ -19,8 +19,23 @@ use Livewire\Livewire;
 it('renders the empty undo components with stable Livewire roots', function () {
     $this->actingAs(User::factory()->create());
 
-    Livewire::test(DeletionUndo::class)->assertDontSee('Dihapus sementara');
+    Livewire::test(DeletionUndo::class)
+        ->assertDontSee('Dihapus sementara')
+        ->assertSee('x-on:deletion-made.window', false)
+        ->assertSee('x-init="startTimer(', false)
+        ->assertDontSee('x-effect=', false);
     Livewire::test(DeletedItems::class)->assertDontSee('Baru dihapus');
+});
+
+it('updates the undo banner from the deletion event without an Alpine effect', function () {
+    $this->actingAs(User::factory()->create());
+
+    Livewire::test(DeletionUndo::class)
+        ->dispatch('deletion-made', type: 'budget', id: 42)
+        ->assertSet('type', 'budget')
+        ->assertSet('recordId', '42')
+        ->assertSee('Dihapus sementara')
+        ->assertDontSee('x-effect=', false);
 });
 
 it('soft deletes a transaction immediately and lets the owner undo it from the deleted list', function () {

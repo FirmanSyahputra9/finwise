@@ -40,7 +40,7 @@
     </x-screen>
 
     @if ($formOpen)
-        <div class="fixed inset-0 z-40 grid place-items-center bg-black/50 px-6" wire:click.self="$set('formOpen', false)" x-on:keydown.escape.window="$wire.set('formOpen', false)">
+        <x-modal-backdrop wire:click.self="$set('formOpen', false)" x-on:keydown.escape.window="$wire.set('formOpen', false)">
             <form wire:submit="save" class="card-3d w-full max-w-[360px] rounded-[24px] bg-white p-6">
                 <h2 class="text-center text-xl font-bold text-dark">{{ $editingId ? __('ui.edit_goal') : __('ui.new_goal') }}</h2>
                 <label class="label" for="goal-name">{{ __('ui.goal_name') }}</label><input id="goal-name" type="text" wire:model="name" placeholder="{{ __('ui.goal_name') }}" class="field">
@@ -52,6 +52,6 @@
                 <button type="submit" class="btn mt-6 inline-flex items-center justify-center gap-2 w-full"><span wire:loading wire:target="save" class="app-spinner"></span>{{ __('ui.save_goal') }}</button>
                 <button type="button" wire:click="$set('formOpen', false)" class="btn-soft mt-2 w-full">{{ __('ui.cancel') }}</button>
             </form>
-        </div>
+        </x-modal-backdrop>
     @endif
 </div>

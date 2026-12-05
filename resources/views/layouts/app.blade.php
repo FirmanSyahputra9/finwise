@@ -132,15 +132,15 @@
                 <h2 id="app-confirm-title" class="text-lg font-semibold text-dark">{{ __('ui.confirmation') }}</h2>
                 <p id="app-confirm-message" class="mt-3 text-sm leading-relaxed text-dark/70"></p>
                 <div class="mt-6 flex justify-end gap-3">
-                    <button type="button" data-confirm-cancel class="rounded-full bg-light px-5 py-2 text-sm font-medium text-dark">{{ __('ui.cancel') }}</button>
+                    <button type="button" data-confirm-cancel class="button-secondary rounded-full px-5 py-2 text-sm font-medium">{{ __('ui.cancel') }}</button>
                     <button type="button" data-confirm-accept class="rounded-full bg-red-600 px-5 py-2 text-sm font-medium text-white">{{ __('ui.confirm') }}</button>
                 </div>
             </section>
         </div>
         <div id="offline-sync-status" class="fixed top-20 left-1/2 z-40 hidden w-[min(390px,calc(100vw-32px))] -translate-x-1/2 rounded-xl bg-white p-3 text-xs text-dark shadow-lg" role="status"></div>
-        <div id="pwa-install-prompt" class="fixed z-50 hidden items-center gap-1 rounded-full bg-dark p-1 shadow-lg">
-            <button id="pwa-install-button" type="button" class="rounded-full px-4 py-2 text-xs font-medium text-mint transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mint">{{ __('ui.install_app') }}</button>
-            <button id="pwa-install-dismiss" type="button" aria-label="{{ __('ui.close') }}" title="{{ __('ui.close') }}" class="grid size-8 place-items-center rounded-full border-l border-white/50 text-mint transition hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mint">&times;</button>
+        <div id="pwa-install-prompt" class="fixed z-50 hidden flex items-center gap-1 rounded-full bg-contrast-surface p-1 text-on-contrast-surface shadow-lg">
+            <button id="pwa-install-button" type="button" class="rounded-full px-4 py-2 text-xs font-medium text-on-contrast-surface transition hover:bg-contrast-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-contrast-focus">{{ __('ui.install_app') }}</button>
+            <button id="pwa-install-dismiss" type="button" aria-label="{{ __('ui.close') }}" title="{{ __('ui.close') }}" class="grid size-8 place-items-center rounded-full border-l border-contrast-border/50 text-on-contrast-surface transition hover:bg-contrast-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-contrast-focus">&times;</button>
         </div>
         @auth
         @if ($pushPublicKey = app(\App\Support\WebPushSettings::class)->publicKey())
@@ -151,7 +151,7 @@
                 <p class="mt-2 text-center text-sm leading-relaxed text-dark/70">{{ __('ui.push_prompt_message') }}</p>
                 <div class="mt-6 grid grid-cols-2 gap-3">
                     <button type="button" data-push-prompt-dismiss class="rounded-full bg-light px-4 py-3 text-sm font-medium">{{ __('ui.push_prompt_later') }}</button>
-                    <button type="button" data-enable-notifications data-push-first-allow data-user-id="{{ auth()->id() }}" data-vapid-key="{{ $pushPublicKey }}" data-subscription-url="{{ route('notifications.push-subscription.store') }}" data-granted-label="{{ __('ui.notifications_allowed') }}" data-denied-label="{{ __('ui.notifications_blocked') }}" data-enable-label="{{ __('ui.enable_notifications') }}" data-error-label="{{ __('ui.notifications_setup_failed') }}" class="rounded-full bg-main px-4 py-3 text-sm font-semibold">{{ __('ui.push_prompt_allow') }}</button>
+                    <button type="button" data-enable-notifications data-push-first-allow data-user-id="{{ auth()->id() }}" data-vapid-key="{{ $pushPublicKey }}" data-subscription-url="{{ route('notifications.push-subscription.store') }}" data-granted-label="{{ __('ui.notifications_allowed') }}" data-denied-label="{{ __('ui.notifications_blocked') }}" data-enable-label="{{ __('ui.enable_notifications') }}" data-error-label="{{ __('ui.notifications_setup_failed') }}" class="button-primary rounded-full px-4 py-3 text-sm font-semibold">{{ __('ui.push_prompt_allow') }}</button>
                 </div>
             </section>
         </div>
@@ -184,7 +184,7 @@
         <nav id="bottom-navigation" wire:transition.navigate="bottom-navigation" class="fixed inset-x-0 bottom-0 z-40 mx-auto flex h-[88px] max-w-[430px] items-center justify-around gap-1.5 rounded-t-[36px] bg-light px-3 shadow-[0_-8px_30px_rgba(20,50,45,.12)]">
             @foreach ([['dashboard', 'home', __('ui.home')], ['analysis', 'analysis', __('ui.analysis')], ['transactions', 'transactions', __('ui.transactions')], ['savings-goals', 'savings', __('ui.savings')], ['profile', 'profile', __('ui.profile')]] as [$route, $icon, $label])
                 <a href="{{ route($route) }}" wire:navigate
-                   data-bottom-nav-item="{{ $loop->index }}" data-bottom-nav-route="{{ $route }}" aria-current="{{ request()->routeIs($route) ? 'page' : 'false' }}" aria-label="{{ $label }}" class="flex h-[58px] min-w-14 flex-1 flex-col items-center justify-center gap-1 rounded-[18px] px-1 text-nav {{ request()->routeIs($route) ? 'bg-main text-dark' : '' }}">
+                   data-bottom-nav-item="{{ $loop->index }}" data-bottom-nav-route="{{ $route }}" aria-current="{{ request()->routeIs($route) ? 'page' : 'false' }}" aria-label="{{ $label }}" class="flex h-[58px] min-w-14 flex-1 flex-col items-center justify-center gap-1 rounded-[18px] px-1 {{ request()->routeIs($route) ? 'bg-main text-on-main' : 'text-nav' }}">
                     <x-icon :name="$icon" class="size-5" />
                     <span class="text-[10px] font-medium leading-none">{{ $label }}</span>
                 </a>

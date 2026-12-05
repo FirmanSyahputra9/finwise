@@ -95,7 +95,7 @@
     }
 }">
     <input
-        @if ($id) id="{{ $id }}" @endif
+        id="{{ $id ?? 'money-input-'.\Illuminate\Support\Str::slug($model) }}"
         type="text"
         inputmode="numeric"
         autocomplete="off"

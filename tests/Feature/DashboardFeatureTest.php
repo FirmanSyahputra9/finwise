@@ -98,7 +98,7 @@ it('shows a closable PWA install prompt above the bottom navigation', function (
     $this->get(route('dashboard'))
         ->assertOk()
         ->assertSee('id="pwa-install-prompt"', false)
-        ->assertSee('fixed z-50 hidden items-center gap-1 rounded-full bg-dark', false)
+        ->assertSee('fixed z-50 hidden flex items-center gap-1 rounded-full bg-contrast-surface p-1 text-on-contrast-surface', false)
         ->assertSee('id="pwa-install-button"', false)
         ->assertSee('id="pwa-install-dismiss"', false);
 });

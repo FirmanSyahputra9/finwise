@@ -15,7 +15,7 @@
                 @foreach (['expense' => __('ui.expense'), 'income' => __('ui.income'), 'transfer' => __('ui.transfer')] as $value => $label)
                     <button type="button" aria-pressed="{{ $type === $value ? 'true' : 'false' }}"
                         data-offline-type="{{ $value }}" wire:click="$set('type', '{{ $value }}')"
-                        class="min-h-11 min-w-0 rounded-[14px] px-1 py-2 text-center text-[clamp(0.65rem,3.4vw,0.8rem)] font-medium leading-tight transition {{ $type === $value ? 'bg-main text-ink shadow-sm' : 'bg-transparent text-dark/70' }}">
+                        class="min-h-11 min-w-0 rounded-[14px] px-1 py-2 text-center text-[clamp(0.65rem,3.4vw,0.8rem)] font-medium leading-tight transition {{ $type === $value ? 'bg-main text-on-main shadow-sm' : 'bg-transparent text-dark/70' }}">
                         <span
                             class="min-[380px]:hidden">{{ ['expense' => __('ui.out_short'), 'income' => __('ui.in_short'), 'transfer' => __('ui.transfer')][$value] }}</span>
                         <span class="hidden min-[380px]:inline">{{ $label }}</span>

@@ -422,6 +422,8 @@ it('lets the leader delete an unplayed team but preserves a team after a game st
         ->call('requestDeleteTeam', $emptyTeam->id)
         ->assertSet('pendingDeleteTeamId', $emptyTeam->id)
         ->assertSee(__('ui.quiz_team_delete_confirm'))
+        ->assertSee('fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4', false)
+        ->assertSee('max-h-[calc(100dvh-2rem)] w-full max-w-[430px] space-y-4 overflow-y-auto rounded-3xl bg-white p-5 shadow-2xl', false)
         ->call('cancelDeleteTeam')
         ->assertSet('pendingDeleteTeamId', null)
         ->call('requestDeleteTeam', $emptyTeam->id)

@@ -30,30 +30,30 @@
         <section>
             <h2 class="mb-3 font-semibold">{{ __('ui.more_games') }}</h2>
             <div class="grid grid-cols-2 gap-3">
-                <a href="{{ route('sudoku') }}" data-game-name="{{ __('ui.sudoku') }}" data-game-icon="sudoku" x-on:click="launchGame($event)" class="card-3d flex items-center gap-3 rounded-2xl bg-white p-4 text-sm font-medium text-dark"><x-icon name="sudoku" class="size-5 shrink-0 text-nav" />{{ __('ui.sudoku') }}</a>
-                <a href="{{ route('mario') }}" data-game-name="{{ __('ui.mario_game') }}" data-game-icon="mario" x-on:click="launchGame($event)" class="card-3d flex min-w-0 items-center gap-2 rounded-2xl bg-white p-4 text-sm font-medium text-dark"><img src="{{ asset('games/super-mario/images/icon.png') }}" alt="" class="size-6 shrink-0 rounded-md object-contain"><span class="min-w-0 truncate whitespace-nowrap">{{ __('ui.mario_game') }}</span></a>
-                <a href="{{ route('quiz') }}" data-game-name="{{ __('ui.quiz') }}" data-game-icon="quiz" x-on:click="launchGame($event)" class="card-3d flex items-center gap-3 rounded-2xl bg-white p-4 text-sm font-medium text-dark"><x-icon name="quiz" class="size-6 shrink-0" />{{ __('ui.quiz') }}</a>
+                <x-menu-link href="{{ route('sudoku') }}" data-game-name="{{ __('ui.sudoku') }}" data-game-icon="sudoku" x-on:click="launchGame($event)"><x-icon name="sudoku" class="size-5 shrink-0 text-nav" />{{ __('ui.sudoku') }}</x-menu-link>
+                <x-menu-link href="{{ route('mario') }}" data-game-name="{{ __('ui.mario_game') }}" data-game-icon="mario" x-on:click="launchGame($event)" class="min-w-0 gap-2"><img src="{{ asset('games/super-mario/images/icon.png') }}" alt="" class="size-6 shrink-0 rounded-md object-contain"><span class="min-w-0 truncate whitespace-nowrap">{{ __('ui.mario_game') }}</span></x-menu-link>
+                <x-menu-link href="{{ route('quiz') }}" data-game-name="{{ __('ui.quiz') }}" data-game-icon="quiz" x-on:click="launchGame($event)"><x-icon name="quiz" class="size-6 shrink-0" />{{ __('ui.quiz') }}</x-menu-link>
             </div>
         </section>
         <section>
             <h2 class="mb-3 font-semibold">{{ __('ui.more_communication') }}</h2>
             <div class="grid grid-cols-2 gap-3">
-                <a href="{{ route('chat') }}" wire:navigate class="card-3d flex items-center gap-3 rounded-2xl bg-white p-4 text-sm font-medium text-dark"><x-icon name="chat" class="size-5 shrink-0 text-nav" />{{ __('ui.chat') }}</a>
+                <x-menu-link href="{{ route('chat') }}" wire:navigate><x-icon name="chat" class="size-5 shrink-0 text-nav" />{{ __('ui.chat') }}</x-menu-link>
             </div>
         </section>
         <section>
             <h2 class="mb-3 font-semibold">{{ __('ui.app_releases_title') }}</h2>
             <div class="grid grid-cols-2 gap-3">
-                <a href="{{ route('updates') }}" wire:navigate class="card-3d flex items-center gap-3 rounded-2xl bg-white p-4 text-sm font-medium text-dark"><x-icon name="inbox" class="size-5 shrink-0 text-nav" />{{ __('ui.app_releases_title') }}</a>
+                <x-menu-link href="{{ route('updates') }}" wire:navigate><x-icon name="inbox" class="size-5 shrink-0 text-nav" />{{ __('ui.app_releases_title') }}</x-menu-link>
             </div>
         </section>
         <section>
             <h2 class="mb-3 font-semibold">{{ __('ui.more_management') }}</h2>
             <div class="grid grid-cols-2 gap-3">
-                <a href="{{ route('categories') }}" wire:navigate class="card-3d flex items-center gap-3 rounded-2xl bg-white p-4 text-sm font-medium text-dark"><x-icon name="category" class="size-5 shrink-0 text-nav" />{{ __('ui.categories') }}</a>
+                <x-menu-link href="{{ route('categories') }}" wire:navigate><x-icon name="category" class="size-5 shrink-0 text-nav" />{{ __('ui.categories') }}</x-menu-link>
                 @if (auth()->id() === 1)
-                    <a href="{{ route('admin.users') }}" wire:navigate class="card-3d flex items-center gap-3 rounded-2xl bg-white p-4 text-sm font-medium text-dark"><x-icon name="users" class="size-5 shrink-0 text-nav" />{{ __('ui.admin_management_short') }}</a>
-                    <a href="{{ route('admin.database') }}" wire:navigate class="card-3d flex items-center gap-3 rounded-2xl bg-white p-4 text-sm font-medium text-dark"><x-icon name="database" class="size-5 shrink-0 text-nav" />{{ __('ui.admin_db_title') }}</a>
+                    <x-menu-link href="{{ route('admin.users') }}" wire:navigate><x-icon name="users" class="size-5 shrink-0 text-nav" />{{ __('ui.admin_management_short') }}</x-menu-link>
+                    <x-menu-link href="{{ route('admin.database') }}" wire:navigate><x-icon name="database" class="size-5 shrink-0 text-nav" />{{ __('ui.admin_db_title') }}</x-menu-link>
                 @endif
             </div>
         </section>

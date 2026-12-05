@@ -100,7 +100,7 @@
                                 @if ($row['type'] === 'group')
                                     <span class="grid size-10 shrink-0 place-items-center rounded-full bg-dark font-semibold text-mint">{{ mb_strtoupper(mb_substr($title, 0, 1)) }}</span>
                                 @else
-                                    <span class="grid size-10 shrink-0 place-items-center overflow-hidden rounded-full bg-sky font-semibold text-white">@if ($person->profile_photo_path)<img src="{{ route('profile.photo.show', ['path' => $person->profile_photo_path]) }}" alt="" class="h-full w-full object-cover">@else{{ mb_strtoupper(mb_substr($title ?? '?', 0, 1)) }}@endif</span>
+                                    <span class="grid size-10 shrink-0 place-items-center overflow-hidden rounded-full bg-sky font-semibold text-on-sky">@if ($person->profile_photo_path)<img src="{{ route('profile.photo.show', ['path' => $person->profile_photo_path]) }}" alt="" class="h-full w-full object-cover">@else{{ mb_strtoupper(mb_substr($title ?? '?', 0, 1)) }}@endif</span>
                                 @endif
                                 <span class="min-w-0 flex-1">
                                     <span class="flex items-center gap-1 truncate text-sm {{ $unreadCount > 0 ? 'font-semibold' : 'font-medium' }} text-dark">@if ($row['type'] === 'direct')<span class="size-2 shrink-0 rounded-full {{ $person->is_online ? 'bg-emerald-500' : 'bg-dark/20' }}" title="{{ $person->is_online ? __('ui.chat_online') : __('ui.chat_offline') }}"></span>@endif<span class="truncate">{{ $title }}</span>@if ($row['type'] === 'group')<span class="ml-2 text-[10px] font-normal text-dark/50">{{ __('ui.chat_groups') }}</span>@endif</span>

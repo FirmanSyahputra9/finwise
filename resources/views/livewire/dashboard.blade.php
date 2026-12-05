@@ -62,10 +62,10 @@
     <section>
         <h2 class="mb-3 font-semibold">{{ __('ui.quick_access') }}</h2>
         <div class="grid grid-cols-2 gap-3">
-            <a href="{{ route('chat') }}" wire:navigate class="card-3d flex items-center gap-3 rounded-2xl bg-white p-4 text-sm font-medium text-dark"><x-icon name="chat" class="size-5 text-nav" />{{ __('ui.chat') }}</a>
-            <a href="{{ route('categories') }}" wire:navigate class="card-3d flex items-center gap-3 rounded-2xl bg-white p-4 text-sm font-medium text-dark"><x-icon name="category" class="size-5 text-nav" />{{ __('ui.categories') }}</a>
-            <a href="{{ route('profile', ['section' => 'appearance']) }}" wire:navigate class="card-3d flex items-center gap-3 rounded-2xl bg-white p-4 text-sm font-medium text-dark"><x-icon name="setting" class="size-5 shrink-0 text-nav" />{{ __('ui.appearance_settings') }}</a>
-            <a href="{{ route('more') }}" wire:navigate class="card-3d flex items-center gap-3 rounded-2xl bg-white p-4 text-sm font-medium text-dark"><x-icon name="more" class="size-5 text-nav" />{{ __('ui.more') }}</a>
+            <x-menu-link href="{{ route('chat') }}" wire:navigate><x-icon name="chat" class="size-5 text-nav" />{{ __('ui.chat') }}</x-menu-link>
+            <x-menu-link href="{{ route('categories') }}" wire:navigate><x-icon name="category" class="size-5 text-nav" />{{ __('ui.categories') }}</x-menu-link>
+            <x-menu-link href="{{ route('profile', ['section' => 'appearance']) }}" wire:navigate><x-icon name="setting" class="size-5 shrink-0 text-nav" />{{ __('ui.appearance_settings') }}</x-menu-link>
+            <x-menu-link href="{{ route('more') }}" wire:navigate><x-icon name="more" class="size-5 text-nav" />{{ __('ui.more') }}</x-menu-link>
         </div>
     </section>
 

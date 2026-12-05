@@ -77,6 +77,33 @@ it('shows online and offline states for connected contacts', function () {
         ->assertSeeHtml('title="'.__('ui.chat_offline').'"');
 });
 
+it('shows the empty message validation above the chat composer without adding a flow row', function () {
+    $sender = User::factory()->create();
+    $receiver = User::factory()->create();
+    $connection = ChatConnection::create([
+        'user_one_id' => min($sender->id, $receiver->id),
+        'user_two_id' => max($sender->id, $receiver->id),
+        'requested_by' => $sender->id,
+        'status' => 'accepted',
+    ]);
+
+    Livewire::actingAs($sender)
+        ->test(Chat::class)
+        ->set('selectedConnection', $connection->id)
+        ->call('send')
+        ->assertHasErrors('message')
+        ->assertSee(__('ui.chat_message_or_photo_required'))
+        ->assertSet('composerValidationVersion', 1)
+        ->assertSeeHtml('class="chat-composer-error mb-2 px-2 text-xs"')
+        ->assertSeeHtml('data-chat-photo-queue wire:ignore hidden')
+        ->assertSeeHtml('data-chat-photo-cancel aria-label="Batal"')
+        ->assertSeeHtml('clearComposerValidation(1), 5000)')
+        ->call('clearComposerValidation', 0)
+        ->assertHasErrors('message')
+        ->call('clearComposerValidation', 1)
+        ->assertHasNoErrors();
+});
+
 it('shows the latest message preview and sorts mixed conversations by newest message', function () {
     $owner = User::factory()->create();
     $contact = User::factory()->create();

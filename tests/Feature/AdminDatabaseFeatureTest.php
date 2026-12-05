@@ -72,6 +72,26 @@ it('browses and manages rows by their primary key', function () {
     expect(DB::table('admin_db_test_rows')->count())->toBe(2);
 });
 
+it('renders datetime columns in the configured display timezone but leaves dates unchanged', function () {
+    config(['app.timezone' => 'UTC', 'app.display_timezone' => 'Asia/Jakarta']);
+    Schema::create('admin_db_timestamp_rows', function (Blueprint $table): void {
+        $table->id();
+        $table->dateTime('created_at');
+        $table->date('business_date');
+    });
+    DB::table('admin_db_timestamp_rows')->insert([
+        'created_at' => '2026-12-05 00:00:00',
+        'business_date' => '2026-12-05',
+    ]);
+    $admin = User::factory()->create(['id' => 1]);
+
+    Livewire::actingAs($admin)
+        ->test(AdminDatabase::class)
+        ->call('selectTable', 'admin_db_timestamp_rows')
+        ->assertSee('2026-12-05 07:00:00 WIB')
+        ->assertSee('2026-12-05');
+});
+
 it('rejects numeric values that do not match the SQLite column type', function () {
     Schema::create('admin_db_test_rows', function (Blueprint $table): void {
         $table->id();

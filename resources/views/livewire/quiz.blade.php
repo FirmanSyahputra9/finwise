@@ -116,9 +116,9 @@
                             @php($isSelectedOption = count($correctAnswers) > 1 ? in_array($letter, $selectedAnswers, true) : $selectedAnswer === $letter)
                             <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-dark/10 p-3 {{ $answerChecked && $isCorrectOption ? 'border-emerald-500 bg-emerald-50' : '' }} {{ $answerChecked && $isSelectedOption && ! $isCorrectOption ? 'border-red-400 bg-red-50' : '' }}">
                                 @if (count($correctAnswers) > 1)
-                                    <input type="checkbox" wire:model="selectedAnswers" value="{{ $letter }}" @disabled($answerChecked) class="mt-1 accent-emerald-600">
+                                    <input name="selected_answers[]" type="checkbox" wire:model="selectedAnswers" value="{{ $letter }}" @disabled($answerChecked) class="mt-1 accent-emerald-600">
                                 @else
-                                    <input type="radio" wire:model="selectedAnswer" value="{{ $letter }}" @disabled($answerChecked) class="mt-1 accent-emerald-600">
+                                    <input name="selected_answer" type="radio" wire:model="selectedAnswer" value="{{ $letter }}" @disabled($answerChecked) class="mt-1 accent-emerald-600">
                                 @endif
                                 <span><strong>{{ $letter }}.</strong> {{ $choice }}</span>
                             </label>
@@ -190,7 +190,7 @@
                 @if ($extractedText !== '' && ! ($pastingText && $questions === []))
                     <details class="rounded-xl bg-white/70 p-3">
                         <summary class="cursor-pointer text-sm font-medium">{{ __('ui.quiz_extracted_text') }}</summary>
-                        <textarea wire:model="extractedText" rows="8" class="mt-3 w-full rounded-xl border border-dark/15 bg-white p-3 text-sm" aria-label="{{ __('ui.quiz_extracted_text') }}"></textarea>
+                        <textarea id="quiz-extracted-text" name="extracted_text" wire:model="extractedText" rows="8" class="mt-3 w-full rounded-xl border border-dark/15 bg-white p-3 text-sm" aria-label="{{ __('ui.quiz_extracted_text') }}"></textarea>
                         <button type="button" wire:click="parseExtractedText" title="{{ __('ui.quiz_parse_again') }}" aria-label="{{ __('ui.quiz_parse_again') }}" class="mt-2 grid size-10 place-items-center rounded-xl bg-light text-dark"><x-icon name="undo" class="size-4" /></button>
                         @error('extractedText') <p class="mt-2 text-sm text-red-600">{{ $message }}</p> @enderror
                     </details>
@@ -202,7 +202,7 @@
                         <h3 class="font-semibold">{{ __('ui.quiz_paste_text_title') }}</h3>
                         <p class="text-sm text-dark/65">{{ __('ui.quiz_paste_text_hint') }}</p>
                         <pre class="overflow-x-auto whitespace-pre-wrap rounded-xl bg-light/70 p-3 text-xs text-dark">{{ __('ui.quiz_paste_text_example') }}</pre>
-                        <textarea wire:model="extractedText" rows="14" maxlength="150000" placeholder="{{ __('ui.quiz_paste_text_placeholder') }}" class="w-full rounded-xl border border-dark/15 bg-white p-3 text-sm"></textarea>
+                        <textarea id="quiz-pasted-text" name="extracted_text" wire:model="extractedText" rows="14" maxlength="150000" placeholder="{{ __('ui.quiz_paste_text_placeholder') }}" class="w-full rounded-xl border border-dark/15 bg-white p-3 text-sm"></textarea>
                         @error('extractedText') <p class="text-sm text-red-600">{{ $message }}</p> @enderror
                         <button type="button" wire:click="parseExtractedText" wire:loading.attr="disabled" wire:target="parseExtractedText" class="btn w-full disabled:opacity-50">{{ __('ui.quiz_parse_text_button') }}</button>
                     </div>
@@ -256,6 +256,7 @@
                                 await navigator.clipboard.writeText(text);
                             } else {
                                 const temporary = document.createElement('textarea');
+                                temporary.id = 'quiz-copy-buffer';
                                 temporary.value = text;
                                 temporary.style.position = 'fixed';
                                 temporary.style.opacity = '0';
@@ -279,15 +280,15 @@
                         </div>
                     @endif
                     <label class="block text-sm font-medium">{{ __('ui.quiz_name') }}
-                        <input wire:model="title" data-quiz-copy-title maxlength="120" class="mt-1 w-full rounded-xl border border-dark/15 bg-white px-3 py-3 text-sm">
+                        <input id="quiz-editor-title" name="title" wire:model="title" data-quiz-copy-title maxlength="120" class="mt-1 w-full rounded-xl border border-dark/15 bg-white px-3 py-3 text-sm">
                         @error('title') <span class="mt-1 block text-red-600">{{ $message }}</span> @enderror
                     </label>
                     <label class="block text-sm font-medium">{{ __('ui.quiz_description') }}
-                        <textarea wire:model="description" data-quiz-copy-description rows="3" maxlength="1000" placeholder="{{ __('ui.quiz_description_placeholder') }}" class="mt-1 w-full rounded-xl border border-dark/15 bg-white p-3 text-sm"></textarea>
+                        <textarea id="quiz-editor-description" name="description" wire:model="description" data-quiz-copy-description rows="3" maxlength="1000" placeholder="{{ __('ui.quiz_description_placeholder') }}" class="mt-1 w-full rounded-xl border border-dark/15 bg-white p-3 text-sm"></textarea>
                         @error('description') <span class="mt-1 block text-red-600">{{ $message }}</span> @enderror
                     </label>
                     <label class="block text-sm font-medium">{{ __('ui.quiz_duration') }}
-                        <input wire:model="durationMinutes" data-quiz-copy-duration type="number" min="1" max="180" required class="mt-1 w-full rounded-xl border border-dark/15 bg-white px-3 py-3 text-sm">
+                        <input id="quiz-editor-duration" name="duration_minutes" wire:model="durationMinutes" data-quiz-copy-duration type="number" min="1" max="180" required class="mt-1 w-full rounded-xl border border-dark/15 bg-white px-3 py-3 text-sm">
                         <span class="mt-1 block text-xs text-dark/60">{{ __('ui.quiz_duration_hint') }}</span>
                         @error('durationMinutes') <span class="mt-1 block text-red-600">{{ $message }}</span> @enderror
                     </label>
@@ -303,12 +304,12 @@
                                 <button type="button" wire:click="removeQuestion({{ $questionIndex }})" title="{{ __('ui.quiz_remove_question') }}" aria-label="{{ __('ui.quiz_remove_question') }}" class="grid size-9 place-items-center rounded-lg bg-red-50 text-red-700"><x-icon name="trash" class="size-4" /></button>
                             </div>
                             @if ($openQuestionIndex === $questionIndex)
-                            <textarea wire:model="questions.{{ $questionIndex }}.prompt" data-quiz-copy-live-prompt rows="3" maxlength="3000" placeholder="{{ __('ui.quiz_question_placeholder') }}" class="w-full rounded-xl border border-dark/15 bg-white p-3 text-sm"></textarea>
+                            <textarea id="quiz-question-{{ $questionIndex }}-prompt" name="questions[{{ $questionIndex }}][prompt]" wire:model="questions.{{ $questionIndex }}.prompt" data-quiz-copy-live-prompt rows="3" maxlength="3000" placeholder="{{ __('ui.quiz_question_placeholder') }}" class="w-full rounded-xl border border-dark/15 bg-white p-3 text-sm"></textarea>
                             @error("questions.$questionIndex.prompt") <p class="text-xs text-red-600">{{ $message }}</p> @enderror
                             @foreach ($question['choices'] as $letter => $choice)
                                 <div class="flex items-end gap-2">
                                     <label class="block min-w-0 flex-1 text-xs font-medium text-nav/70">{{ __('ui.quiz_option', ['letter' => $letter]) }}
-                                        <input wire:model="questions.{{ $questionIndex }}.choices.{{ $letter }}" data-quiz-copy-live-choice="{{ $letter }}" maxlength="500" class="mt-1 w-full rounded-xl border border-dark/15 bg-white px-3 py-2 text-sm text-dark">
+                                        <input id="quiz-question-{{ $questionIndex }}-choice-{{ $letter }}" name="questions[{{ $questionIndex }}][choices][{{ $letter }}]" wire:model="questions.{{ $questionIndex }}.choices.{{ $letter }}" data-quiz-copy-live-choice="{{ $letter }}" maxlength="500" class="mt-1 w-full rounded-xl border border-dark/15 bg-white px-3 py-2 text-sm text-dark">
                                         @error("questions.$questionIndex.choices.$letter") <span class="mt-1 block text-red-600">{{ $message }}</span> @enderror
                                     </label>
                                     @if (count($question['choices']) > 1)
@@ -323,13 +324,13 @@
                                 <legend class="text-sm font-medium">{{ __('ui.quiz_correct_answer') }}</legend>
                                 <p class="text-xs text-dark/60">{{ __('ui.quiz_multiple_answer_hint') }}</p>
                                 @foreach (array_keys($question['choices']) as $letter)
-                                    <label class="flex items-center gap-2 text-sm"><input type="checkbox" wire:model="questions.{{ $questionIndex }}.answers" data-quiz-copy-live-answer value="{{ $letter }}" class="accent-emerald-600">{{ __('ui.quiz_option', ['letter' => $letter]) }}</label>
+                                    <label class="flex items-center gap-2 text-sm"><input id="quiz-question-{{ $questionIndex }}-answer-{{ $letter }}" name="questions[{{ $questionIndex }}][answers][]" type="checkbox" wire:model="questions.{{ $questionIndex }}.answers" data-quiz-copy-live-answer value="{{ $letter }}" class="accent-emerald-600">{{ __('ui.quiz_option', ['letter' => $letter]) }}</label>
                                 @endforeach
                                 @error("questions.$questionIndex.answers") <span class="block text-sm text-red-600">{{ $message }}</span> @enderror
                                 @error("questions.$questionIndex.answers.*") <span class="block text-sm text-red-600">{{ $message }}</span> @enderror
                             </fieldset>
                             <label class="block text-sm font-medium">{{ __('ui.quiz_explanation') }}
-                                <textarea wire:model="questions.{{ $questionIndex }}.explanation" data-quiz-copy-live-explanation rows="3" maxlength="2000" placeholder="{{ __('ui.quiz_explanation_placeholder') }}" class="mt-1 w-full rounded-xl border border-dark/15 bg-white p-3 text-sm"></textarea>
+                                <textarea id="quiz-question-{{ $questionIndex }}-explanation" name="questions[{{ $questionIndex }}][explanation]" wire:model="questions.{{ $questionIndex }}.explanation" data-quiz-copy-live-explanation rows="3" maxlength="2000" placeholder="{{ __('ui.quiz_explanation_placeholder') }}" class="mt-1 w-full rounded-xl border border-dark/15 bg-white p-3 text-sm"></textarea>
                                 @error("questions.$questionIndex.explanation") <span class="mt-1 block text-red-600">{{ $message }}</span> @enderror
                             </label>
                             @endif
@@ -516,7 +517,7 @@
                     @forelse ($searchResults as $quiz)
                         @include('livewire.partials.quiz-card', ['quiz' => $quiz, 'playerCount' => null])
                     @empty
-                        <p class="rounded-xl bg-white/70 p-4 text-sm text-nav/65">{{ __('ui.quiz_search_empty') }}</p>
+                        <x-empty-state>{{ __('ui.quiz_search_empty') }}</x-empty-state>
                     @endforelse
                     @if ($searchResults->hasPages())
                         @include('livewire.partials.quiz-pagination', ['paginator' => $searchResults, 'pageName' => 'searchPage'])
@@ -527,7 +528,7 @@
                     @forelse ($allQuizzes as $quiz)
                         @include('livewire.partials.quiz-card', ['quiz' => $quiz, 'playerCount' => null])
                     @empty
-                        <p class="rounded-xl bg-white/70 p-4 text-sm text-nav/65">{{ __('ui.quiz_empty') }}</p>
+                        <x-empty-state>{{ __('ui.quiz_empty') }}</x-empty-state>
                     @endforelse
                     @if ($allQuizzes->hasPages())
                         @include('livewire.partials.quiz-pagination', ['paginator' => $allQuizzes, 'pageName' => 'allPage'])
@@ -542,7 +543,7 @@
                     @forelse ($ownQuizzes as $quiz)
                         @include('livewire.partials.quiz-card', ['quiz' => $quiz, 'playerCount' => null])
                     @empty
-                        <p class="rounded-xl bg-white/70 p-4 text-sm text-nav/65">{{ __('ui.quiz_empty') }}</p>
+                        <x-empty-state>{{ __('ui.quiz_empty') }}</x-empty-state>
                     @endforelse
                     @if ($ownQuizzes->hasPages())
                         @include('livewire.partials.quiz-pagination', ['paginator' => $ownQuizzes, 'pageName' => 'ownPage', 'sticky' => true])
@@ -556,7 +557,7 @@
                     @forelse ($popularQuizzes as $quiz)
                         @include('livewire.partials.quiz-card', ['quiz' => $quiz, 'playerCount' => (int) $quiz->player_count])
                     @empty
-                        <p class="rounded-xl bg-white/70 p-4 text-sm text-nav/65">{{ __('ui.quiz_popular_empty') }}</p>
+                        <x-empty-state>{{ __('ui.quiz_popular_empty') }}</x-empty-state>
                     @endforelse
                     @if ($popularQuizzes->hasPages())
                         @include('livewire.partials.quiz-pagination', ['paginator' => $popularQuizzes, 'pageName' => 'popularPage', 'sticky' => true, 'nextPageAction' => 'nextPopularPage'])
@@ -576,13 +577,13 @@
                 <p class="text-[11px] font-medium text-dark/55">{{ __('ui.quiz_team_active_banner') }}</p>
                 <p class="truncate text-sm font-semibold text-dark">{{ $activeTeam->name }}</p>
             </div>
-            <a href="{{ route('quiz.teams.for', $activeTeam->quiz_id) }}" wire:navigate class="grid min-h-10 shrink-0 place-items-center rounded-xl bg-main px-3 text-center text-xs font-semibold text-ink">{{ __('ui.quiz_team_enter') }}</a>
+                            <a href="{{ route('quiz.teams.for', $activeTeam->quiz_id) }}" wire:navigate class="grid min-h-10 shrink-0 place-items-center rounded-xl bg-main px-3 text-center text-xs font-semibold text-on-main">{{ __('ui.quiz_team_enter') }}</a>
         </div>
     @endif
 
     @if ($pendingQuiz)
-        <div class="fixed inset-0 z-[60] flex items-end justify-center bg-black/50 px-6 py-4 sm:items-center" wire:keydown.escape.window="cancelQuizIntro">
-            <section role="dialog" aria-modal="true" aria-labelledby="quiz-intro-title" class="mx-auto w-full max-w-[430px] space-y-4 rounded-3xl bg-white p-5 shadow-2xl" wire:click.stop>
+        <div class="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 px-6 py-4" wire:keydown.escape.window="cancelQuizIntro">
+            <section role="dialog" aria-modal="true" aria-labelledby="quiz-intro-title" class="mx-auto max-h-[calc(100dvh-2rem)] w-full max-w-[430px] space-y-4 overflow-y-auto rounded-3xl bg-white p-5 shadow-2xl" wire:click.stop>
                 <div>
                     <h2 id="quiz-intro-title" class="text-lg font-semibold">{{ __('ui.quiz_intro_title') }}</h2>
                     <p class="mt-1 text-sm text-dark/75">{{ $pendingQuiz->title }}</p>
@@ -610,15 +611,15 @@
     @endif
 
     @if ($showActiveTeamModal && $activeTeam)
-        <div class="fixed inset-0 z-[60] flex items-end justify-center bg-black/50 px-6 py-4 sm:items-center" wire:keydown.escape.window="closeActiveTeamModal">
-            <section role="dialog" aria-modal="true" aria-labelledby="quiz-active-team-title" class="mx-auto w-full max-w-[430px] space-y-4 rounded-3xl bg-white p-5 shadow-2xl" wire:click.stop>
+        <div class="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 px-6 py-4" wire:keydown.escape.window="closeActiveTeamModal">
+            <section role="dialog" aria-modal="true" aria-labelledby="quiz-active-team-title" class="mx-auto max-h-[calc(100dvh-2rem)] w-full max-w-[430px] space-y-4 overflow-y-auto rounded-3xl bg-white p-5 shadow-2xl" wire:click.stop>
                 <div>
                     <h2 id="quiz-active-team-title" class="text-lg font-semibold">{{ __('ui.quiz_team_active_title') }}</h2>
                     <p class="mt-2 text-sm text-dark/75">{{ __('ui.quiz_team_active_message', ['name' => $activeTeam->name]) }}</p>
                 </div>
                 <div class="flex gap-2">
                     <button type="button" wire:click="closeActiveTeamModal" class="grid min-h-11 min-w-0 flex-1 place-items-center rounded-xl bg-light px-4 text-center text-sm font-semibold text-dark">{{ __('ui.cancel') }}</button>
-                    <a href="{{ route('quiz.teams.for', $activeTeam->quiz_id) }}" wire:navigate class="grid min-h-11 min-w-0 flex-1 place-items-center rounded-xl bg-main px-4 text-center text-sm font-semibold text-ink">{{ __('ui.quiz_team_see_active') }}</a>
+                    <a href="{{ route('quiz.teams.for', $activeTeam->quiz_id) }}" wire:navigate class="grid min-h-11 min-w-0 flex-1 place-items-center rounded-xl bg-main px-4 text-center text-sm font-semibold text-on-main">{{ __('ui.quiz_team_see_active') }}</a>
                 </div>
             </section>
         </div>

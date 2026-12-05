@@ -403,8 +403,8 @@ it('preserves question line breaks when saving and displays them in a quiz', fun
         ->assertSee($description)
         ->assertSee(__('ui.quiz_question_count', ['count' => 1]))
         ->assertSee(__('ui.quiz_intro_duration', ['minutes' => 30]))
-        ->assertSee('px-6 py-4 sm:items-center', false)
-        ->assertSee('mx-auto w-full max-w-[430px] space-y-4 rounded-3xl bg-white p-5 shadow-2xl', false)
+        ->assertSee('fixed inset-0 z-[60] flex items-center justify-center bg-black/50 px-6 py-4', false)
+        ->assertSee('mx-auto max-h-[calc(100dvh-2rem)] w-full max-w-[430px] space-y-4 overflow-y-auto rounded-3xl bg-white p-5 shadow-2xl', false)
         ->assertSee('border border-dark/10 bg-white p-3', false)
         ->assertSee('text-dark/75', false)
         ->assertDontSee($prompt);
@@ -458,14 +458,14 @@ it('centers both actions in the active team modal', function () {
     Livewire::actingAs($user)->test(QuizLibrary::class)
         ->call('openQuizTeams', $quiz->id)
         ->assertSee(__('ui.quiz_team_active_title'))
-        ->assertSee('px-6 py-4 sm:items-center', false)
-        ->assertSee('mx-auto w-full max-w-[430px] space-y-4 rounded-3xl bg-white p-5 shadow-2xl', false)
+        ->assertSee('fixed inset-0 z-[60] flex items-center justify-center bg-black/50 px-6 py-4', false)
+        ->assertSee('mx-auto max-h-[calc(100dvh-2rem)] w-full max-w-[430px] space-y-4 overflow-y-auto rounded-3xl bg-white p-5 shadow-2xl', false)
         ->assertSee('text-dark/75', false)
         ->assertSee(__('ui.quiz_team_active_banner'))
         ->assertSee('Tim aktif')
         ->assertSee(__('ui.quiz_team_enter'))
         ->assertSeeHtml('fixed bottom-[100px]')
         ->assertSeeHtml('class="h-24 shrink-0" aria-hidden="true"')
-        ->assertSeeHtml('class="grid min-h-11 min-w-0 flex-1 place-items-center rounded-xl bg-main px-4 text-center text-sm font-semibold text-ink"')
+        ->assertSeeHtml('class="grid min-h-11 min-w-0 flex-1 place-items-center rounded-xl bg-main px-4 text-center text-sm font-semibold text-on-main"')
         ->assertSee(__('ui.quiz_team_see_active'));
 });

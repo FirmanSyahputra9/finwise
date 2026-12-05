@@ -29,6 +29,8 @@ class Chat extends Component
 
     public string $message = '';
 
+    public int $composerValidationVersion = 0;
+
     /** @var array<int, TemporaryUploadedFile> */
     public array $photos = [];
 
@@ -419,6 +421,7 @@ class Chat extends Component
 
     public function send(): void
     {
+        $this->composerValidationVersion++;
         $this->message = trim($this->message);
         $this->validate([
             'message' => ['nullable', 'string', 'max:2000'],
@@ -474,6 +477,15 @@ class Chat extends Component
         $this->notifyMentionedUsers($this->message, $conversation);
         $this->reset('message', 'photos');
         $this->dispatch('chat-photos-sent');
+    }
+
+    public function clearComposerValidation(int $version): void
+    {
+        if ($version !== $this->composerValidationVersion) {
+            return;
+        }
+
+        $this->resetValidation(['message', 'photos', 'photos.*']);
     }
 
     private function notifyMentionedUsers(string $message, ChatConnection|ChatGroup $conversation): void

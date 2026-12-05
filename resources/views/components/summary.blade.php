@@ -13,13 +13,13 @@
 @endphp
 <div data-summary-card class="card-3d mx-5 mt-7 rounded-[26px] bg-white p-5 text-dark shadow-lg">
     <div class="grid grid-cols-2 text-center">
-        <div class="border-r border-dark/10">
+        <div class="min-w-0 border-r border-dark/10">
             <p class="summary-balance-label text-xs text-nav/65">{{ __('ui.total_balance') }}</p>
-            <p data-fit-amount class="summary-balance-value text-2xl font-bold text-nav">{{ \App\Support\Money::rp($balance) }}</p>
+            <p data-fit-amount data-fit-min-size="8" class="summary-amount summary-balance-value text-2xl font-bold text-nav">{{ \App\Support\Money::rp($balance) }}</p>
         </div>
-        <div>
+        <div class="min-w-0">
             <p class="text-xs text-nav/60">{{ __('ui.expense') }}</p>
-            <p data-fit-amount class="text-2xl font-semibold text-rose-600">{{ \App\Support\Money::rp($expense) }}</p>
+            <p data-fit-amount data-fit-min-size="8" class="summary-amount text-2xl font-semibold text-rose-600">{{ \App\Support\Money::rp($expense) }}</p>
         </div>
     </div>
 

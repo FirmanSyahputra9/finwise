@@ -5,7 +5,7 @@
             x-bind:class="[titleExpanded ? 'line-clamp-none' : 'line-clamp-2', compact ? 'text-[15px]' : 'text-base']">{{ $quiz->title }}</h3>
     </div>
     <div class="mt-2 flex min-w-0 items-center gap-2 text-xs text-nav/65">
-        <span class="grid size-8 shrink-0 place-items-center overflow-hidden rounded-full bg-sky font-semibold text-white">
+        <span class="grid size-8 shrink-0 place-items-center overflow-hidden rounded-full bg-sky font-semibold text-on-sky">
             @if ($quiz->user?->profile_photo_path)
                 <img src="{{ route('profile.photo.show', ['path' => $quiz->user->profile_photo_path]) }}" alt="" class="h-full w-full object-cover">
             @else
@@ -26,7 +26,7 @@
     @endif
     <div class="mt-4 flex items-center gap-2 border-t border-dark/5 pt-3">
         <div class="flex items-center gap-2">
-            <button type="button" wire:click="startQuiz({{ $quiz->id }})" title="{{ __('ui.quiz_start') }}" aria-label="{{ __('ui.quiz_start') }}" class="grid size-10 place-items-center rounded-xl bg-main text-ink shadow-sm transition hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nav"><x-icon name="play" class="size-[18px]" /></button>
+            <button type="button" wire:click="startQuiz({{ $quiz->id }})" title="{{ __('ui.quiz_start') }}" aria-label="{{ __('ui.quiz_start') }}" class="button-primary grid size-10 place-items-center rounded-xl shadow-sm transition hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-contrast-focus"><x-icon name="play" class="size-[18px]" /></button>
             <button type="button" wire:click="showQuizRanking({{ $quiz->id }})" title="{{ __('ui.quiz_ranking') }}" aria-label="{{ __('ui.quiz_ranking') }}" class="grid size-10 place-items-center rounded-xl bg-light text-dark transition hover:bg-dark/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nav"><x-icon name="trophy" class="size-4" /></button>
             <button type="button" wire:click="openQuizTeams({{ $quiz->id }})" title="{{ $activeTeam ? __('ui.quiz_team_already_active') : __('ui.quiz_teams') }}" aria-label="{{ $activeTeam ? __('ui.quiz_team_already_active') : __('ui.quiz_teams') }}" class="grid size-10 place-items-center rounded-xl {{ $activeTeam ? 'cursor-pointer bg-light/60 text-dark/40' : 'bg-light text-dark hover:bg-dark/10' }} transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nav"><x-icon name="users" class="size-4" /></button>
         </div>
