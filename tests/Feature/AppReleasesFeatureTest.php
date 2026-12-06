@@ -10,9 +10,9 @@ use Livewire\Livewire;
 it('loads versioned release notes from the single release log file', function () {
     $releases = app(ReleaseLogRepository::class)->all();
 
-    expect($releases)->toHaveCount(3)
-        ->and($releases[0]['version'])->toBe('1.0.2')
-        ->and($releases[0]['title'])->toBe('Notifikasi dan Navigasi')
+    expect($releases)->toHaveCount(4)
+        ->and($releases[0]['version'])->toBe('1.0.3')
+        ->and($releases[0]['title'])->toBe('Bloom Garden dan Penyempurnaan Aplikasi')
         ->and($releases[0]['new'])->not->toBeEmpty()
         ->and($releases[0]['changed'])->not->toBeEmpty()
         ->and($releases[0]['removed'])->not->toBeEmpty();
@@ -72,7 +72,7 @@ it('opens the latest release log notification from the global menu', function ()
 
     Livewire::test(NotificationsMenu::class)
         ->call('openAppRelease', $notification->id)
-        ->assertRedirect(route('updates', ['release' => '1.0.2']));
+        ->assertRedirect(route('updates', ['release' => '1.0.3']));
 
     expect($notification->fresh()->read_at)->not->toBeNull();
 });

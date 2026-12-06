@@ -1,5 +1,20 @@
 # finWise Release Log
 
+## [1.0.3] - 2026-12-06
+### Bloom Garden dan Penyempurnaan Aplikasi
+
+#### Fitur Baru
+- Mainkan Bloom Garden: tanam dan rawat kebun, selesaikan misi, kumpulkan hadiah, dan lihat peringkat.
+- Admin dapat mengatur konten dan konfigurasi Bloom Garden dari halaman khusus.
+
+#### Diperbarui
+- Ajakan memasang aplikasi muncul kembali setiap sesi selama aplikasi belum terpasang; menutupnya menyembunyikan ajakan sampai sesi berakhir.
+- Navigasi bawah menempel ke tepi layar, termasuk area aman perangkat.
+- Header halaman memakai blur dan warna aksen aktif.
+
+#### Dihapus
+- Tidak ada.
+
 ## [1.0.2] - 2026-12-05
 ### Peningkatan Aplikasi
 
