@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" data-game-launch="{{ request()->query('game_launch') === '1' ? 'true' : 'false' }}">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" data-game-launch="{{ request()->query('game_launch') === '1' ? 'true' : 'false' }}" data-pwa-version="{{ config('pwa.manifest.version') }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">

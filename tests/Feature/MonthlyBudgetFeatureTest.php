@@ -20,6 +20,14 @@ it('saves and updates the monthly budget ceiling', function () {
     expect(DB::table('monthly_budget_limits')->where('user_id', $user->id)->value('amount'))->toBe(1_500_000);
 });
 
+it('uses the selected text color in the monthly budget input', function () {
+    $this->actingAs(User::factory()->create())
+        ->get(route('analysis'))
+        ->assertOk()
+        ->assertSee('id="monthly-budget"', false)
+        ->assertSee('user-text-color-control', false);
+});
+
 it('requires a monthly ceiling before saving category allocations', function () {
     $this->actingAs(User::factory()->create());
     $category = Category::create(['name' => 'Makan', 'type' => 'expense']);

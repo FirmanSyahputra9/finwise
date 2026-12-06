@@ -1345,7 +1345,7 @@ function bindDashboardBalanceVisibility() {
     }
 
     const render = () => {
-        document.querySelectorAll('[data-fit-amount]').forEach((value) => {
+        document.querySelectorAll('[data-fit-amount]:not([data-game-title])').forEach((value) => {
             if (dashboardBalanceHidden) {
                 if (value.dataset.moneyHidden !== 'true') {
                     value.dataset.moneyVisibleHtml = value.innerHTML;

@@ -11,7 +11,12 @@ class ReleaseLogRepository
      */
     public function all(): array
     {
-        $path = storage_path('app/public/release-logs/release.log');
+        $locale = in_array(app()->getLocale(), ['id', 'en', 'ja'], true) ? app()->getLocale() : 'id';
+        $localizedPath = storage_path('app/public/release-logs/'.($locale === 'id' ? 'release.log' : 'release.'.$locale.'.log'));
+        $path = File::exists($localizedPath)
+            ? $localizedPath
+            : storage_path('app/public/release-logs/release.log');
+
         if (! File::exists($path)) {
             return [];
         }

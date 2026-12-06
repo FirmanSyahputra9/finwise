@@ -1,0 +1,89 @@
+# finWise Release Log
+
+## [1.0.3] - 2026-12-06
+### Bloom Garden and App Improvements
+
+#### Features
+- Play Bloom Garden: plant different seeds, care for crops, then harvest and sell them for coins.
+- Unlock and expand plots, buy seeds and tools in the shop, and use a watering can or shovel to manage crops.
+- Complete regularly refreshed quests to earn Garden Pass XP and extra rewards.
+- Progress through 35 Garden Pass levels. Every level offers a free-track reward, while the Prismatic track adds more rewards.
+- Open reward crates and spin the wheel to get coins, seeds, tools, keys, and other prizes.
+- Compare your results on the seasonal and global leaderboards. Your garden progress is saved to your account.
+
+#### Changed
+- The install prompt follows your theme and accent color and returns in a new app session while the app is not installed. Dismissing it hides the prompt until the app session ends.
+- The bottom navigation stays attached to the screen edge, including the device safe area, and remains still while you move between pages.
+- Page headers now use blur and the active accent color; titles appear directly on the header without a second background layer.
+
+#### Removed
+- None.
+
+## [1.0.2] - 2026-12-05
+### Notifications and Navigation
+
+#### Features
+- Get notified when someone wants to connect, accepts your request, or adds you to or removes you from a group. Accept or decline connection requests from Notifications.
+- Hear a sound when a new notification arrives.
+- Use the Exit button at the top left of feature home pages opened from More.
+- Conversation messages are grouped under Today, Yesterday, and date labels.
+- Play Mario with A/D to move and W to jump, as well as the arrow keys.
+- Cancel queued chat photos with X while they are processing or waiting to send.
+
+#### Changed
+- The home page cat now makes a sound when you play with it.
+- Upload progress for multiple chat photos appears in one bar without a file-name list.
+- Chat validation messages appear in the composer and disappear automatically after a few seconds.
+- Budgets in Analysis are easier to read in dark mode.
+
+#### Removed
+- None.
+
+## [1.0.1] - 2026-12-05
+### Game Loader Options
+
+#### Features
+- Choose one of three game and quiz loader animations in Profile settings. The icon appears in the center for 2 seconds, then disappears before the loader and sound start on the destination page. Without sound, the loader loops for nearly 3 seconds; with sound, its duration follows the audio. Icon and loader colors follow your accent and theme.
+- Each loader style has its own loading sound.
+- Progress moves forward without looping and fills completely when the page is ready; the classic loader stays on a glowing REC display during long loads.
+- The loader styles are Progress, Orbit, and Classic. Existing settings migrated to Progress as the new default.
+
+#### Changed
+- Choosing a loader style does not change game loading time or flow.
+- Game and quiz icons remain visible above the Progress bar.
+- Quiz results show the title, score, accuracy, completion time, and time limit.
+- Quiz action buttons have consistent height and padding.
+
+#### Removed
+- None.
+
+## [1.0.0] - 2026-12-04
+### finWise Stable Release
+
+#### Features
+- Create an account, sign in, manage your profile, and use the interface in Indonesian, English, or Japanese.
+- Record income, expenses, and transfers between accounts; search transactions and filter history by date range and category.
+- Manage financial accounts, categories, monthly budgets, savings goals, balance summaries, and cash-flow analysis.
+- Review trends and category breakdowns in charts, and choose chart types and display preferences.
+- Restore deleted financial data from Trash within three days.
+- Use the PWA and offline snapshot to view the latest saved data and record new transactions that sync securely when you are back online.
+- Create, search, import, and play solo quizzes; set descriptions and durations, view results, and join quiz and global rankings.
+- Import quiz questions from text or a PDF text layer, review the results, and choose which pages to process.
+- Play team quizzes with contact invitations, draft and final answers, session syncing, and team rankings.
+- Play 9x9 Sudoku at four difficulty levels, follow the interactive tutorial, resume a game, and earn points only after finishing.
+- Play Super Mario and view top-score or total-score rankings.
+- Connect accounts for private and group chat with private photos, stickers, read receipts, message retention, and voice calls.
+- Receive in-app and Web Push notifications for supported activity.
+- Set the theme, accent, font, text size, pattern, balance visibility, charts, language, and game-loader sound.
+- Open extra features from Home shortcuts and the More page.
+
+#### Changed since beta
+- Sudoku timers pause when you return home and resume from saved elapsed time; Mario pauses when its tab is hidden.
+- Unfinished Sudoku data no longer accumulates when a new game starts; scores still come only from completed games.
+- Team quizzes, invitations, notifications, and rankings stay in sync with member and session status on the server.
+- Quiz pagination no longer advances beyond the last result page.
+- Offline transaction syncing checks ownership, validates transactions, and prevents duplicate submissions on the server.
+- Financial data deletion uses Trash and verifies ownership before restore or permanent deletion.
+
+#### Removed
+- No features were removed in the transition from beta to version 1.0.0.

@@ -19,6 +19,27 @@ it('defaults the transaction filter end date to today on mount', function () {
         ->assertSet('dateTo', today()->toDateString());
 });
 
+it('uses the selected text color in the new transaction amount input', function () {
+    $this->actingAs(User::factory()->create())
+        ->get(route('transactions'))
+        ->assertOk()
+        ->assertSee('id="transaction-amount"', false)
+        ->assertSee('transaction-amount user-text-color-control', false)
+        ->assertSee('id="transaction-account"', false)
+        ->assertSee('transaction-control user-text-color-control', false)
+        ->assertSee('id="transaction-date"', false)
+        ->assertSee('id="transaction-note"', false)
+        ->assertSee('id="transaction-search"', false)
+        ->assertSee('id="transaction-filter-account"', false)
+        ->assertSee('id="transaction-filter-category"', false)
+        ->assertSee('id="transaction-date-from"', false)
+        ->assertSee('id="transaction-date-to"', false)
+        ->assertSee('text-dark">Kelola akun</a>', false)
+        ->assertSee('id="transaction-category"', false)
+        ->assertSee('id="transaction-date"', false)
+        ->assertSee('id="transaction-note"', false);
+});
+
 it('labels today and yesterday dates in the transaction list', function () {
     $this->actingAs(User::factory()->create());
     $account = Account::create(['name' => 'Dompet', 'type' => 'cash']);

@@ -6,13 +6,13 @@
         @if (isset($header))
             {{ $header }}
         @elseif ($title)
-            <div data-screen-title class="relative flex min-h-8 items-center justify-between gap-3">
+            <div data-screen-title class="relative flex min-h-8  items-center justify-between gap-3">
                 <div class="flex min-w-0 items-center gap-3 text-left">
                     @if (request()->routeIs('categories', 'quiz', 'chat', 'updates', 'admin.users', 'admin.bloom', 'admin.database'))
                         <x-exit-to-more />
                     @endif
-                    <div class="min-w-0">
-                        <h1 class="truncate text-lg font-semibold leading-tight text-on-main">
+                    <div class="min-w-0 ">
+                        <h1 class="truncate user-text-color-control text-lg font-semibold leading-tight text-on-main">
                             {{ $title }}</h1>
                         @if ($subtitle)
                             <p class="truncate font-spartan text-sm text-on-main">{{ $subtitle }}</p>

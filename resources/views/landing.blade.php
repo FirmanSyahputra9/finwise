@@ -5,6 +5,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#eaf6f1">
+    <link rel="manifest" href="{{ route('pwa.manifest') }}">
     <link rel="icon" href="{{ asset('icons/finwise.svg') }}" type="image/svg+xml">
     <title>{{ __('ui.landing_title') }}</title>
     <script>
@@ -23,6 +24,25 @@
     <link rel="stylesheet" href="{{ asset('pattern/fuzzy-duck-40/style.css') }}?v=3">
     <link rel="stylesheet" href="{{ asset('pattern/rare-snake-68/style.css') }}?v=3">
     @livewireStyles
+    <script>
+        (() => {
+            let installEvent = null;
+            window.addEventListener('beforeinstallprompt', (event) => {
+                event.preventDefault();
+                installEvent = event;
+            });
+            document.addEventListener('click', async (event) => {
+                if (!event.target.closest?.('[data-landing-install]') || !installEvent) return;
+                const pending = installEvent;
+                installEvent = null;
+                await pending.prompt();
+                await pending.userChoice;
+            });
+            if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.register('/service-worker.js?v={{ rawurlencode(config('pwa.manifest.version')) }}', { updateViaCache: 'none' }).catch(() => {});
+            }
+        })();
+    </script>
 </head>
 
 <body class="landing-page min-h-dvh bg-slate-200 font-poppins text-[#12342e]">
@@ -249,6 +269,7 @@
             <footer class="flex flex-wrap items-center justify-between gap-3 py-5 text-sm text-[#68847c]">
                 <span>© {{ date('Y') }} finWise</span>
                 <span>{{ __('ui.app_tagline') }}</span>
+                <button type="button" data-landing-install class="rounded-full border border-[#b9d4cb] bg-white/70 px-4 py-2 font-semibold text-[#42645d] hover:bg-white">{{ __('ui.install_app') }}</button>
             </footer>
         </main>
     </div>

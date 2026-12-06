@@ -4,13 +4,17 @@
 ### Bloom Garden dan Penyempurnaan Aplikasi
 
 #### Fitur Baru
-- Mainkan Bloom Garden: tanam dan rawat kebun, selesaikan misi, kumpulkan hadiah, dan lihat peringkat.
-- Admin dapat mengatur konten dan konfigurasi Bloom Garden dari halaman khusus.
+- Mainkan Bloom Garden: tanam berbagai jenis benih, rawat tanaman, lalu panen dan jual hasilnya untuk memperoleh koin.
+- Buka dan perluas lahan, beli benih serta alat di toko, dan gunakan alat penyiram atau sekop untuk mengelola tanaman.
+- Selesaikan misi yang diperbarui berkala untuk mendapatkan XP Garden Pass dan hadiah tambahan.
+- Naikkan progres di 35 level Garden Pass. Setiap level menyediakan hadiah jalur gratis; jalur Prismatik membuka hadiah tambahan.
+- Buka peti hadiah dan putar roda untuk memperoleh koin, benih, alat, kunci, serta hadiah lainnya.
+- Bandingkan hasilmu di peringkat musim dan peringkat global. Progres kebun tersimpan di akunmu.
 
 #### Diperbarui
-- Ajakan memasang aplikasi muncul kembali setiap sesi selama aplikasi belum terpasang; menutupnya menyembunyikan ajakan sampai sesi berakhir.
-- Navigasi bawah menempel ke tepi layar, termasuk area aman perangkat.
-- Header halaman memakai blur dan warna aksen aktif.
+- Ajakan memasang aplikasi mengikuti tema dan warna aksen, lalu muncul kembali pada sesi berikutnya selama aplikasi belum terpasang. Menutup ajakan menyembunyikannya sampai sesi aplikasi berakhir.
+- Navigasi bawah menempel ke tepi layar, termasuk area aman perangkat, dan tetap diam saat berpindah halaman.
+- Header halaman memakai efek blur dan warna aksen aktif; judul tampil langsung di atas header tanpa lapisan latar tambahan.
 
 #### Dihapus
 - Tidak ada.

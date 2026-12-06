@@ -27,12 +27,24 @@ it('shows how much of the monthly budget remains after expenses', function () {
         ->assertSee('IDR 600.000');
 });
 
+it('applies the selected text color to the dashboard budget summary', function () {
+    expect(file_get_contents(resource_path('css/app.css')))
+        ->toContain('html[data-text-color] .dashboard-budget-card { color: var(--user-text-color); }');
+});
+
 it('shows no unallocated amount before a monthly budget is configured', function () {
     $this->actingAs(User::factory()->create());
 
     Livewire::test(Dashboard::class)
         ->assertOk()
         ->assertDontSee('Sisa budget yang boleh dipakai');
+});
+
+it('uses the adaptive text color for the empty recent transactions state', function () {
+    $this->actingAs(User::factory()->create())
+        ->get(route('dashboard'))
+        ->assertOk()
+        ->assertSee('<li class="p-3 text-sm text-dark/60">'.__('ui.no_transactions').'</li>', false);
 });
 
 it('embeds an owner-scoped finance snapshot for offline use', function () {

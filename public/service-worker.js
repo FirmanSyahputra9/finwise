@@ -1,4 +1,5 @@
-const CACHE_NAME = 'finwise-shell-v2';
+const CACHE_VERSION = new URL(self.location.href).searchParams.get('v') || '1.0.0.1';
+const CACHE_NAME = `finwise-shell-${CACHE_VERSION}`;
 const APP_SHELL = ['/offline.html', '/offline.js', '/manifest.webmanifest', '/favicon.ico', '/icons/finwise.svg'];
 
 self.addEventListener('install', (event) => {

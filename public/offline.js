@@ -412,7 +412,8 @@ async function checkOfflineUpdatesOnceDaily() {
 
         let registration = await navigator.serviceWorker.getRegistration();
         if (!registration) {
-            registration = await navigator.serviceWorker.register('/service-worker.js', { updateViaCache: 'none' });
+            const version = document.documentElement.dataset.pwaVersion || '1.0.0.1';
+            registration = await navigator.serviceWorker.register(`/service-worker.js?v=${encodeURIComponent(version)}`, { updateViaCache: 'none' });
         } else {
             await registration.update();
         }
@@ -563,7 +564,7 @@ const hideInstallPrompt = () => document.getElementById('pwa-install-prompt')?.c
 const updateInstallPromptVisibility = () => {
     const prompt = document.getElementById('pwa-install-prompt');
     if (!prompt) return;
-    if (!installPrompt || isPwaInstalled() || isInstallPromptDismissed()) {
+    if (isPwaInstalled() || isInstallPromptDismissed()) {
         prompt.classList.add('hidden');
         return;
     }
@@ -576,21 +577,22 @@ document.addEventListener('click', (event) => {
     const target = event.target instanceof Element ? event.target : null;
     if (target?.closest('button')?.getAttribute('wire:click') === 'logout') clearInstallPromptDismissal();
 }, true);
+updateInstallPromptVisibility();
 window.addEventListener('beforeinstallprompt', (event) => {
     event.preventDefault();
     installPrompt = event;
-    updateInstallPromptVisibility();
 });
-document.getElementById('pwa-install-button')?.addEventListener('click', async () => {
-    if (!installPrompt || isPwaInstalled()) {
-        hideInstallPrompt();
-        return;
-    }
+document.addEventListener('click', async (event) => {
+    const button = event.target instanceof Element ? event.target.closest('[data-profile-install]') : null;
+    if (!button || !installPrompt || isPwaInstalled()) return;
+
     const pendingPrompt = installPrompt;
+    installPrompt = null;
     await pendingPrompt.prompt();
     await pendingPrompt.userChoice;
-    installPrompt = null;
-    hideInstallPrompt();
+});
+document.getElementById('pwa-install-button')?.addEventListener('click', async () => {
+    if (isPwaInstalled()) hideInstallPrompt();
 });
 window.addEventListener('appinstalled', () => {
     installPrompt = null;

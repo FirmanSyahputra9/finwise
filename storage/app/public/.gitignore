@@ -2,3 +2,5 @@
 !.gitignore
 !/release-logs/
 !/release-logs/release.log
+!/release-logs/release.en.log
+!/release-logs/release.ja.log

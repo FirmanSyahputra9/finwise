@@ -42,6 +42,8 @@ it('shows the device zoom lock switch in appearance settings', function () {
     $this->actingAs(User::factory()->create())
         ->get(route('profile'))
         ->assertOk()
+        ->assertSee('data-profile-install', false)
+        ->assertSee(__('ui.install_app'))
         ->assertSee('role="switch"', false)
         ->assertSee(__('ui.disable_zoom'))
         ->assertSee(__('ui.disable_zoom_hint'))
@@ -161,6 +163,17 @@ it('shows selectable click effects, particle counts, and colors in profile appea
         ->assertSee('rare-snake-68')
         ->assertSee(asset('pattern/fuzzy-duck-40/style.css').'?v=3', false)
         ->assertSee(asset('pattern/rare-snake-68/style.css').'?v=3', false);
+});
+
+it('applies the selected text color to profile actions', function () {
+    $this->actingAs(User::factory()->create())
+        ->get(route('profile'))
+        ->assertOk()
+        ->assertSee('profile-action-label user-text-color-control', false)
+        ->assertSee(__('ui.edit_profile'))
+        ->assertSee(__('ui.security'))
+        ->assertSee(__('ui.help'))
+        ->assertSee(__('ui.logout'));
 });
 
 it('links the saved profile photo through the image fallback route', function () {

@@ -7,7 +7,7 @@ use App\Models\User;
 use App\Support\ReleaseLogRepository;
 use Livewire\Livewire;
 
-it('loads versioned release notes from the single release log file', function () {
+it('loads versioned release notes from the active locale log', function () {
     $releases = app(ReleaseLogRepository::class)->all();
 
     expect($releases)->toHaveCount(4)
@@ -28,6 +28,27 @@ it('loads versioned release notes from the single release log file', function ()
         ->call('showRelease', '1.0.0')
         ->assertSee('Diperbarui sejak beta')
         ->assertSee('Tidak ada fitur yang dihapus');
+});
+
+it('shows release notes in the selected language', function () {
+    $repository = app(ReleaseLogRepository::class);
+
+    app()->setLocale('en');
+    $englishReleases = $repository->all();
+    expect($englishReleases)->toHaveCount(4)
+        ->and($englishReleases[0]['title'])->toBe('Bloom Garden and App Improvements')
+        ->and($englishReleases[0]['new'][0])->toContain('Play Bloom Garden');
+
+    app()->setLocale('ja');
+    $japaneseReleases = $repository->all();
+    expect($japaneseReleases)->toHaveCount(4)
+        ->and($japaneseReleases[0]['title'])->toBe('Bloom Garden とアプリの改善')
+        ->and($japaneseReleases[0]['new'][0])->toContain('Bloom Garden');
+
+    app()->setLocale('fr');
+    expect($repository->all()[0]['title'])->toBe('Bloom Garden dan Penyempurnaan Aplikasi');
+
+    app()->setLocale('id');
 });
 
 it('rejects release versions that are absent from the release log', function () {

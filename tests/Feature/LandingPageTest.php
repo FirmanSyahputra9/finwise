@@ -1,7 +1,7 @@
 <?php
 
-use App\Models\User;
 use App\Livewire\LandingLanguage;
+use App\Models\User;
 use Livewire\Livewire;
 
 it('shows the public landing page and registered user count', function () {
@@ -10,6 +10,9 @@ it('shows the public landing page and registered user count', function () {
     $this->get(route('home'))
         ->assertOk()
         ->assertSee(__('ui.landing_headline'))
+        ->assertSee(route('pwa.manifest'), false)
+        ->assertSee('data-landing-install', false)
+        ->assertSee(__('ui.install_app'))
         ->assertSee('aria-label="'.__('ui.light').'"', false)
         ->assertSee('aria-label="'.__('ui.dark').'"', false)
         ->assertSee('aria-label="'.__('ui.pattern_none').'"', false)

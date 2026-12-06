@@ -720,6 +720,7 @@ html[data-theme="dark"] .chat-retention-option { color: #e5eff0; }
 html[data-theme="dark"] .chat-retention-option:hover,
 html[data-theme="dark"] .chat-retention-option[aria-selected="true"] { background-color: #b9efdf; color: #0b3530; }
 .dashboard-budget-card { background-color: var(--color-contrast-surface); color: var(--color-on-contrast-surface); }
+html[data-text-color] .dashboard-budget-card { color: var(--user-text-color); }
 html[data-theme="dark"] .dashboard-budget-card { background-color: color-mix(in srgb, var(--color-main) 32%, #071c22); }
 .sudoku-resume-button { border: 1px solid #0b3530; background-color: #b9efdf; color: #0b3530; }
 .sudoku-resume-button:hover { background-color: #9fe4ce; }
@@ -847,6 +848,21 @@ html[data-text-color] textarea::placeholder {
 }
 html[data-text-color] select option { color: var(--form-control-text); }
 
+html[data-text-color] .user-text-color-control {
+    color: var(--user-text-color) !important;
+    caret-color: var(--user-text-color) !important;
+}
+html[data-text-color] .user-text-color-control::placeholder {
+    color: color-mix(in srgb, var(--user-text-color) 55%, transparent) !important;
+    opacity: 1;
+}
+html[data-text-color] input[type="date"].user-text-color-control::-webkit-datetime-edit {
+    color: var(--user-text-color) !important;
+}
+html[data-text-color] select.user-text-color-control option {
+    color: var(--user-text-color) !important;
+}
+
 html[data-text-color]:not([data-text-color="default"]) .text-dark,
 html[data-text-color]:not([data-text-color="default"]) .text-ink,
 html[data-text-color]:not([data-text-color="default"]) .text-nav {
@@ -950,7 +966,7 @@ html[data-theme="dark"][data-text-color] .savings-progress-detail {
         @apply flex w-full items-center gap-4 text-left;
     }
     .profile-action-icon {
-        @apply grid h-[53px] w-14 place-items-center rounded-[22px] bg-sky text-on-sky;
+        @apply grid h-[53px] w-14 place-items-center rounded-[22px] bg-sky;
     }
     .profile-action-label {
         @apply text-[15px] font-medium text-ink;

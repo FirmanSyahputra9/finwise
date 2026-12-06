@@ -29,7 +29,7 @@
                     class="mt-1 flex min-w-0 items-center gap-2 rounded-[18px] bg-light px-3 min-[380px]:gap-3 min-[380px]:px-4">
                     <span class="shrink-0 text-base font-semibold text-dark/60">IDR</span>
                     <x-money-input id="transaction-amount" model="amount" :value="$amount" name="amount"
-                        placeholder="0" class="transaction-amount" offline-field="amount" />
+                        placeholder="0" class="transaction-amount user-text-color-control" offline-field="amount" />
                 </span>
             </label>
             @error('amount')
@@ -37,17 +37,17 @@
             @enderror
 
             <select id="transaction-account" name="account_id" autocomplete="off" data-offline-field="account_id"
-                wire:model="account_id" class="transaction-control">
+                wire:model="account_id" class="transaction-control user-text-color-control">
                 @foreach ($accounts as $a)
                     <option value="{{ $a->id }}">{{ $a->name }}</option>
                 @endforeach
             </select>
             <a href="{{ route('dashboard') }}" wire:navigate
-                class="block text-right text-xs text-blue">{{ __('ui.manage_accounts') }}</a>
+                class="block text-right text-xs text-dark">{{ __('ui.manage_accounts') }}</a>
 
             <div id="transaction-to-account-wrap" @if ($type !== 'transfer') hidden @endif>
                 <select id="transaction-to-account" name="to_account_id" autocomplete="off"
-                    data-offline-field="to_account_id" wire:model="to_account_id" class="transaction-control">
+                    data-offline-field="to_account_id" wire:model="to_account_id" class="transaction-control user-text-color-control">
                     <option value="">{{ __('ui.to_account') }}</option>
                     @foreach ($accounts as $a)
                         <option value="{{ $a->id }}">{{ $a->name }}</option>
@@ -59,7 +59,7 @@
             </div>
             <div id="transaction-category-wrap" @if ($type === 'transfer') hidden @endif>
                 <select id="transaction-category" name="category_id" autocomplete="off" data-offline-field="category_id"
-                    wire:model="category_id" class="transaction-control">
+                    wire:model="category_id" class="transaction-control user-text-color-control">
                     <option value="">{{ __('ui.category') }}</option>
                     @foreach ($allCategories->filter(fn($category) => $category->type->value === $type) as $c)
                         <option value="{{ $c->id }}">{{ $c->name }}</option>
@@ -71,9 +71,9 @@
             </div>
 
             <input id="transaction-date" name="date" type="date" autocomplete="off" data-offline-field="date"
-                wire:model="date" class="transaction-control">
+                wire:model="date" class="transaction-control user-text-color-control">
             <input id="transaction-note" name="note" type="text" autocomplete="off" data-offline-field="note"
-                wire:model="note" placeholder="{{ __('ui.optional_note') }}" class="transaction-control">
+                wire:model="note" placeholder="{{ __('ui.optional_note') }}" class="transaction-control user-text-color-control">
 
             <button class="btn inline-flex items-center justify-center gap-2 w-full"><span wire:loading
                     wire:target="save"
@@ -102,16 +102,16 @@
             class="card-3d grid w-full min-w-0 grid-cols-1 gap-2 rounded-2xl bg-white/70 p-2 min-[380px]:p-3 min-[400px]:grid-cols-2">
             <input id="transaction-search" name="search" type="search" autocomplete="off"
                 wire:model.live.debounce.300ms="search" placeholder="{{ __('ui.search_transactions') }}"
-                class="field min-w-0 min-[400px]:col-span-2">
+                class="field user-text-color-control min-w-0 min-[400px]:col-span-2">
             <select id="transaction-filter-account" name="filter_account" autocomplete="off"
-                wire:model.live="filterAccount" class="transaction-control min-w-0 text-sm">
+                wire:model.live="filterAccount" class="transaction-control user-text-color-control min-w-0 text-sm">
                 <option value="">{{ __('ui.all_accounts') }}</option>
                 @foreach ($filterAccounts as $a)
                     <option value="{{ $a->id }}">{{ $a->name }}</option>
                 @endforeach
             </select>
             <select id="transaction-filter-category" name="filter_category" autocomplete="off"
-                wire:model.live="filterCategory" class="transaction-control min-w-0 text-sm">
+                wire:model.live="filterCategory" class="transaction-control user-text-color-control min-w-0 text-sm">
                 <option value="">{{ __('ui.all_categories_filter') }}</option>
                 @foreach ($filterCategories as $c)
                     <option value="{{ $c->id }}">{{ $c->name }}</option>
@@ -119,10 +119,10 @@
             </select>
             <label for="transaction-date-from" class="min-w-0 text-xs text-dark/70">{{ __('ui.from') }}<input
                     id="transaction-date-from" name="date_from" type="date" autocomplete="off"
-                    wire:model.live="dateFrom" class="transaction-control mt-1 min-w-0 text-sm"></label>
+                    wire:model.live="dateFrom" class="transaction-control user-text-color-control mt-1 min-w-0 text-sm"></label>
             <label for="transaction-date-to" class="min-w-0 text-xs text-dark/70">{{ __('ui.until') }}<input
                     id="transaction-date-to" name="date_to" type="date" autocomplete="off"
-                    wire:model.live="dateTo" class="transaction-control mt-1 min-w-0 text-sm"></label>
+                    wire:model.live="dateTo" class="transaction-control user-text-color-control mt-1 min-w-0 text-sm"></label>
             <button type="button" wire:click="resetFilters"
                 class="text-right text-xs text-blue min-[400px]:col-span-2">{{ __('ui.reset_filter') }}</button>
         </div>
