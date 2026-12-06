@@ -551,27 +551,56 @@ window.addEventListener('finance-notification', async (event) => {
     const registration = await navigator.serviceWorker.ready;
     registration.active?.postMessage({ type: 'FINWISE_SHOW_NOTIFICATION', title: event.detail.title, body: event.detail.body });
 });
+const installDismissalKey = 'finwise-install-prompt-dismissed';
+const installedDisplayModes = ['standalone', 'minimal-ui', 'fullscreen'];
 let installPrompt;
+const isPwaInstalled = () => window.navigator.standalone === true
+    || installedDisplayModes.some((mode) => window.matchMedia?.(`(display-mode: ${mode})`)?.matches);
+const isInstallPromptDismissed = () => {
+    try { return sessionStorage.getItem(installDismissalKey) === '1'; } catch (_) { return false; }
+};
+const hideInstallPrompt = () => document.getElementById('pwa-install-prompt')?.classList.add('hidden');
+const updateInstallPromptVisibility = () => {
+    const prompt = document.getElementById('pwa-install-prompt');
+    if (!prompt) return;
+    if (!installPrompt || isPwaInstalled() || isInstallPromptDismissed()) {
+        prompt.classList.add('hidden');
+        return;
+    }
+    prompt.classList.remove('hidden');
+};
+const clearInstallPromptDismissal = () => {
+    try { sessionStorage.removeItem(installDismissalKey); } catch (_) {}
+};
+document.addEventListener('click', (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    if (target?.closest('button')?.getAttribute('wire:click') === 'logout') clearInstallPromptDismissal();
+}, true);
 window.addEventListener('beforeinstallprompt', (event) => {
-    event.preventDefault(); installPrompt = event;
-    try { if (sessionStorage.getItem('finwise-install-prompt-dismissed') === '1') return; } catch (_) {}
-    document.getElementById('pwa-install-prompt')?.classList.remove('hidden');
+    event.preventDefault();
+    installPrompt = event;
+    updateInstallPromptVisibility();
 });
-document.getElementById('pwa-install-button')?.addEventListener('click', async (event) => {
-    if (!installPrompt) return;
-    const promptContainer = event.currentTarget.closest('#pwa-install-prompt');
-    await installPrompt.prompt();
-    await installPrompt.userChoice;
-    installPrompt = null; promptContainer?.classList.add('hidden');
+document.getElementById('pwa-install-button')?.addEventListener('click', async () => {
+    if (!installPrompt || isPwaInstalled()) {
+        hideInstallPrompt();
+        return;
+    }
+    const pendingPrompt = installPrompt;
+    await pendingPrompt.prompt();
+    await pendingPrompt.userChoice;
+    installPrompt = null;
+    hideInstallPrompt();
 });
 window.addEventListener('appinstalled', () => {
     installPrompt = null;
-    document.getElementById('pwa-install-prompt')?.classList.add('hidden');
+    hideInstallPrompt();
 });
-document.getElementById('pwa-install-dismiss')?.addEventListener('click', (event) => {
-    try { sessionStorage.setItem('finwise-install-prompt-dismissed', '1'); } catch (_) {}
-    event.currentTarget.closest('#pwa-install-prompt')?.classList.add('hidden');
+document.getElementById('pwa-install-dismiss')?.addEventListener('click', () => {
+    try { sessionStorage.setItem(installDismissalKey, '1'); } catch (_) {}
+    hideInstallPrompt();
 });
+document.addEventListener('livewire:navigated', updateInstallPromptVisibility);
 document.addEventListener('DOMContentLoaded', () => { captureOnlineData(); setupOfflineForm(); refreshQueueStatus(); syncNotificationButton(); showFirstPushPrompt(); });
 document.addEventListener('livewire:navigated', () => { captureOnlineData(); setupOfflineForm(); refreshQueueStatus(); syncNotificationButton(); });
 window.addEventListener('locale-changed', (event) => { activeLocale = event.detail?.locale || activeLocale; document.documentElement.lang = activeLocale; refreshQueueStatus(); });

@@ -72,13 +72,13 @@ html[data-pattern="fuzzy-duck-40"][data-theme="dark"] [data-screen-title],
 html[data-pattern="rare-snake-68"][data-theme="dark"] [data-screen-title] {
     box-shadow: 0 8px 24px rgb(0 0 0 / 30%);
 }
-html[data-pattern] .app-screen-header { background-color: var(--color-contrast-surface) !important; }
+html[data-pattern] .app-screen-header { background-color: color-mix(in srgb, var(--color-main) 70%, transparent) !important; }
 html[data-pattern] .app-screen-header [data-screen-title],
 html[data-pattern] [data-screen-scroll][data-scrolled="true"] .app-screen-header [data-screen-title] {
     border-color: color-mix(in srgb, var(--color-contrast-border) 45%, transparent);
     background: var(--color-contrast-surface);
     box-shadow: none;
-    color: var(--color-on-contrast-surface);
+    color: var(--color-on-main);
 }
 html[data-pattern="fuzzy-duck-40"] [data-screen-scroll][data-scrolled="true"] [data-screen-title],
 html[data-pattern="rare-snake-68"] [data-screen-scroll][data-scrolled="true"] [data-screen-title] {
@@ -146,6 +146,13 @@ html[data-theme="dark"][data-pattern] .app-shell .card-3d { background-color: rg
 [data-screen-scroll][data-scrolled="true"] [data-screen-header] { padding-top: .65rem; box-shadow: 0 8px 20px rgb(5 34 36 / 10%); }
 [data-screen-scroll][data-scrolled="true"] [data-screen-title] h1 { transform: scale(.92); }
 body:has([data-screen-variant="quiz-game"]) #bottom-navigation { display: none; }
+#bottom-navigation {
+    position: fixed !important;
+    inset-block-end: 0 !important;
+    bottom: 0 !important;
+    height: calc(88px + env(safe-area-inset-bottom)) !important;
+    padding-bottom: env(safe-area-inset-bottom);
+}
 @media (prefers-reduced-motion: reduce) { [data-screen-header], [data-screen-title] h1 { transition: none; } }
 
 .app-screen-header {
@@ -166,7 +173,7 @@ body:has([data-screen-variant="quiz-game"]) #bottom-navigation { display: none; 
 }
 .wallet-screen-panel { position: relative; z-index: 2; margin-top: -2rem; border-top-left-radius: 2rem; border-top-right-radius: 2rem; }
 html[data-pattern="fuzzy-duck-40"] .app-screen-header,
-html[data-pattern="rare-snake-68"] .app-screen-header { background-color: var(--color-contrast-surface) !important; }
+html[data-pattern="rare-snake-68"] .app-screen-header { background-color: color-mix(in srgb, var(--color-main) 70%, transparent) !important; }
 html[data-pattern="fuzzy-duck-40"] .wallet-screen-hero,
 html[data-pattern="rare-snake-68"] .wallet-screen-hero {
     background-image: linear-gradient(155deg, color-mix(in srgb, var(--color-blue) 10%, transparent), color-mix(in srgb, var(--color-ocean) 10%, transparent));
@@ -271,9 +278,6 @@ html[data-theme="dark"] #profile-cat-preview[data-coat="white"], html[data-theme
     }
     html:active-view-transition-type(navigate)::view-transition-new(livewire-navigate) {
         animation: page-content-in 220ms cubic-bezier(.2, .75, .25, 1) both;
-    }
-    html:active-view-transition-type(navigate)::view-transition-group(bottom-navigation) {
-        z-index: 1000;
     }
 }
 
@@ -862,12 +866,18 @@ html[data-text-color]:not([data-text-color="default"]) [class~="placeholder:text
     color: color-mix(in srgb, var(--user-text-color) 55%, transparent);
 }
 
-.app-screen-header { background-color: var(--color-contrast-surface) !important; background-image: none !important; }
+.app-screen-header {
+    background-color: color-mix(in srgb, var(--color-main) 70%, transparent) !important;
+    background-image: none !important;
+    color: var(--color-on-main);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+}
 html[data-pattern] .app-screen-header [data-screen-title] {
     border: 0 !important;
-    background: var(--color-contrast-surface) !important;
+    background: transparent !important;
     box-shadow: none !important;
-    color: var(--color-on-contrast-surface) !important;
+    color: var(--color-on-main) !important;
 }
 #pwa-install-prompt { right: max(calc((100vw - 430px) / 2 + 1rem), 1rem); bottom: calc(88px + env(safe-area-inset-bottom) + .75rem); }
 

@@ -12,10 +12,10 @@
                         <x-exit-to-more />
                     @endif
                     <div class="min-w-0">
-                        <h1 class="truncate text-lg font-semibold leading-tight text-on-contrast-surface">
+                        <h1 class="truncate text-lg font-semibold leading-tight text-on-main">
                             {{ $title }}</h1>
                         @if ($subtitle)
-                            <p class="truncate font-spartan text-sm text-on-contrast-surface">{{ $subtitle }}</p>
+                            <p class="truncate font-spartan text-sm text-on-main">{{ $subtitle }}</p>
                         @endif
                     </div>
                 </div>

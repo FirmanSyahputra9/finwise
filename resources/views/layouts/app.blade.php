@@ -2,7 +2,7 @@
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" data-game-launch="{{ request()->query('game_launch') === '1' ? 'true' : 'false' }}">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="theme-color" content="#00D09E">
     <script>
@@ -140,9 +140,9 @@
             </section>
         </div>
         <div id="offline-sync-status" class="fixed top-20 left-1/2 z-40 hidden w-[min(390px,calc(100vw-32px))] -translate-x-1/2 rounded-xl bg-white p-3 text-xs text-dark shadow-lg" role="status"></div>
-        <div id="pwa-install-prompt" class="fixed z-50 hidden flex items-center gap-1 rounded-full bg-contrast-surface p-1 text-on-contrast-surface shadow-lg">
-            <button id="pwa-install-button" type="button" class="rounded-full px-4 py-2 text-xs font-medium text-on-contrast-surface transition hover:bg-contrast-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-contrast-focus">{{ __('ui.install_app') }}</button>
-            <button id="pwa-install-dismiss" type="button" aria-label="{{ __('ui.close') }}" title="{{ __('ui.close') }}" class="grid size-8 place-items-center rounded-full border-l border-contrast-border/50 text-on-contrast-surface transition hover:bg-contrast-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-contrast-focus">&times;</button>
+        <div id="pwa-install-prompt" class="fixed z-50 hidden flex items-center gap-1 rounded-full bg-mint p-1 text-ink shadow-lg">
+            <button id="pwa-install-button" type="button" class="rounded-full bg-main px-4 py-2 text-xs font-medium text-on-main transition hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink">{{ __('ui.install_app') }}</button>
+            <button id="pwa-install-dismiss" type="button" aria-label="{{ __('ui.close') }}" title="{{ __('ui.close') }}" class="grid size-8 place-items-center rounded-full text-ink transition hover:bg-light focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink">&times;</button>
         </div>
         @auth
         @if ($pushPublicKey = app(\App\Support\WebPushSettings::class)->publicKey())
@@ -183,7 +183,7 @@
         @endauth
 
         @unless(request()->routeIs('chat.conversation'))
-        <nav id="bottom-navigation" wire:transition.navigate="bottom-navigation" class="fixed inset-x-0 bottom-0 z-40 mx-auto flex h-[88px] max-w-[430px] items-center justify-around gap-1.5 rounded-t-[36px] bg-light px-3 shadow-[0_-8px_30px_rgba(20,50,45,.12)]">
+        <nav id="bottom-navigation" class="fixed inset-x-0 bottom-0 z-40 mx-auto flex h-[88px] max-w-[430px] items-center justify-around gap-1.5 rounded-t-[36px] bg-light px-3 shadow-[0_-8px_30px_rgba(20,50,45,.12)]">
             @foreach ([['dashboard', 'home', __('ui.home')], ['analysis', 'analysis', __('ui.analysis')], ['transactions', 'transactions', __('ui.transactions')], ['savings-goals', 'savings', __('ui.savings')], ['profile', 'profile', __('ui.profile')]] as [$route, $icon, $label])
                 <a href="{{ route($route) }}" wire:navigate
                    data-bottom-nav-item="{{ $loop->index }}" data-bottom-nav-route="{{ $route }}" aria-current="{{ request()->routeIs($route) ? 'page' : 'false' }}" aria-label="{{ $label }}" class="flex h-[58px] min-w-14 flex-1 flex-col items-center justify-center gap-1 rounded-[18px] px-1 {{ request()->routeIs($route) ? 'bg-main text-on-main' : 'text-nav' }}">

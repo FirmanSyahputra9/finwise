@@ -98,7 +98,21 @@ it('shows a closable PWA install prompt above the bottom navigation', function (
     $this->get(route('dashboard'))
         ->assertOk()
         ->assertSee('id="pwa-install-prompt"', false)
-        ->assertSee('fixed z-50 hidden flex items-center gap-1 rounded-full bg-contrast-surface p-1 text-on-contrast-surface', false)
+        ->assertSee('bg-mint p-1 text-ink shadow-lg', false)
+        ->assertSee('bg-main px-4 py-2 text-xs font-medium text-on-main', false)
+        ->assertSee('hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink', false)
+        ->assertSee('hover:bg-light focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink', false)
         ->assertSee('id="pwa-install-button"', false)
         ->assertSee('id="pwa-install-dismiss"', false);
+});
+
+it('limits the PWA install prompt to uninstalled apps and the active session', function () {
+    $offlineScript = file_get_contents(public_path('offline.js'));
+
+    expect($offlineScript)
+        ->toContain("window.addEventListener('beforeinstallprompt'")
+        ->toContain("['standalone', 'minimal-ui', 'fullscreen']")
+        ->toContain("sessionStorage.setItem(installDismissalKey, '1')")
+        ->toContain('sessionStorage.removeItem(installDismissalKey)')
+        ->toContain("getAttribute('wire:click') === 'logout'");
 });
