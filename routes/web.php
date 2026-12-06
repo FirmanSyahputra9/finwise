@@ -7,10 +7,12 @@ use App\Http\Controllers\OfflineTransactionSyncController;
 use App\Http\Controllers\ProfilePhotoController;
 use App\Http\Controllers\PushSubscriptionController;
 use App\Http\Controllers\QuizPdfImportController;
+use App\Livewire\Admin\BloomGarden as AdminBloomGarden;
 use App\Livewire\Admin\Database as AdminDatabase;
 use App\Livewire\Admin\Users as AdminUsers;
 use App\Livewire\Analysis;
 use App\Livewire\AppUpdates;
+use App\Livewire\BloomGame;
 use App\Livewire\Categories;
 use App\Livewire\Chat;
 use App\Livewire\Dashboard;
@@ -51,6 +53,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/savings-goals', SavingsGoals::class)->name('savings-goals');
     Route::get('/sudoku', Sudoku::class)->name('sudoku');
     Route::get('/mario', Mario::class)->name('mario');
+    Route::get('/bloom', BloomGame::class)->name('bloom');
     Route::get('/quiz', Quiz::class)->name('quiz');
     Route::get('/quiz/teams', QuizTeams::class)->name('quiz.teams');
     Route::get('/quiz/{quiz}/teams', QuizTeams::class)->whereNumber('quiz')->name('quiz.teams.for');
@@ -63,6 +66,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/more', More::class)->name('more');
     Route::get('/updates', AppUpdates::class)->name('updates');
     Route::get('/admin/users', AdminUsers::class)->name('admin.users');
+    Route::get('/admin/bloom', AdminBloomGarden::class)->name('admin.bloom');
     Route::get('/admin/database', AdminDatabase::class)->name('admin.database');
     Route::get('/chat', Chat::class)->name('chat');
     Route::get('/chat/{type}/{id}', Chat::class)->whereIn('type', ['direct', 'group'])->whereUuid('id')->name('chat.conversation');

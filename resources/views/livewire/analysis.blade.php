@@ -1,6 +1,6 @@
 <x-screen :title="__('ui.analysis')">
         <x-slot:top>
-            <x-summary :balance="$balance" :income="$income" :expense="$expense" />
+            <x-summary :balance="$balance" :income="$income" :expense="$expense" margin="mt-7" />
         </x-slot:top>
 
         <div role="group" aria-label="{{ __('ui.period') }}" class="segmented-control flex gap-1 rounded-[22px] bg-light p-1.5">

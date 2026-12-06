@@ -2,7 +2,7 @@
 <div x-data class="min-w-0 max-w-full overflow-x-clip">
     <x-screen :title="__('ui.savings_goals')">
         <x-slot:top>
-            <x-summary :balance="$balance" :income="$income" :expense="$expense" />
+            <x-summary :balance="$balance" :income="$income" :expense="$expense" margin="mt-7" />
         </x-slot:top>
 
         <div class="mb-5 flex items-center justify-between">

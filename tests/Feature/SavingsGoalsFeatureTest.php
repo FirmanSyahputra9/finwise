@@ -5,6 +5,14 @@ use App\Models\SavingsGoal;
 use App\Models\User;
 use Livewire\Livewire;
 
+it('uses vertical spacing for its summary card', function () {
+    $this->actingAs(User::factory()->create());
+
+    $html = Livewire::test(SavingsGoals::class)->html();
+
+    expect($html)->toMatch('/data-summary-card\s+class="card-3d mx-5 my-7 /');
+});
+
 it('creates a savings goal and validates its amount', function () {
     $this->actingAs(User::factory()->create());
 

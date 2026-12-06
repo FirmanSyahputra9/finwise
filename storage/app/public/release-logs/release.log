@@ -1,16 +1,21 @@
 # finWise Release Log
 
 ## [1.0.2] - 2026-12-05
-### Notifikasi dan Navigasi
+### Peningkatan Aplikasi
 
 #### Fitur Baru
 - Dapatkan pemberitahuan saat seseorang ingin terhubung, menerima permintaan koneksimu, atau menambahkanmu ke maupun mengeluarkanmu dari grup. Terima atau tolak permintaan koneksi langsung dari menu Notifikasi.
 - Dering berbunyi saat ada pemberitahuan baru.
 - Tombol Keluar kini ada di kiri atas halaman utama fitur yang dibuka dari Lainnya.
 - Pesan dalam percakapan kini dikelompokkan dengan label Hari ini, Kemarin, dan tanggal agar riwayat lebih mudah dibaca.
+- Mainkan Mario dengan tombol A/D untuk bergerak dan W untuk melompat, selain tombol panah.
+- Batalkan antrean foto chat dengan tombol X saat foto sedang diproses atau menunggu dikirim.
 
 #### Diperbarui
 - Maskot kucing di Beranda kini bersuara saat diajak bermain.
+- Progres beberapa foto chat kini tampil dalam satu bilah, tanpa daftar nama file.
+- Pesan validasi chat muncul di dalam composer dan hilang otomatis setelah beberapa detik.
+- Anggaran di Analisis kini lebih mudah dibaca dalam tema gelap.
 
 #### Dihapus
 - Tidak ada.

@@ -85,11 +85,12 @@
         })();
     </script>
     <link rel="manifest" href="{{ route('pwa.manifest') }}">
-    <title>{{ __('ui.sudoku_title') }} · finWise</title>
+    <title>{{ $title ?? __('ui.sudoku_title') }} · finWise</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=League+Spartan:wght@300;400;500;600&family=Poppins:ital,wght@0,300;0,400;0,500;0,600;0,700;1,500&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @stack('game-styles')
     <link rel="stylesheet" href="{{ asset('pattern/fuzzy-duck-40/style.css') }}?v=3">
     <link rel="stylesheet" href="{{ asset('pattern/rare-snake-68/style.css') }}?v=3">
     @livewireStyles
@@ -97,12 +98,14 @@
 <body class="min-h-dvh bg-slate-200 font-poppins">
     <div class="app-shell relative mx-auto min-h-dvh max-w-[430px] bg-main shadow-xl">
     <div id="game-loading-screen" class="game-loading-screen" style="display:{{ request()->query('game_launch') === '1' ? 'flex' : 'none' }}" role="status" aria-live="polite">
-        @if (request()->query('game_launch') === '1' && in_array(request()->query('game_icon'), ['mario', 'sudoku', 'quiz'], true))
+        @if (request()->query('game_launch') === '1' && in_array(request()->query('game_icon'), ['mario', 'sudoku', 'quiz', 'bloom'], true))
         <div class="game-loading-launch-icon" aria-hidden="true">
             @if (request()->query('game_icon') === 'mario')
                 <div class="game-launch-icon-tile"><img src="{{ asset('games/super-mario/images/icon.png') }}" alt=""></div>
             @elseif (request()->query('game_icon') === 'sudoku')
                 <div class="game-launch-icon-tile grid place-items-center"><x-icon name="sudoku" /></div>
+            @elseif (request()->query('game_icon') === 'bloom')
+                <div class="game-launch-icon-tile grid place-items-center"><x-icon name="bloom" /></div>
             @else
                 <div class="game-launch-icon-tile grid place-items-center"><x-icon name="quiz" data-game-launch-symbol="quiz" /></div>
             @endif

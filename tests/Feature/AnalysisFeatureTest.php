@@ -11,8 +11,11 @@ it('renders the analysis page with daily chart buckets', function () {
     $user = User::factory()->create();
     $this->actingAs($user);
 
-    Livewire::test(Analysis::class)
-        ->assertOk()
+    $analysis = Livewire::test(Analysis::class)->assertOk();
+
+    expect($analysis->html())->toMatch('/data-summary-card\s+class="card-3d mx-5 my-7 /');
+
+    $analysis
         ->assertSee('data-summary-card', false)
         ->assertSee(__('ui.total_balance'))
         ->assertSee(__('ui.expense_status_safe'))

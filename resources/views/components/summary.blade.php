@@ -1,4 +1,4 @@
-@props(['balance', 'expense', 'income'])
+@props(['balance', 'expense', 'income', 'margin' => 'mt-7'])
 @php
     $pct = $income > 0 ? min(100, (int) round($expense / $income * 100)) : ($expense > 0 ? 100 : 0);
     $progressHue = 120 - ((int) round($pct / 100 * 24) * 5);
@@ -11,7 +11,7 @@
         default => __('ui.expense_status_high'),
     };
 @endphp
-<div data-summary-card class="card-3d mx-5 mt-7 rounded-[26px] bg-white p-5 text-dark shadow-lg">
+<div data-summary-card class="card-3d mx-5 {{ $margin }} rounded-[26px] bg-white p-5 text-dark shadow-lg">
     <div class="grid grid-cols-2 text-center">
         <div class="min-w-0 border-r border-dark/10">
             <p class="summary-balance-label text-xs text-nav/65">{{ __('ui.total_balance') }}</p>

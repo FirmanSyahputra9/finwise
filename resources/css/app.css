@@ -171,6 +171,9 @@ html[data-pattern="fuzzy-duck-40"] .wallet-screen-hero,
 html[data-pattern="rare-snake-68"] .wallet-screen-hero {
     background-image: linear-gradient(155deg, color-mix(in srgb, var(--color-blue) 10%, transparent), color-mix(in srgb, var(--color-ocean) 10%, transparent));
 }
+html[data-pattern] [data-screen-scroll][data-screen-variant="default"] {
+    background-image: linear-gradient(155deg, color-mix(in srgb, var(--color-blue) 10%, transparent), color-mix(in srgb, var(--color-ocean) 10%, transparent));
+}
 .app-screen-header h1 { transform-origin: left center !important; }
 html[data-pattern] .app-screen-header [data-screen-title] { width: 100%; min-height: 2rem; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
 html[data-pattern="fuzzy-duck-40"] [data-screen-scroll][data-scrolled="true"] .app-screen-header [data-screen-title],
@@ -430,7 +433,7 @@ html[data-theme="dark"] {
     --app-shell-background: radial-gradient(ellipse at 50% 0, color-mix(in srgb, var(--color-main) 12%, #142126) 0, #101a1e 57%, #0b1215 100%);
 }
 
-.app-shell { background: var(--app-shell-background) !important; }
+.app-shell { width: min(100%, 430px); max-width: 430px; margin-inline: auto; background: var(--app-shell-background) !important; }
 html[data-pattern] .app-shell { background: transparent !important; }
 html[data-pattern] .app-shell::before { opacity: .1; }
 html[data-theme="dark"][data-pattern] body { background-color: #101a1e !important; }
