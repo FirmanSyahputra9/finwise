@@ -30,6 +30,7 @@ it('refreshes notification updates on a regular polling interval', function () {
         ->assertSee('x-show="$wire.open"', false)
         ->assertSee('wire:ignore data-notification-toast', false)
         ->assertSee('data-notification-toast-card', false)
+        ->assertSee('data-notification-toast-check', false)
         ->assertDontSee('toastType', false)
         ->assertDontSee('toastVisible', false)
         ->assertSee(asset('app/sound/notifications/notification.mp3'), false);
@@ -268,7 +269,7 @@ it('accepts a team invitation directly from the global notification', function (
     Livewire::actingAs($invitee)->test(NotificationsMenu::class)
         ->call('acceptTeamInvitation', $notification->id)
         ->assertHasNoErrors()
-        ->assertDontSee(__('ui.quiz_team_accept'));
+        ->assertRedirect(route('quiz.teams.for', $quiz->id));
 
     expect($team->fresh()->member_ids)->toContain($invitee->id)
         ->and($leader->notifications()->where('data->title_key', 'quiz_team_notification_accepted_title')->exists())->toBeTrue();

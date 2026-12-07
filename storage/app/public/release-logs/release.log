@@ -1,5 +1,25 @@
 # finWise Release Log
 
+## [1.0.4] - 2026-12-08
+### Peningkatan Kuis dan Navigasi
+
+#### Fitur Baru
+- Buat kuis berkategori sendiri atau dari teks. Atur jumlah soal yang ditampilkan dan nilainya untuk tiap kategori, lalu tentukan apakah soal dan pilihan diacak serta koreksi ditampilkan langsung atau di akhir. Pengacakan dan koreksi hanya berlaku jika diaktifkan dalam pengaturan kuis.
+- Pindahkan soal ke kategori lain, termasuk soal dari kuis lama. Konteks, pertanyaan, pilihan, jawaban benar, dan pembahasan ikut dipertahankan.
+- Buka peringkat kuis dalam jendela dari kartu kuis atau halaman hasil.
+
+#### Diperbarui
+- Jumlah soal di kartu kuis mengikuti pengaturan jumlah soal tampil. Jika pengaturan itu belum dibuat, kartu menampilkan jumlah seluruh soal.
+- Progres kuis solo, termasuk jawaban yang sudah dipilih, tetap tersedia setelah berpindah halaman atau memuat ulang. Waktu pengerjaan terus berjalan.
+- Setelah kuis selesai, nilai per kategori dapat dibaca di halaman hasil. Koreksi jawaban tersedia di sana jika pembuat kuis mengaktifkan koreksi akhir.
+- Judul dan deskripsi panjang pada kartu kuis dapat dibuka agar teks lengkap terbaca.
+- Perpindahan halaman kembali memiliki transisi pada konten; header dan navigasi bawah tetap di tempat.
+- Banner pemasangan membuka dialog pemasangan browser yang mendukungnya. Di iPhone, tombol Pasang pada Profil menampilkan langkah untuk menambahkan finWise ke Layar Utama.
+- Saat saldo disembunyikan, nominal uang disamarkan sementara label seperti “Sudah dipakai” dan “Sisa budget” tetap terlihat.
+
+#### Dihapus
+- Impor kuis melalui PDF dihapus. Gunakan impor teks untuk membuat kuis.
+
 ## [1.0.3] - 2026-12-06
 ### Bloom Garden dan Penyempurnaan Aplikasi
 

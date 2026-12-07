@@ -2,79 +2,8 @@
 
 namespace App\Support;
 
-use RuntimeException;
-use Smalot\PdfParser\Config;
-use Smalot\PdfParser\Document;
-use Smalot\PdfParser\Parser;
-
-class QuizPdfImporter
+class QuizTextImporter
 {
-    public const MAX_PAGES = 500;
-
-    public const MAX_SELECTED_PAGES = 50;
-
-    public const MAX_TEXT_LENGTH = 150000;
-
-    /**
-     * Extract embedded PDF text. Scanned pages intentionally produce no text;
-     * this feature does not perform OCR.
-     */
-    public function pageCount(string $path): int
-    {
-        $document = $this->parseDocument($path);
-        $pageCount = count($document->getPages());
-
-        if ($pageCount > self::MAX_PAGES) {
-            throw new RuntimeException('page_limit');
-        }
-
-        return $pageCount;
-    }
-
-    /** @param array<int, int> $selectedPages */
-    public function extractPages(string $path, array $selectedPages): string
-    {
-        if (count($selectedPages) < 1 || count($selectedPages) > self::MAX_SELECTED_PAGES) {
-            throw new RuntimeException('selection_limit');
-        }
-
-        $document = $this->parseDocument($path);
-        $pages = $document->getPages();
-        if (count($pages) > self::MAX_PAGES) {
-            throw new RuntimeException('page_limit');
-        }
-
-        $textPages = [];
-        foreach ($selectedPages as $pageNumber) {
-            $page = $pages[$pageNumber - 1] ?? null;
-            if (! $page) {
-                throw new RuntimeException('invalid_page');
-            }
-
-            $textPages[] = trim($page->getText());
-        }
-
-        $text = trim(implode("\n\n", array_filter($textPages, static fn (string $pageText): bool => $pageText !== '')));
-        if ($text === '') {
-            throw new RuntimeException('no_text');
-        }
-
-        return mb_substr($text, 0, self::MAX_TEXT_LENGTH);
-    }
-
-    private function parseDocument(string $path): Document
-    {
-        $config = new Config;
-        $config->setDecodeMemoryLimit(64 * 1024 * 1024);
-        $config->setRetainImageContent(false);
-
-        if (! is_file($path) || ! is_readable($path)) {
-            throw new RuntimeException('read_failed');
-        }
-
-        return (new Parser([], $config))->parseFile($path);
-    }
-
     /** @return array<int, array{prompt: string, choices: array<string, string>, answers: array<int, string>, explanation: string}> */
     public function parseQuestions(string $text): array
     {
@@ -88,7 +17,6 @@ class QuizPdfImporter
 
         $commit = static function () use (&$questions, &$current): void {
             if ($current && trim($current['prompt']) !== '' && count($current['choices']) >= 1) {
-                $current['prompt'] = trim($current['prompt']);
                 $questions[] = $current;
             }
 
@@ -96,13 +24,24 @@ class QuizPdfImporter
         };
 
         foreach (preg_split('/\R/u', $text) ?: [] as $line) {
-            $line = trim(preg_replace('/\s+/u', ' ', $line) ?? $line);
+            $normalizedLine = trim($line);
 
-            if ($line === '') {
+            if ($normalizedLine === '') {
+                if ($current !== null) {
+                    if ($readingExplanation && $current['explanation'] !== '') {
+                        $current['explanation'] .= "\n";
+                    } elseif ($current['choices'] !== []) {
+                        $lastChoice = array_key_last($current['choices']);
+                        $current['choices'][$lastChoice] .= "\n";
+                    } elseif ($current['prompt'] !== '') {
+                        $current['prompt'] .= "\n";
+                    }
+                }
+
                 continue;
             }
 
-            if (preg_match('/^(?:soal\s*)?\d{1,3}\s*[.)]\s*(.+)$/iu', $line, $match) === 1) {
+            if (preg_match('/^(?:soal\s*)?\d{1,3}\s*[.)]\s*(.+)$/iu', $normalizedLine, $match) === 1) {
                 $commit();
                 $current = ['prompt' => trim($match[1]), 'choices' => [], 'answers' => [], 'explanation' => ''];
                 $readingExplanation = false;
@@ -111,18 +50,25 @@ class QuizPdfImporter
             }
 
             if (! $current) {
-                if (preg_match('/^(?:kunci(?:\s+jawaban)?|jawaban|answer)\s*[:\-]/iu', $line) === 1
-                    || preg_match('/^(?:\([A-E]\)|[A-E][.)])\s*/iu', $line) === 1) {
+                if (preg_match('/^(?:kunci(?:\s+jawaban)?|jawaban|answer)\s*[:\-]/iu', $normalizedLine) === 1
+                    || preg_match('/^(?:\([A-E]\)|[A-E][.)])\s*/iu', $normalizedLine) === 1) {
                     continue;
                 }
 
                 // The first question in pasted/OCR text is often missing its number.
-                $current = ['prompt' => $line, 'choices' => [], 'answers' => [], 'explanation' => ''];
+                $current = ['prompt' => $normalizedLine, 'choices' => [], 'answers' => [], 'explanation' => ''];
 
                 continue;
             }
 
-            if (preg_match('/^(?:kunci(?:\s+jawaban)?|jawaban|answer)\s*[:\-]\s*(.+)$/iu', $line, $match) === 1) {
+            if (preg_match('/^pertanyaan\s*:\s*(.*)$/iu', $normalizedLine, $match) === 1) {
+                $current['prompt'] .= ($current['prompt'] === '' ? '' : "\n").$match[1];
+                $readingExplanation = false;
+
+                continue;
+            }
+
+            if (preg_match('/^(?:kunci(?:\s+jawaban)?|jawaban|answer)\s*[:\-]\s*(.+)$/iu', $normalizedLine, $match) === 1) {
                 $answerText = preg_replace('/\b(?:dan|and)\b/iu', '', $match[1]) ?? $match[1];
                 preg_match_all('/(?<![A-Z])[A-E](?![A-Z])/iu', $answerText, $answerMatches);
                 $current['answers'] = array_values(array_unique(array_map('strtoupper', $answerMatches[0])));
@@ -131,14 +77,14 @@ class QuizPdfImporter
                 continue;
             }
 
-            if (preg_match('/^(?:pembahasan|penjelasan|alasan|reason)\s*[:\-]\s*(.*)$/iu', $line, $match) === 1) {
+            if (preg_match('/^(?:pembahasan|penjelasan|alasan|reason)\s*[:\-]\s*(.*)$/iu', $normalizedLine, $match) === 1) {
                 $current['explanation'] = trim($match[1]);
                 $readingExplanation = true;
 
                 continue;
             }
 
-            if (preg_match('/^(?:\(([A-E])\)|([A-E])[.)])\s*(.+)$/iu', $line, $match) === 1) {
+            if (preg_match('/^(?:\(([A-E])\)|([A-E])[.)])\s*(.+)$/iu', $normalizedLine, $match) === 1) {
                 $letter = strtoupper($match[1] !== '' ? $match[1] : $match[2]);
                 $current['choices'][$letter] = trim($match[3]);
                 $readingExplanation = false;
@@ -147,12 +93,12 @@ class QuizPdfImporter
             }
 
             if ($readingExplanation) {
-                $current['explanation'] = trim($current['explanation'].' '.$line);
+                $current['explanation'] .= ($current['explanation'] === '' ? '' : "\n").$line;
             } elseif ($current['choices'] === []) {
-                $current['prompt'] .= ' '.$line;
+                $current['prompt'] .= ($current['prompt'] === '' ? '' : "\n").$line;
             } else {
                 $lastChoice = array_key_last($current['choices']);
-                $current['choices'][$lastChoice] .= ' '.$line;
+                $current['choices'][$lastChoice] .= "\n".$line;
             }
         }
 
@@ -170,7 +116,9 @@ class QuizPdfImporter
         $questionLines = [];
 
         foreach (preg_split('/\R/u', $text) ?: [] as $line) {
-            $line = trim($line);
+            $sourceLine = $line;
+            $normalizedLine = trim($line);
+            $line = $normalizedLine;
             if (preg_match('/^(?:judul(?:\s+kuis)?|nama\s+kuis|quiz\s+name|title|クイズ名)\s*[:：]\s*(.*)$/iu', $line, $match) === 1) {
                 $title = trim($match[1]);
 
@@ -192,7 +140,7 @@ class QuizPdfImporter
                 continue;
             }
 
-            $questionLines[] = $line;
+            $questionLines[] = $sourceLine;
         }
 
         return [

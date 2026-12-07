@@ -32,7 +32,7 @@
                         <fieldset class="space-y-2">
                             <legend class="sr-only">{{ __('ui.quiz_team_your_choice') }}</legend>
                             @foreach ($question['choices'] as $letter => $choice)
-                                <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-dark/10 p-3">
+                                <label class="quiz-choice-card">
                                     @if ($multipleAnswers)
                                         <input name="selected_answers[]" type="checkbox" wire:model="selectedAnswers" value="{{ $letter }}" class="mt-1 accent-nav">
                                     @else
@@ -48,18 +48,64 @@
                         <fieldset class="space-y-2" disabled>
                             <legend class="sr-only">{{ __('ui.quiz_team_final_answer') }}</legend>
                             @foreach ($question['choices'] as $letter => $choice)
-                                @php($isCorrectOption = in_array($letter, $correctAnswers, true))
-                                @php($isFinalWrongOption = in_array($letter, $room->final_answers, true) && ! $isCorrectOption)
-                                <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-dark/10 p-3 {{ $isCorrectOption ? 'border-emerald-500 bg-emerald-50' : '' }} {{ $isFinalWrongOption ? 'border-red-400 bg-red-50' : '' }}">
+                                @php($choiceId = (string) $letter)
+                                @php($isCorrectOption = in_array($choiceId, $correctAnswers, true))
+                                @php($isFinalWrongOption = in_array($choiceId, $room->final_answers, true) && ! $isCorrectOption)
+                                <label class="quiz-choice-card {{ $isCorrectOption ? 'quiz-choice-correct' : '' }} {{ $isFinalWrongOption ? 'quiz-choice-incorrect' : '' }}">
                                     @if ($multipleAnswers)
                                         <input name="final_answers_preview[]" type="checkbox" @checked(in_array($letter, $room->final_answers, true)) class="mt-1 accent-nav">
                                     @else
                                         <input type="radio" name="team-final-answer-result" @checked(in_array($letter, $room->final_answers, true)) class="mt-1 accent-nav">
                                     @endif
                                     <span><strong>{{ $letter }}.</strong> {{ $choice }}</span>
+                                    @if ($isCorrectOption)
+                                        <span data-answer-feedback="correct" class="ml-auto grid size-6 shrink-0 place-items-center rounded-full bg-emerald-100 text-emerald-700" aria-label="{{ __('ui.quiz_correct') }}"><x-icon name="check" class="size-4" /></span>
+                                    @elseif ($isFinalWrongOption)
+                                        <span data-answer-feedback="incorrect" class="ml-auto grid size-6 shrink-0 place-items-center rounded-full bg-red-100 text-red-700" aria-label="{{ __('ui.quiz_wrong') }}"><x-icon name="close" class="size-4" /></span>
+                                    @endif
                                 </label>
                             @endforeach
                         </fieldset>
+                    @endif
+
+                    @if ($isLeader)
+                        @if (! $isFinalized)
+                        @if ($multipleAnswers)
+                            <p class="text-xs text-dark/60">{{ __('ui.quiz_multiple_answer_hint') }}</p>
+                        @endif
+                        <fieldset class="space-y-2 rounded-xl border border-nav/15 p-3">
+                            <legend class="px-1 text-sm font-semibold">{{ __('ui.quiz_team_final_answer') }}</legend>
+                            @foreach ($question['choices'] as $letter => $choice)
+                                <label class="quiz-choice-card">
+                                    @if ($multipleAnswers)
+                                        <input name="final_answers[]" type="checkbox" wire:model="finalAnswers" value="{{ $letter }}" class="mt-1 accent-nav">
+                                    @else
+                                        <input type="radio" name="team-final-single-answer" wire:model="finalSingleAnswer" value="{{ $letter }}" class="mt-1 accent-nav">
+                                    @endif
+                                    <span><strong>{{ $letter }}.</strong> {{ $choice }}</span>
+                                </label>
+                            @endforeach
+                            @error('finalAnswers') <p class="text-sm text-red-600">{{ $message }}</p> @enderror
+                        </fieldset>
+                        @endif
+                        <button type="button" wire:click="{{ $isFinalized ? 'nextQuestion' : 'finalizeAnswer' }}" wire:loading.attr="disabled" wire:target="{{ $isFinalized ? 'nextQuestion' : 'finalizeAnswer' }}" class="btn w-full disabled:opacity-50">
+                            {{ $isFinalized ? ($isLastQuestion ? __('ui.quiz_team_finish') : __('ui.quiz_next')) : __('ui.quiz_team_finalize') }}
+                        </button>
+                    @elseif ($isFinalized)
+                        <p class="text-center text-sm text-dark/60">{{ __('ui.quiz_team_waiting_leader') }}</p>
+                    @endif
+
+                    @if ($isFinalized)
+                        <p role="status" class="text-sm font-medium {{ $finalAnswerCorrect ? 'text-emerald-700' : 'text-red-600' }}">
+                            {{ $finalAnswerCorrect ? __('ui.quiz_correct') : __('ui.quiz_wrong') }}
+                        </p>
+                        <p class="rounded-xl bg-light/70 p-3 text-sm"><strong>{{ __('ui.quiz_answer_key') }}:</strong> {{ implode(', ', $correctAnswers) }}</p>
+                        @if (trim($question['explanation']) !== '')
+                            <div class="rounded-xl bg-blue-50 p-3 text-sm text-blue-950">
+                                <h3 class="font-semibold">{{ __('ui.quiz_explanation') }}</h3>
+                                <p class="mt-1 whitespace-pre-line">{{ $question['explanation'] }}</p>
+                            </div>
+                        @endif
                     @endif
 
                     <section class="space-y-2 rounded-xl bg-light/60 p-3">
@@ -79,47 +125,6 @@
                             </p>
                         @endforeach
                     </section>
-
-                    @if ($isFinalized)
-                        <p role="status" class="text-sm font-medium {{ $finalAnswerCorrect ? 'text-emerald-700' : 'text-red-600' }}">
-                            {{ $finalAnswerCorrect ? __('ui.quiz_correct') : __('ui.quiz_wrong') }}
-                        </p>
-                        <p class="rounded-xl bg-light/70 p-3 text-sm"><strong>{{ __('ui.quiz_answer_key') }}:</strong> {{ implode(', ', $correctAnswers) }}</p>
-                        @if (trim($question['explanation']) !== '')
-                            <div class="rounded-xl bg-blue-50 p-3 text-sm text-blue-950">
-                                <h3 class="font-semibold">{{ __('ui.quiz_explanation') }}</h3>
-                                <p class="mt-1 whitespace-pre-line">{{ $question['explanation'] }}</p>
-                            </div>
-                        @endif
-                        @if ($isLeader)
-                            <button type="button" wire:click="nextQuestion" wire:loading.attr="disabled" wire:target="nextQuestion" class="btn w-full disabled:opacity-50">
-                                {{ $isLastQuestion ? __('ui.quiz_team_finish') : __('ui.quiz_next') }}
-                            </button>
-                        @else
-                            <p class="text-center text-sm text-dark/60">{{ __('ui.quiz_team_waiting_leader') }}</p>
-                        @endif
-                    @elseif ($isLeader)
-                        @if ($multipleAnswers)
-                            <p class="text-xs text-dark/60">{{ __('ui.quiz_multiple_answer_hint') }}</p>
-                        @endif
-                        <fieldset class="space-y-2 rounded-xl border border-nav/15 p-3">
-                            <legend class="px-1 text-sm font-semibold">{{ __('ui.quiz_team_final_answer') }}</legend>
-                            @foreach ($question['choices'] as $letter => $choice)
-                                <label class="flex items-start gap-2 text-sm">
-                                    @if ($multipleAnswers)
-                                        <input name="final_answers[]" type="checkbox" wire:model="finalAnswers" value="{{ $letter }}" class="mt-1 accent-nav">
-                                    @else
-                                        <input type="radio" name="team-final-single-answer" wire:model="finalSingleAnswer" value="{{ $letter }}" class="mt-1 accent-nav">
-                                    @endif
-                                    <span><strong>{{ $letter }}.</strong> {{ $choice }}</span>
-                                </label>
-                            @endforeach
-                            @error('finalAnswers') <p class="text-sm text-red-600">{{ $message }}</p> @enderror
-                        </fieldset>
-                        <button type="button" wire:click="finalizeAnswer" wire:loading.attr="disabled" wire:target="finalizeAnswer" class="btn w-full disabled:opacity-50">{{ __('ui.quiz_team_finalize') }}</button>
-                    @else
-                        <p class="text-center text-sm text-dark/60">{{ __('ui.quiz_team_waiting_leader') }}</p>
-                    @endif
                 @endif
             </section>
         </div>

@@ -1,0 +1,158 @@
+Nama kuis: Tes Simulasi SKD
+Deskripsi kuis: Contoh soal untuk mengetes fitur acak, nilai, dan koreksi
+Waktu pengerjaan (menit): 10
+Acak soal: Ya
+Acak pilihan: Ya
+Label pilihan: ABC
+Koreksi langsung: Ya
+Koreksi akhir: Ya
+Tampil: 3;3;3
+Nilai: 5;5;set
+
+Kategori: TWK
+1. Sila ketiga Pancasila adalah...
+Pertanyaan: Apa bunyi sila ketiga Pancasila?
+Pilihan 1. Ketuhanan Yang Maha Esa
+Pilihan 2. Persatuan Indonesia
+Pilihan 3. Keadilan sosial bagi seluruh rakyat Indonesia
+Pilihan 4. Kemanusiaan yang adil dan beradab
+Pilihan 5. Kerakyatan yang dipimpin oleh hikmat kebijaksanaan
+Jawaban: 2
+Pembahasan: Urutan Pancasila:
+1. Ketuhanan Yang Maha Esa
+2. Kemanusiaan yang adil dan beradab
+3. Persatuan Indonesia
+Jadi jawabannya adalah Persatuan Indonesia.
+
+2. Bacalah teks berikut.
+"Proklamasi kemerdekaan Indonesia dibacakan oleh Soekarno.
+
+Teks proklamasi ditulis dengan singkat dan padat.
+Peristiwa ini terjadi di Jakarta."
+Pertanyaan: Kapan proklamasi kemerdekaan Indonesia dibacakan?
+Pilihan 1. 17 Agustus 1944
+Pilihan 2. 17 Agustus 1945
+Pilihan 3. 1 Juni 1945
+Pilihan 4. 28 Oktober 1928
+Jawaban: 2
+Pembahasan: Proklamasi dibacakan pada 17 Agustus 1945.
+
+Tanggal 1 Juni 1945 adalah hari lahir Pancasila.
+Tanggal 28 Oktober 1928 adalah Sumpah Pemuda.
+
+3. Pilih DUA yang termasuk lembaga negara menurut UUD 1945.
+Pertanyaan: Manakah yang termasuk lembaga negara? (pilih 2)
+Pilihan 1. Mahkamah Konstitusi
+Pilihan 2. Partai politik
+Pilihan 3. Dewan Perwakilan Rakyat
+Pilihan 4. Organisasi masyarakat
+Pilihan 5. Perusahaan swasta
+Jawaban: 1,3
+Pembahasan: Mahkamah Konstitusi dan DPR adalah lembaga negara.
+Partai politik, ormas, dan perusahaan swasta bukan lembaga negara.
+
+4. Lambang negara Indonesia adalah...
+Pertanyaan: Apa nama lambang negara Indonesia?
+Pilihan 1. Garuda Pancasila
+Pilihan 2. Merah Putih
+Pilihan 3. Bhinneka Tunggal Ika
+Pilihan 4. Indonesia Raya
+Jawaban: 1
+Pembahasan: Lambang negara Indonesia adalah Garuda Pancasila.
+
+Kategori: TIU
+1. Hitung nilai berikut.
+Pertanyaan: Berapa hasil dari 12 + (15 x 2)?
+Pilihan 1. 30
+Pilihan 2. 42
+Pilihan 3. 54
+Pilihan 4. 27
+Pilihan 5. 45
+Jawaban: 2
+Pembahasan: Kerjakan perkalian dulu:
+15 x 2 = 30
+Lalu 12 + 30 = 42.
+
+2. Perhatikan deret berikut.
+2, 4, 8, 16, ...
+Pertanyaan: Angka selanjutnya adalah...
+Pilihan 1. 24
+Pilihan 2. 30
+Pilihan 3. 32
+Pilihan 4. 20
+Pilihan 5. 36
+Jawaban: 3
+Pembahasan: Setiap angka dikali 2.
+16 x 2 = 32.
+
+3. Perhatikan premis berikut.
+Premis 1: Semua dokter adalah orang yang rajin belajar.
+Premis 2: Budi adalah seorang dokter.
+Pertanyaan: Kesimpulan yang tepat adalah...
+Pilihan 1. Budi bukan orang yang rajin belajar
+Pilihan 2. Budi adalah orang yang rajin belajar
+Pilihan 3. Semua orang rajin belajar adalah dokter
+Pilihan 4. Budi tidak mungkin menjadi dokter
+Jawaban: 2
+Pembahasan: Budi adalah dokter, dan semua dokter rajin belajar.
+Jadi Budi adalah orang yang rajin belajar.
+
+4. Hitung persentase.
+Pertanyaan: Berapa 20% dari 150?
+Pilihan 1. 20
+Pilihan 2. 25
+Pilihan 3. 30
+Pilihan 4. 35
+Pilihan 5. 40
+Jawaban: 3
+Pembahasan: 20% x 150 = 0,2 x 150 = 30.
+
+Kategori: TKP
+1. Anda ditugaskan atasan menyelesaikan laporan hari ini, tetapi rekan kerja Anda meminta bantuan mengerjakan tugasnya.
+Pertanyaan: Apa yang Anda lakukan?
+Nilai: 5
+Pilihan 1. Menolak tanpa penjelasan
+Pilihan 2. Membantu setelah laporan saya selesai
+Pilihan 3. Meninggalkan laporan dan langsung membantu
+Pilihan 4. Menyuruhnya meminta tolong orang lain
+Pilihan 5. Mengabaikan permintaannya
+Jawaban: 2
+Pembahasan: Prioritaskan tanggung jawab sendiri, lalu bantu rekan jika sudah selesai.
+
+2. Anda melihat rekan kerja membuat kesalahan dalam data penting.
+Pertanyaan: Apa yang Anda lakukan?
+Nilai: 3
+Pilihan 1. Diam saja
+Pilihan 2. Memberitahunya secara baik-baik
+Pilihan 3. Melaporkan ke atasan tanpa bicara dulu
+Pilihan 4. Memperbaiki sendiri tanpa memberi tahu
+Jawaban: 2
+Pembahasan: Memberi tahu langsung dengan sopan adalah cara yang paling profesional.
+
+3. Anda mendapat kritik dari atasan di depan rekan-rekan.
+Pertanyaan: Bagaimana sikap Anda?
+Nilai: 2
+Pilihan 1. Membalas dengan marah
+Pilihan 2. Menerima kritik dan memperbaiki diri
+Pilihan 3. Merasa tersinggung dan mendiamkan atasan
+Pilihan 4. Mencari kesalahan atasan
+Jawaban: 2
+Pembahasan: Kritik adalah masukan untuk berkembang.
+
+4. Anda diberi tugas baru yang belum pernah dikerjakan.
+Pertanyaan: Apa yang Anda lakukan?
+Nilai: 4
+Pilihan 1. Menolak karena belum bisa
+Pilihan 2. Mempelajarinya dan bertanya jika perlu
+Pilihan 3. Meminta orang lain mengerjakannya
+Pilihan 4. Mengerjakan seadanya
+Jawaban: 2
+Pembahasan: Mau belajar dan berani bertanya adalah sikap terbaik.
+
+Kategori: TAMBAHAN
+1. Soal ini TIDAK boleh muncul di kuis.
+Pertanyaan: Jika soal ini muncul, berarti kategori di luar "Tampil" tidak dilewati. Pilih jawaban apa saja.
+Pilihan 1. Salah
+Pilihan 2. Benar
+Jawaban: 1
+Pembahasan: Kategori ini hanya untuk tes.

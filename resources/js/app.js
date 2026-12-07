@@ -1,6 +1,52 @@
 import './voice-calls.js';
 import './mario-game.js';
-import { bindQuizPdfCropPreview } from './quiz-pdf-crop-preview.js';
+
+function bindQuizCardInteractions() {
+    if (document.documentElement.dataset.quizCardInteractionsBound === 'true') return;
+    document.documentElement.dataset.quizCardInteractionsBound = 'true';
+
+    const closeMenu = (menu) => {
+        menu.querySelector('[data-quiz-card-menu-toggle]')?.setAttribute('aria-expanded', 'false');
+        const panel = menu.querySelector('[data-quiz-card-menu-panel]');
+        if (panel) panel.hidden = true;
+    };
+
+    document.addEventListener('click', (event) => {
+        const expandButton = event.target.closest('[data-quiz-card-toggle]');
+        if (expandButton) {
+            const card = expandButton.closest('[data-quiz-card]');
+            const expanded = expandButton.getAttribute('aria-expanded') !== 'true';
+            expandButton.setAttribute('aria-expanded', String(expanded));
+            const label = expanded ? expandButton.dataset.lessLabel : expandButton.dataset.moreLabel;
+            expandButton.title = label;
+            expandButton.setAttribute('aria-label', label);
+            card?.querySelector('[data-quiz-card-title]')?.classList.toggle('line-clamp-none', expanded);
+            card?.querySelector('[data-quiz-card-title]')?.classList.toggle('line-clamp-2', !expanded);
+            card?.querySelector('[data-quiz-card-description]')?.classList.toggle('line-clamp-1', !expanded);
+            card?.querySelector('[data-quiz-card-expand-icon]')?.classList.toggle('hidden', expanded);
+            card?.querySelector('[data-quiz-card-collapse-icon]')?.classList.toggle('hidden', !expanded);
+        }
+
+        const menuToggle = event.target.closest('[data-quiz-card-menu-toggle]');
+        const activeMenu = menuToggle?.closest('[data-quiz-card-menu]');
+        document.querySelectorAll('[data-quiz-card-menu]').forEach((menu) => {
+            if (menu !== activeMenu) closeMenu(menu);
+        });
+        if (activeMenu) {
+            const expanded = menuToggle.getAttribute('aria-expanded') !== 'true';
+            menuToggle.setAttribute('aria-expanded', String(expanded));
+            const panel = activeMenu.querySelector('[data-quiz-card-menu-panel]');
+            if (panel) panel.hidden = !expanded;
+        }
+    });
+
+    document.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape') return;
+        document.querySelectorAll('[data-quiz-card-menu]').forEach(closeMenu);
+    });
+}
+
+bindQuizCardInteractions();
 
 function bindLandingAppearance() {
     const controls = [...document.querySelectorAll('[data-landing-appearance][data-value]')];
@@ -182,8 +228,10 @@ function bindNotificationToast() {
     const queue = [];
     let active = false;
     let activeDetail = null;
+    let activeStartedAt = 0;
     let timer = null;
     let hideTimer = null;
+    let replacementTimer = null;
 
     const finish = () => {
         const card = document.querySelector('[data-notification-toast-card]');
@@ -193,6 +241,8 @@ function bindNotificationToast() {
         }
         window.clearTimeout(timer);
         window.clearTimeout(hideTimer);
+        window.clearTimeout(replacementTimer);
+        replacementTimer = null;
         hideTimer = window.setTimeout(() => {
             if (card) {
                 card.classList.add('hidden');
@@ -204,6 +254,20 @@ function bindNotificationToast() {
         }, 250);
     };
 
+    const updateActiveToast = (detail, card, title) => {
+        const type = detail.type || 'success';
+        activeDetail = detail;
+        title.textContent = detail.title || detail.message || '';
+        card.dataset.toastType = type;
+        const spinner = card.querySelector('[data-notification-toast-spinner]');
+        if (spinner) spinner.style.display = type === 'loading' ? 'inline-block' : 'none';
+        const check = card.querySelector('[data-notification-toast-check]');
+        if (check) check.style.display = type === 'success' ? 'inline-flex' : 'none';
+
+        window.clearTimeout(timer);
+        if (detail.duration !== 0) timer = window.setTimeout(finish, detail.duration || 3500);
+    };
+
     const showNext = () => {
         if (active || queue.length === 0) return;
         const host = document.querySelector('[data-notification-toast]');
@@ -212,16 +276,11 @@ function bindNotificationToast() {
         if (!host || !card || !title) return;
 
         const detail = queue.shift();
-        const type = detail.type || 'success';
-        activeDetail = detail;
-        title.textContent = detail.title || detail.message || '';
-        card.dataset.toastType = type;
-        card.querySelector('[data-notification-toast-spinner]')?.classList.toggle('hidden', type !== 'loading');
+        activeStartedAt = performance.now();
+        updateActiveToast(detail, card, title);
         card.classList.remove('hidden', 'is-hiding');
         active = true;
         requestAnimationFrame(() => card.classList.add('is-visible'));
-
-        if (detail.duration !== 0) timer = window.setTimeout(finish, detail.duration || 3500);
     };
 
     const enqueue = (detail) => {
@@ -231,11 +290,23 @@ function bindNotificationToast() {
                 if (queue[index].key === detail.key) queue.splice(index, 1);
             }
         }
-        queue.push(detail);
         if (detail.key && active && activeDetail?.key === detail.key) {
-            finish();
+            const minimumVisibleTime = activeDetail.minDuration || 0;
+            const elapsed = performance.now() - activeStartedAt;
+            const remaining = Math.max(0, minimumVisibleTime - elapsed);
+            const card = document.querySelector('[data-notification-toast-card]');
+            const title = card?.querySelector('[data-notification-toast-title]');
+            if (!card || !title) return;
+            const replace = () => {
+                replacementTimer = null;
+                if (active && activeDetail?.key === detail.key) updateActiveToast(detail, card, title);
+            };
+            window.clearTimeout(replacementTimer);
+            if (remaining > 0) replacementTimer = window.setTimeout(replace, remaining);
+            else replace();
             return;
         }
+        queue.push(detail);
         showNext();
     };
 
@@ -1153,6 +1224,21 @@ function bindBottomNavSwipe() {
     let lastNavigation = 0;
     const ignored = 'input, textarea, select, button, a, [contenteditable="true"], [data-no-swipe]';
     const routes = ['dashboard', 'analysis', 'transactions', 'savings-goals', 'profile'];
+    const syncActiveItem = () => {
+        const nav = document.getElementById('bottom-navigation');
+        if (!nav) return;
+        const currentPath = window.location.pathname.replace(/\/$/, '') || '/';
+        nav.querySelectorAll('[data-bottom-nav-item]').forEach((item) => {
+            const itemPath = new URL(item.href, window.location.origin).pathname.replace(/\/$/, '') || '/';
+            const active = itemPath === currentPath;
+            item.setAttribute('aria-current', active ? 'page' : 'false');
+            item.classList.toggle('bg-main', active);
+            item.classList.toggle('text-on-main', active);
+            item.classList.toggle('text-nav', !active);
+        });
+    };
+
+    syncActiveItem();
 
     document.addEventListener('touchstart', (event) => {
         const touch = event.changedTouches[0];
@@ -1190,7 +1276,10 @@ function bindBottomNavSwipe() {
     }, { passive: true });
 
     document.addEventListener('touchcancel', () => { start = null; }, { passive: true });
-    document.addEventListener('livewire:navigated', () => { navigating = false; }, { passive: true });
+    document.addEventListener('livewire:navigated', () => {
+        navigating = false;
+        syncActiveItem();
+    }, { passive: true });
 }
 
 function bindCustomConfirmations() {
@@ -1255,14 +1344,32 @@ function bindScreenScroll() {
 
     let frame = 0;
     let collapsed = false;
+    const observedHeaders = new Set();
+    const updateHeaderHeight = (header) => {
+        const screen = header.closest('[data-screen-scroll]');
+        if (!screen) return;
+        const height = `${Math.ceil(header.getBoundingClientRect().height)}px`;
+        if (screen.style.getPropertyValue('--screen-header-height') !== height) {
+            screen.style.setProperty('--screen-header-height', height);
+        }
+    };
+    const headerObserver = 'ResizeObserver' in window
+        ? new ResizeObserver(entries => entries.forEach(entry => updateHeaderHeight(entry.target)))
+        : null;
     const update = () => {
         frame = 0;
         if (!collapsed && window.scrollY > 64) collapsed = true;
         else if (collapsed && window.scrollY < 12) collapsed = false;
         document.querySelectorAll('[data-screen-scroll]').forEach((screen) => {
             const state = String(collapsed);
-            if (screen.dataset.scrolled === state) return;
-            screen.dataset.scrolled = state;
+            if (screen.dataset.scrolled !== state) screen.dataset.scrolled = state;
+            const header = screen.querySelector('[data-screen-header]');
+            if (!header) return;
+            updateHeaderHeight(header);
+            if (headerObserver && !observedHeaders.has(header)) {
+                observedHeaders.add(header);
+                headerObserver.observe(header);
+            }
         });
     };
     const requestUpdate = () => {
@@ -1270,7 +1377,12 @@ function bindScreenScroll() {
     };
 
     window.addEventListener('scroll', requestUpdate, { passive: true });
-    document.addEventListener('livewire:navigated', requestUpdate, { passive: true });
+    window.addEventListener('resize', requestUpdate, { passive: true });
+    document.addEventListener('livewire:navigated', () => {
+        headerObserver?.disconnect();
+        observedHeaders.clear();
+        requestUpdate();
+    }, { passive: true });
     requestUpdate();
 }
 
@@ -1345,7 +1457,7 @@ function bindDashboardBalanceVisibility() {
     }
 
     const render = () => {
-        document.querySelectorAll('[data-fit-amount]:not([data-game-title])').forEach((value) => {
+        document.querySelectorAll('[data-balance-value]:not([data-game-title])').forEach((value) => {
             if (dashboardBalanceHidden) {
                 if (value.dataset.moneyHidden !== 'true') {
                     value.dataset.moneyVisibleHtml = value.innerHTML;
@@ -1399,7 +1511,6 @@ bindCustomConfirmations();
 bindScreenScroll();
 bindDashboardBalanceVisibility();
 bindAmountFit();
-bindQuizPdfCropPreview();
 document.addEventListener('livewire:navigated', () => {
     bindLandingAppearance();
     bindLandingDrawer();
@@ -1414,5 +1525,4 @@ document.addEventListener('livewire:navigated', () => {
     bindScreenScroll();
     bindDashboardBalanceVisibility();
     bindAmountFit();
-    bindQuizPdfCropPreview();
 });

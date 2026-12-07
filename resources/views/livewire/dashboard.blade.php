@@ -103,11 +103,11 @@
                 <div class="mt-4 grid grid-cols-2 gap-4 border-t border-dark/10 pt-3 text-sm">
                     <div class="min-w-0">
                         <p class="text-nav/60">{{ __('ui.income') }}</p>
-                        <p data-fit-amount class="font-semibold text-emerald-700">{{ $rp($income) }}</p>
+                        <p data-balance-value data-fit-amount class="font-semibold text-emerald-700">{{ $rp($income) }}</p>
                     </div>
                     <div class="min-w-0">
                         <p class="text-nav/60">{{ __('ui.expense') }}</p>
-                        <p data-fit-amount class="font-semibold text-rose-600">{{ $rp($expense) }}</p>
+                        <p data-balance-value data-fit-amount class="font-semibold text-rose-600">{{ $rp($expense) }}</p>
                     </div>
                 </div>
             </div>
@@ -138,10 +138,10 @@
             @if ($monthlyBudget)
                 <div class="card-3d dashboard-budget-card mb-4 rounded-2xl p-4">
                     <div class="flex justify-between gap-2 text-sm"><span>{{ __('ui.budget_total') }}</span><strong
-                            data-fit-amount class="max-w-[60%] text-right">{{ $rp($monthlyBudget) }}</strong></div>
-                    <p data-fit-amount class="mt-1 text-xs">{{ __('ui.spent') }} {{ $rp($expense) }}</p>
+                            data-balance-value data-fit-amount class="max-w-[60%] text-right">{{ $rp($monthlyBudget) }}</strong></div>
+                    <p data-fit-amount class="mt-1 text-xs">{{ __('ui.spent') }} <span data-balance-value>{{ $rp($expense) }}</span></p>
                     <p data-fit-amount class="mt-1 text-xs">{{ __('ui.remaining_budget') }}
-                        {{ $rp($monthlyBudget - $expense) }}</p>
+                        <span data-balance-value>{{ $rp($monthlyBudget - $expense) }}</span></p>
                 </div>
             @endif
             @forelse ($budgets as $budget)
@@ -150,8 +150,8 @@
                 <div class="mb-3">
                     <div class="flex justify-between text-sm">
                         <span>{{ $budget->category->name }}</span>
-                        <span data-fit-amount class="max-w-[58%] text-right">{{ $rp($spent) }} /
-                            {{ $rp($budget->amount) }}</span>
+                        <span data-fit-amount class="max-w-[58%] text-right"><span data-balance-value>{{ $rp($spent) }}</span> /
+                            <span data-balance-value>{{ $rp($budget->amount) }}</span></span>
                     </div>
                     <div class="h-2 rounded bg-gray-200">
                         <div class="h-2 rounded {{ $pct >= 100 ? 'bg-red-500' : 'bg-emerald-500' }}"
@@ -178,7 +178,7 @@
                         </div>
                         <p data-fit-amount
                             class="max-w-[48%] text-right {{ $t->type->value === 'income' ? 'text-emerald-600' : 'text-red-500' }}">
-                            {{ $t->type->value === 'income' ? '+' : '-' }}{{ $rp($t->amount) }}
+                            <span data-balance-value>{{ $t->type->value === 'income' ? '+' : '-' }}{{ $rp($t->amount) }}</span>
                         </p>
                     </li>
                 @empty

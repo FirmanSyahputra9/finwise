@@ -6,7 +6,6 @@ use App\Http\Controllers\ChatCallController;
 use App\Http\Controllers\OfflineTransactionSyncController;
 use App\Http\Controllers\ProfilePhotoController;
 use App\Http\Controllers\PushSubscriptionController;
-use App\Http\Controllers\QuizPdfImportController;
 use App\Livewire\Admin\BloomGarden as AdminBloomGarden;
 use App\Livewire\Admin\Database as AdminDatabase;
 use App\Livewire\Admin\Users as AdminUsers;
@@ -58,10 +57,6 @@ Route::middleware('auth')->group(function () {
     Route::get('/quiz/teams', QuizTeams::class)->name('quiz.teams');
     Route::get('/quiz/{quiz}/teams', QuizTeams::class)->whereNumber('quiz')->name('quiz.teams.for');
     Route::get('/quiz/team-games/{session}', QuizTeamGame::class)->whereNumber('session')->name('quiz.team-games.show');
-    Route::post('/quiz/import-pdf/chunk', [QuizPdfImportController::class, 'uploadChunk'])->middleware('throttle:quiz-pdf-chunk')->name('quiz.import.chunk');
-    Route::post('/quiz/import-pdf/complete', [QuizPdfImportController::class, 'complete'])->middleware('throttle:quiz-pdf-import')->name('quiz.import.complete');
-    Route::post('/quiz/import-pdf/cancel', [QuizPdfImportController::class, 'cancel'])->middleware('throttle:quiz-pdf-chunk')->name('quiz.import.cancel');
-    Route::get('/quiz/import-pdf/{uploadId}/preview', [QuizPdfImportController::class, 'preview'])->whereUuid('uploadId')->name('quiz.import.preview');
     Route::get('/profile', Profile::class)->name('profile');
     Route::get('/more', More::class)->name('more');
     Route::get('/updates', AppUpdates::class)->name('updates');

@@ -2,10 +2,45 @@
 
 use App\Livewire\Quiz as QuizLibrary;
 use App\Models\Quiz;
+use App\Models\QuizAttempt;
 use App\Models\QuizTeam;
 use App\Models\User;
+use App\Support\QuizTextParser;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
+
+it('toggles the quiz text and manual import panels', function () {
+    $user = User::factory()->create();
+
+    Livewire::actingAs($user)
+        ->test(QuizLibrary::class)
+        ->call('toggleImportPanel', 'text')
+        ->assertSet('activeImportPanel', 'text')
+        ->call('toggleImportPanel', 'manual')
+        ->assertSet('activeImportPanel', 'manual')
+        ->call('toggleImportPanel', 'manual')
+        ->assertSet('activeImportPanel', '')
+        ->call('startTextImport')
+        ->assertSee('text-sm text-dark user-text-color-control', false)
+        ->assertSee(__('ui.quiz_paste_text_hint'))
+        ->assertSee('PROMPT UNTUK AI', false)
+        ->assertSee('Acak soal: Ya', false)
+        ->assertSee('Tampil: 2;1;1', false)
+        ->assertSee('Nilai: 5;5;set', false)
+        ->assertSee('Kategori: [Nama kategori 1]', false)
+        ->assertSee('Kategori: [Nama kategori 2]', false)
+        ->assertSee('Kategori: [Nama kategori 3]', false)
+        ->assertDontSee('Kategori: TWK', false)
+        ->assertDontSee('Kategori: TIU', false)
+        ->assertDontSee('Kategori: TKP', false)
+        ->assertSee('Jawaban: 1,3', false)
+        ->assertSee(__('ui.quiz_copy_ai_template'))
+        ->assertSee('navigator.clipboard?.writeText', false)
+        ->assertSee('max-h-24', false)
+        ->assertSee('overflow-auto whitespace-pre-wrap', false)
+        ->assertSee(__('ui.quiz_paste_text_placeholder'))
+        ->assertDontSee('Isi judul, deskripsi, dan waktu kuis di atas.');
+});
 
 it('shows the launch loader for the quiz page while keeping launch selection in More', function () {
     $this->actingAs(User::factory()->create());
@@ -116,7 +151,7 @@ it('paginates popular quizzes three at a time independently', function () {
         ->assertSee('Kuis populer 5')
         ->assertDontSee('Kuis populer 4')
         ->assertSee(__('ui.quiz_pagination_progress', ['shown' => 3, 'total' => 7]))
-        ->assertSeeHtml('sticky bottom-[96px] z-30')
+        ->assertSeeHtml('sticky bottom-[96px] z-20')
         ->assertSeeHtml('wire:click="nextPopularPage"')
         ->assertSeeHtml('wire:target="nextPopularPage"');
 
@@ -191,7 +226,8 @@ it('shows one owned quiz at a time and opens all owned quizzes from the section 
         ->assertDontSee('Kuis orang lain')
         ->assertSee(__('ui.quiz_pagination_progress', ['shown' => 1, 'total' => 5]))
         ->assertDontSee('Halaman ')
-        ->assertSeeHtml('sticky bottom-[96px] z-30')
+        ->assertSeeHtml('sticky bottom-[96px] z-20')
+        ->assertSee('sticky top-0 z-30', false)
         ->assertSeeHtml('wire:click="gotoPage(1, \'ownPage\')"')
         ->assertSeeHtml('wire:click="gotoPage(2, \'ownPage\')"')
         ->assertSeeHtml('wire:click="gotoPage(3, \'ownPage\')"')
@@ -242,11 +278,29 @@ it('keeps quiz card titles to two lines and offers expansion when clipped', func
 
     Livewire::actingAs($owner)->test(QuizLibrary::class)
         ->assertSee($title)
-        ->assertSeeHtml('compact ? \'text-[15px]\' : \'text-base\'')
+        ->assertSeeHtml('data-quiz-card-title')
+        ->assertSeeHtml('text-[15px]')
         ->assertSeeHtml('line-clamp-2')
-        ->assertSeeHtml('x-on:click="descriptionExpanded = !descriptionExpanded; titleExpanded = descriptionExpanded"')
-        ->assertDontSeeHtml('x-show="hasOverflow"')
+        ->assertSeeHtml('data-quiz-card-toggle')
+        ->assertSeeHtml('data-quiz-card-expand-icon')
+        ->assertDontSeeHtml('titleExpanded')
+        ->assertDontSeeHtml('descriptionExpanded')
         ->assertSee('Deskripsi kuis yang bisa dibuka.');
+});
+
+it('transitions quiz content while keeping the persistent bottom navigation', function () {
+    $owner = User::factory()->create();
+    $quiz = Quiz::query()->create([
+        'user_id' => $owner->id,
+        'title' => 'Kuis permainan',
+        'questions' => [['prompt' => 'Pertanyaan?', 'choices' => ['A' => 'Jawaban'], 'answer' => 'A']],
+    ]);
+
+    Livewire::actingAs($owner)->test(QuizLibrary::class)
+        ->call('startQuiz', $quiz->id)
+        ->call('beginQuiz')
+        ->assertSee('data-screen-variant="quiz-game"', false)
+        ->assertSee('wire:transition.navigate', false);
 });
 
 it('places quiz edit and delete actions inside a closed overflow menu', function () {
@@ -260,12 +314,14 @@ it('places quiz edit and delete actions inside a closed overflow menu', function
     Livewire::actingAs($owner)->test(QuizLibrary::class)
         ->assertSee('Kuis milikku')
         ->assertSee(__('ui.more'))
-        ->assertSeeHtml('x-show="open" x-cloak role="menu"')
+        ->assertSeeHtml('data-quiz-card-menu-toggle')
+        ->assertSeeHtml('data-quiz-card-menu-panel hidden role="menu"')
+        ->assertDontSeeHtml('x-show="open"')
         ->assertSeeHtml('wire:click="editQuiz('.$quiz->id.')" role="menuitem"')
         ->assertSeeHtml('wire:click="deleteQuiz('.$quiz->id.')"');
 });
 
-it('places the quiz ranking back button at the left side of the card header', function () {
+it('opens quiz ranking in a modal over the result and returns to the result when closed', function () {
     $owner = User::factory()->create();
     $quiz = Quiz::query()->create([
         'user_id' => $owner->id,
@@ -274,9 +330,43 @@ it('places the quiz ranking back button at the left side of the card header', fu
     ]);
 
     Livewire::actingAs($owner)->test(QuizLibrary::class)
+        ->call('startQuiz', $quiz->id)
+        ->call('beginQuiz')
+        ->set('selectedAnswer', 'A')
+        ->call('submitAnswer')
+        ->call('nextQuestion')
+        ->assertSet('quizFinished', true)
         ->call('showQuizRanking', $quiz->id)
-        ->assertSeeHtml('wire:click="backToLibrary" title="Kembali" aria-label="Kembali" class="grid size-10 shrink-0')
-        ->assertDontSeeHtml('mx-auto grid size-11 place-items-center rounded-xl bg-light text-dark');
+        ->assertSet('showingRanking', true)
+        ->assertSet('quizFinished', true)
+        ->assertSee('aria-labelledby="quiz-ranking-title"', false)
+        ->assertSee(__('ui.quiz_ranking'))
+        ->assertSee(__('ui.quiz_finished'))
+        ->call('closeQuizRanking')
+        ->assertSet('showingRanking', false)
+        ->assertSet('quizFinished', true)
+        ->assertSee(__('ui.quiz_finished'));
+});
+
+it('opens quiz ranking in a modal from a quiz library card', function () {
+    $owner = User::factory()->create();
+    $quiz = Quiz::query()->create([
+        'user_id' => $owner->id,
+        'title' => 'Peringkat dari kartu',
+        'questions' => [['prompt' => 'Question', 'choices' => ['A' => 'Answer'], 'answer' => 'A']],
+    ]);
+
+    Livewire::actingAs($owner)->test(QuizLibrary::class)
+        ->assertSeeHtml('wire:click="showQuizRanking('.$quiz->id.')"')
+        ->call('showQuizRanking', $quiz->id)
+        ->assertSet('activeQuizId', null)
+        ->assertSet('showingRanking', true)
+        ->assertSee('aria-labelledby="quiz-ranking-title"', false)
+        ->assertSee('Peringkat dari kartu')
+        ->call('closeQuizRanking')
+        ->assertSet('showingRanking', false)
+        ->assertSee('Peringkat dari kartu')
+        ->assertDontSee('aria-labelledby="quiz-ranking-title"', false);
 });
 
 it('places the quiz result back button at the upper left of the result card', function () {
@@ -403,8 +493,8 @@ it('preserves question line breaks when saving and displays them in a quiz', fun
         ->assertSee($description)
         ->assertSee(__('ui.quiz_question_count', ['count' => 1]))
         ->assertSee(__('ui.quiz_intro_duration', ['minutes' => 30]))
-        ->assertSee('fixed inset-0 z-[60] flex items-center justify-center bg-black/50 px-6 py-4', false)
-        ->assertSee('mx-auto max-h-[calc(100dvh-2rem)] w-full max-w-[430px] space-y-4 overflow-y-auto rounded-3xl bg-white p-5 shadow-2xl', false)
+        ->assertSee('fixed inset-0 z-[60] flex items-center justify-center bg-black/50 py-4', false)
+        ->assertSee('mx-4 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[430px] space-y-4 overflow-y-auto rounded-3xl bg-white p-5 shadow-2xl', false)
         ->assertSee('border border-dark/10 bg-white p-3', false)
         ->assertSee('text-dark/75', false)
         ->assertDontSee($prompt);
@@ -419,6 +509,76 @@ it('preserves question line breaks when saving and displays them in a quiz', fun
         ->assertSee('(2) Tidak terbatas karena semakin dimanfaatkan, kreativitas tidak akan habis.');
 
     expect(DB::table('quiz_participants')->where('quiz_id', $quiz->id)->where('user_id', $user->id)->count())->toBe(1);
+});
+
+it('restores a legacy solo quiz and its progress after a page reload', function () {
+    $user = User::factory()->create();
+    $quiz = Quiz::query()->create([
+        'user_id' => $user->id,
+        'title' => 'Kuis lanjut setelah reload',
+        'questions' => [
+            ['prompt' => 'Soal satu?', 'choices' => ['A' => 'Salah', 'B' => 'Benar'], 'answers' => ['B']],
+            ['prompt' => 'Soal dua?', 'choices' => ['A' => 'Salah', 'B' => 'Benar'], 'answers' => ['B']],
+        ],
+    ]);
+
+    Livewire::actingAs($user)->test(QuizLibrary::class)
+        ->call('startQuiz', $quiz->id)
+        ->call('beginQuiz')
+        ->set('selectedAnswer', 'B')
+        ->call('submitAnswer')
+        ->call('nextQuestion')
+        ->set('selectedAnswer', 'A');
+
+    Livewire::actingAs($user)->test(QuizLibrary::class)
+        ->assertSet('activeQuizId', $quiz->id)
+        ->assertSet('activeQuestionIndex', 1)
+        ->assertSet('score', 1)
+        ->assertSet('selectedAnswer', 'A')
+        ->assertSee('Soal dua?');
+});
+
+it('normalizes a single checkbox answer string into the answers array', function () {
+    Livewire::actingAs(User::factory()->create())->test(QuizLibrary::class)
+        ->set('selectedAnswers', '3')
+        ->assertSet('selectedAnswers', ['3']);
+});
+
+it('restores a categorized solo attempt snapshot after a page reload', function () {
+    $user = User::factory()->create();
+    $parsed = (new QuizTextParser)->parseCategorized(<<<'QUIZ'
+Nama kuis: Kuis kategori lanjut
+Kategori: TWK
+1. Konteks
+Pertanyaan: Soal satu?
+Pilihan 1. Salah
+Pilihan 2. Benar
+Jawaban: 2
+QUIZ);
+    $quiz = Quiz::query()->create([
+        'user_id' => $user->id,
+        'title' => $parsed['title'],
+        'duration_minutes' => 30,
+        'questions' => $parsed['categories'][0]['questions'],
+        'settings' => $parsed['settings'],
+        'categories' => [['name' => 'TWK', 'show_count' => null, 'points_mode' => 'fixed', 'points_value' => '1']],
+        'question_bank' => $parsed['categories'],
+    ]);
+
+    $component = Livewire::actingAs($user)->test(QuizLibrary::class)
+        ->call('startQuiz', $quiz->id)
+        ->call('beginQuiz')
+        ->set('selectedAnswers', ['2']);
+    $attemptId = $component->get('activeAttemptId');
+
+    Livewire::actingAs($user)->test(QuizLibrary::class)
+        ->assertSet('activeQuizId', $quiz->id)
+        ->assertSet('categorizedAttempt', true)
+        ->assertSet('activeAttemptId', $attemptId)
+        ->assertSet('selectedAnswers', ['2'])
+        ->assertSet('attemptQuestions.0.prompt', 'Konteks'."\n".'Soal satu?');
+
+    expect(QuizAttempt::query()->findOrFail($attemptId)->status)->toBe('in_progress');
 });
 
 it('can cancel a quiz summary without starting the quiz', function () {
@@ -458,8 +618,8 @@ it('centers both actions in the active team modal', function () {
     Livewire::actingAs($user)->test(QuizLibrary::class)
         ->call('openQuizTeams', $quiz->id)
         ->assertSee(__('ui.quiz_team_active_title'))
-        ->assertSee('fixed inset-0 z-[60] flex items-center justify-center bg-black/50 px-6 py-4', false)
-        ->assertSee('mx-auto max-h-[calc(100dvh-2rem)] w-full max-w-[430px] space-y-4 overflow-y-auto rounded-3xl bg-white p-5 shadow-2xl', false)
+        ->assertSee('fixed inset-0 z-[60] flex items-center justify-center bg-black/50 py-4', false)
+        ->assertSee('mx-4 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[430px] space-y-4 overflow-y-auto rounded-3xl bg-white p-5 shadow-2xl', false)
         ->assertSee('text-dark/75', false)
         ->assertSee(__('ui.quiz_team_active_banner'))
         ->assertSee('Tim aktif')
@@ -468,4 +628,754 @@ it('centers both actions in the active team modal', function () {
         ->assertSeeHtml('class="h-24 shrink-0" aria-hidden="true"')
         ->assertSeeHtml('class="grid min-h-11 min-w-0 flex-1 place-items-center rounded-xl bg-main px-4 text-center text-sm font-semibold text-on-main"')
         ->assertSee(__('ui.quiz_team_see_active'));
+});
+
+it('imports, samples, scores, reviews, and restores categorized quiz attempt snapshots', function () {
+    $user = User::factory()->create();
+    $text = <<<'QUIZ'
+Nama kuis: Simulasi SKD
+Deskripsi kuis: Latihan TWK dan TKP
+Waktu pengerjaan (menit): 30
+Acak soal: Tidak
+Acak pilihan: Ya
+Label pilihan: 123
+Koreksi langsung: Ya
+Koreksi akhir: Ya
+Tampil: 1;0;1
+Nilai: 5;5;set
+
+Kategori: TWK
+1. Bacalah konteks.
+
+Pertanyaan: Soal TWK pertama?
+Pilihan 1. Pilihan satu
+Pilihan 2. Pilihan dua
+Jawaban: 2
+Pembahasan: Baris pembahasan satu.
+Baris pembahasan dua.
+2. Konteks soal kedua.
+Pertanyaan: Soal TWK kedua?
+Pilihan 1. A
+Pilihan 2. B
+Jawaban: 1
+
+Kategori: TIU
+1. Kategori ini disimpan tetapi tidak ditampilkan.
+Pertanyaan: Soal TIU?
+Pilihan 1. A
+Jawaban: 1
+
+Kategori: TKP
+1. Bacalah situasi.
+Pertanyaan: Soal TKP?
+Nilai: 2.5
+Pilihan 1. Satu
+Pilihan 2. Dua
+Jawaban: 1
+Pembahasan: TKP selesai.
+QUIZ;
+
+    $component = Livewire::actingAs($user)->test(QuizLibrary::class)
+        ->call('startTextImport')
+        ->set('extractedText', $text)
+        ->call('parseExtractedText')
+        ->assertSet('advancedQuizImport', true)
+        ->assertSee(__('ui.quiz_import_preview'))
+        ->assertSee('TWK')
+        ->assertSee('Baris pembahasan dua.')
+        ->assertHasNoErrors()
+        ->call('saveQuiz')
+        ->assertHasNoErrors();
+
+    $quiz = Quiz::query()->where('title', 'Simulasi SKD')->firstOrFail();
+    expect($quiz->categories)->toHaveCount(3)
+        ->and($quiz->question_bank[1]['name'])->toBe('TIU')
+        ->and($quiz->question_bank[1]['questions'])->toHaveCount(1)
+        ->and($quiz->question_bank[2]['questions'][0]['points'])->toBe('2.5')
+        ->and($quiz->questions)->toHaveCount(4);
+
+    $component->call('startQuiz', $quiz->id)
+        ->call('beginQuiz')
+        ->assertSet('attemptQuestions.0.category', 'TWK')
+        ->assertSet('attemptQuestions.1.category', 'TKP')
+        ->assertDontSee('correct_answers');
+
+    $attemptQuestion = $component->get('attemptQuestions.0');
+    expect(array_column($attemptQuestion['choices'], 'label'))->toBe(['1', '2'])
+        ->and(array_key_exists('correct_answers', $attemptQuestion))->toBeFalse();
+
+    $component->set('selectedAnswer', '2')
+        ->call('submitAnswer')
+        ->assertSet('lastAnswerCorrect', true)
+        ->assertSet('lastAnswerPointsHundredths', 500)
+        ->assertSee('Baris pembahasan satu.')
+        ->call('nextQuestion')
+        ->assertSet('activeQuestionIndex', 1)
+        ->set('selectedAnswer', '1')
+        ->call('submitAnswer')
+        ->assertSet('lastAnswerCorrect', true)
+        ->assertSet('lastAnswerPointsHundredths', 250)
+        ->call('nextQuestion')
+        ->assertSet('quizFinished', true)
+        ->assertSee('7.50 / 7.50')
+        ->assertSee(__('ui.quiz_category_results'))
+        ->assertSee(__('ui.quiz_answer_review'))
+        ->assertSee('overflow-y-auto overscroll-contain', false)
+        ->assertSee('Soal TWK pertama?')
+        ->assertSee('Soal TKP?');
+
+    $attempt = QuizAttempt::query()->where('quiz_id', $quiz->id)->where('user_id', $user->id)->firstOrFail();
+    expect($attempt->status)->toBe('completed')
+        ->and($attempt->score)->toBe(2)
+        ->and($attempt->total_questions)->toBe(2)
+        ->and((float) $attempt->score_points)->toBe(7.5)
+        ->and((float) $attempt->max_score_points)->toBe(7.5)
+        ->and($attempt->result_snapshot['questions'][0]['choices'])->toHaveCount(2)
+        ->and($attempt->result_snapshot['category_scores'])->toHaveCount(2);
+
+    $changedBank = $quiz->question_bank;
+    $changedBank[0]['questions'][0]['prompt'] = 'Teks kuis telah diubah.';
+    $quiz->question_bank = $changedBank;
+    $quiz->save();
+
+    $component->call('backToLibrary')
+        ->call('showQuizHistory', $quiz->id)
+        ->assertSee(__('ui.quiz_history'))
+        ->call('showAttemptHistory', $attempt->id)
+        ->assertSee('Soal TWK pertama?')
+        ->assertDontSee('Teks kuis telah diubah.')
+        ->assertSee('Baris pembahasan dua.');
+});
+
+it('saves quiz settings and every question edited in the import preview', function () {
+    $user = User::factory()->create();
+    $text = <<<'QUIZ'
+Nama kuis: Kuis sebelum edit
+Kategori: TWK
+1. Bacaan awal.
+Pertanyaan: Soal pertama?
+Pilihan 1. Satu
+Pilihan 2. Dua
+Jawaban: 1
+Pembahasan: Bahasan pertama.
+2. Bacaan kedua.
+Pertanyaan: Soal kedua?
+Pilihan 1. Merah
+Pilihan 2. Biru
+Jawaban: 2
+QUIZ;
+
+    Livewire::actingAs($user)->test(QuizLibrary::class)
+        ->call('startTextImport')
+        ->set('extractedText', $text)
+        ->call('parseExtractedText')
+        ->assertDispatched('app-toast', message: __('ui.quiz_preview_reextracted'))
+        ->assertDispatched('app-toast', message: __('ui.quiz_reextracting'), type: 'loading', duration: 0, key: 'quiz-text-operation', minDuration: 600)
+        ->assertSee('<details', false)
+        ->assertSee('<summary', false)
+        ->assertSee('x-data="{ openCategory: null, openQuestion: null, openMenu: null }"', false)
+        ->assertSee('openCategory === 0 ? null : 0', false)
+        ->assertSee('x-on:click="openCategory = openCategory === 0 ? null : 0"', false)
+        ->assertSee("openMenu === 'question-0-0' ? null : 'question-0-0'", false)
+        ->assertDontSee('wire:poll.5s', false)
+        ->assertSee("openQuestion === '0:0' ? null : '0:0'", false)
+        ->assertSee("x-show=\"openQuestion === '0:0'\"", false)
+        ->assertSee('quiz-category-sticky-header sticky', false)
+        ->assertSee(__('ui.quiz_sync_extracted_text'))
+        ->assertSee(__('ui.quiz_reextract_text'))
+        ->assertSee('wire:target="parseExtractedText"', false)
+        ->assertSee('wire:target="syncExtractedTextFromAdvancedQuiz"', false)
+        ->assertSee('animate-spin', false)
+        ->assertSee(__('ui.quiz_more_actions'))
+        ->assertSee(__('ui.quiz_add_question_short'))
+        ->assertSee('wire:model.live.debounce.500ms="advancedSettings.randomize_questions"', false)
+        ->assertSee('wire:model.live.debounce.500ms="advancedCategories.0.questions.1.prompt"', false)
+        ->set('title', 'Kuis setelah edit')
+        ->set('description', 'Deskripsi hasil edit')
+        ->set('durationMinutes', 45)
+        ->set('advancedSettings.randomize_questions', true)
+        ->set('advancedSettings.randomize_choices', true)
+        ->set('advancedSettings.choice_label', '123')
+        ->set('advancedSettings.immediate_correction', true)
+        ->set('advancedSettings.final_correction', true)
+        ->set('advancedCategories.0.name', 'TWK Revisi')
+        ->set('advancedCategories.0.show_count', 1)
+        ->set('advancedCategories.0.points_mode', 'set')
+        ->set('advancedCategories.0.questions.0.prompt', "Bacaan revisi.\nPertanyaan revisi pertama?")
+        ->set('advancedCategories.0.questions.0.choices.1', 'Opsi satu revisi')
+        ->set('advancedCategories.0.questions.0.answers', ['1', '2'])
+        ->set('advancedCategories.0.questions.0.points', '2.5')
+        ->set('advancedCategories.0.questions.0.explanation', "Bahasan revisi.\nBaris kedua.")
+        ->set('advancedCategories.0.questions.1.prompt', 'Soal kedua revisi?')
+        ->set('advancedCategories.0.questions.1.answers', ['1'])
+        ->set('advancedCategories.0.questions.1.points', '4')
+        ->call('saveQuiz')
+        ->assertHasNoErrors();
+
+    $quiz = Quiz::query()->where('title', 'Kuis setelah edit')->firstOrFail();
+    expect($quiz->description)->toBe('Deskripsi hasil edit')
+        ->and($quiz->duration_minutes)->toBe(45)
+        ->and($quiz->settings)->toMatchArray([
+            'randomize_questions' => true,
+            'randomize_choices' => true,
+            'choice_label' => '123',
+            'immediate_correction' => true,
+            'final_correction' => true,
+        ])
+        ->and($quiz->question_bank[0]['name'])->toBe('TWK Revisi')
+        ->and($quiz->question_bank[0]['show_count'])->toBe(1)
+        ->and($quiz->question_bank[0]['points_mode'])->toBe('set')
+        ->and($quiz->question_bank[0]['questions'][0]['prompt'])->toBe("Bacaan revisi.\nPertanyaan revisi pertama?")
+        ->and($quiz->question_bank[0]['questions'][0]['choices']['1'])->toBe('Opsi satu revisi')
+        ->and($quiz->question_bank[0]['questions'][0]['answers'])->toBe(['1', '2'])
+        ->and($quiz->question_bank[0]['questions'][0]['points'])->toBe('2.5')
+        ->and($quiz->question_bank[0]['questions'][0]['explanation'])->toBe("Bahasan revisi.\nBaris kedua.")
+        ->and($quiz->question_bank[0]['questions'][1]['prompt'])->toBe('Soal kedua revisi?')
+        ->and($quiz->question_bank[0]['questions'][1]['answers'])->toBe(['1'])
+        ->and($quiz->question_bank[0]['questions'][1]['points'])->toBe('4');
+});
+
+it('creates a categorized quiz manually with categories, questions, settings, and points', function () {
+    $user = User::factory()->create();
+
+    Livewire::actingAs($user)->test(QuizLibrary::class)
+        ->call('newCategorizedQuiz')
+        ->assertSet('advancedQuizImport', true)
+        ->assertSet('manualCategorizedQuiz', true)
+        ->assertSee(__('ui.quiz_create_categorized_manual'))
+        ->assertSee('id="quiz-advanced-title"', false)
+        ->call('addAdvancedQuestion', 0)
+        ->call('addAdvancedCategory')
+        ->set('title', 'Kuis manual kategori')
+        ->set('description', 'Dibuat dari form')
+        ->set('durationMinutes', 60)
+        ->set('advancedSettings.randomize_questions', true)
+        ->set('advancedSettings.randomize_choices', true)
+        ->set('advancedSettings.choice_label', 'abc')
+        ->set('advancedSettings.immediate_correction', true)
+        ->set('advancedSettings.final_correction', true)
+        ->set('advancedCategories.0.name', 'TWK')
+        ->set('advancedCategories.0.show_count', 2)
+        ->set('advancedCategories.0.points_mode', 'set')
+        ->set('advancedCategories.0.questions.0.prompt', 'Soal TWK satu?')
+        ->set('advancedCategories.0.questions.0.choices.1', 'Benar satu')
+        ->set('advancedCategories.0.questions.0.answers', ['1'])
+        ->set('advancedCategories.0.questions.0.points', '2.5')
+        ->set('advancedCategories.0.questions.1.prompt', 'Soal TWK dua?')
+        ->set('advancedCategories.0.questions.1.choices.2', 'Benar dua')
+        ->set('advancedCategories.0.questions.1.answers', ['2'])
+        ->set('advancedCategories.0.questions.1.points', '3')
+        ->set('advancedCategories.1.name', 'TIU')
+        ->set('advancedCategories.1.questions.0.prompt', 'Soal TIU?')
+        ->set('advancedCategories.1.questions.0.choices.1', 'Jawaban TIU')
+        ->set('advancedCategories.1.questions.0.answers', ['1'])
+        ->call('saveQuiz')
+        ->assertHasNoErrors();
+
+    $quiz = Quiz::query()->where('title', 'Kuis manual kategori')->firstOrFail();
+    expect($quiz->question_bank)->toHaveCount(2)
+        ->and($quiz->question_bank[0]['questions'])->toHaveCount(2)
+        ->and($quiz->question_bank[0]['points_mode'])->toBe('set')
+        ->and($quiz->question_bank[0]['questions'][0]['points'])->toBe('2.5')
+        ->and($quiz->question_bank[1]['name'])->toBe('TIU')
+        ->and($quiz->question_bank[1]['questions'][0]['prompt'])->toBe('Soal TIU?')
+        ->and($quiz->settings)->toMatchArray([
+            'randomize_questions' => true,
+            'randomize_choices' => true,
+            'choice_label' => 'abc',
+            'immediate_correction' => true,
+            'final_correction' => true,
+        ]);
+});
+
+it('shows the selected question count on categorized quiz cards and falls back to the full bank', function () {
+    $user = User::factory()->create();
+    $questions = array_fill(0, 13, ['prompt' => 'Soal', 'choices' => ['1' => 'Opsi'], 'answers' => ['1']]);
+    $categorizedQuiz = Quiz::query()->create([
+        'user_id' => $user->id,
+        'title' => 'Kuis dengan soal terpilih',
+        'questions' => [],
+        'settings' => ['categorized' => true],
+        'categories' => [],
+        'question_bank' => [[
+            'name' => 'TWK', 'show_count' => 3, 'questions' => $questions,
+        ], [
+            'name' => 'TIU', 'show_count' => null, 'questions' => $questions,
+        ], [
+            'name' => 'Tidak tampil', 'show_count' => 0, 'questions' => $questions,
+        ]],
+    ]);
+    $legacyQuiz = Quiz::query()->create([
+        'user_id' => $user->id,
+        'title' => 'Kuis biasa tanpa pengaturan tampil',
+        'questions' => $questions,
+    ]);
+
+    $component = Livewire::actingAs($user)->test(QuizLibrary::class)->call('showAllQuizzes');
+    expect($categorizedQuiz->selectedQuestionCount())->toBe(16)
+        ->and($legacyQuiz->selectedQuestionCount())->toBe(13);
+
+    $component->assertSee(__('ui.quiz_question_count', ['count' => 16]))
+        ->assertSee(__('ui.quiz_question_count', ['count' => 13]));
+});
+
+it('imports numbered choices without an explicit category and lets old quizzes opt into categories', function () {
+    $user = User::factory()->create();
+    $text = <<<'QUIZ'
+Nama kuis: Tes impor
+Tampil: 1
+Nilai: 5
+
+1. Konteks soal
+Pertanyaan: Apa jawabannya?
+Pilihan 1. Salah
+Pilihan 2. Benar
+Jawaban: 2
+Pembahasan: Karena jawabannya benar.
+QUIZ;
+
+    Livewire::actingAs($user)->test(QuizLibrary::class)
+        ->set('extractedText', $text)
+        ->set('pastingText', true)
+        ->call('parseExtractedText')
+        ->assertHasNoErrors()
+        ->assertSet('advancedQuizImport', true)
+        ->assertSet('advancedCategories.0.name', 'Umum')
+        ->assertSet('advancedCategories.0.questions.0.answers', ['2'])
+        ->assertSet('advancedCategories.0.questions.0.points', '5');
+
+    $quiz = Quiz::query()->create([
+        'user_id' => $user->id,
+        'title' => 'Kuis lama',
+        'description' => null,
+        'duration_minutes' => 30,
+        'questions' => [[
+            'prompt' => 'Soal lama?', 'choices' => ['A' => 'Salah', 'B' => 'Benar'],
+            'answers' => ['B'], 'explanation' => 'Pembahasan lama.',
+        ]],
+    ]);
+
+    Livewire::actingAs($user)->test(QuizLibrary::class)
+        ->call('editQuiz', $quiz->id)
+        ->call('convertLegacyQuizToCategorized')
+        ->assertSet('advancedQuizImport', true)
+        ->assertSet('advancedCategories.0.questions.0.choices', ['1' => 'Salah', '2' => 'Benar'])
+        ->assertSet('advancedCategories.0.questions.0.answers', ['2'])
+        ->call('addAdvancedCategory')
+        ->call('moveAdvancedQuestion', 0, 0, 1)
+        ->assertSet('advancedCategories.1.questions.0.answers', ['2'])
+        ->set('advancedCategories.1.name', 'TWK')
+        ->set('advancedSettings.immediate_correction', true)
+        ->call('saveQuiz')
+        ->assertHasNoErrors();
+
+    $quiz->refresh();
+    expect($quiz->settings['categorized'])->toBeTrue()
+        ->and($quiz->question_bank[1]['name'])->toBe('TWK')
+        ->and($quiz->question_bank[1]['questions'][0]['answers'])->toBe(['2'])
+        ->and($quiz->question_bank[1]['questions'][0]['explanation'])->toBe('Pembahasan lama.');
+});
+
+it('updates imported source text only when explicitly requested after preview edits', function () {
+    $user = User::factory()->create();
+    $text = <<<'QUIZ'
+Nama kuis: Sinkronisasi preview
+Kategori: TWK
+1. Bacaan.
+Pertanyaan: Soal awal?
+Pilihan 1. A
+Pilihan 2. B
+Jawaban: 1
+QUIZ;
+
+    $component = Livewire::actingAs($user)->test(QuizLibrary::class);
+    $notificationCount = DB::table('notifications')->where('notifiable_id', $user->id)->count();
+
+    $component
+        ->call('startTextImport')
+        ->set('extractedText', $text)
+        ->call('parseExtractedText')
+        ->assertDispatched('app-toast', message: __('ui.quiz_preview_reextracted'))
+        ->set('advancedCategories.0.questions.0.prompt', "Bacaan revisi.\nSoal diubah?");
+
+    expect($component->get('extractedText'))->toBe($text);
+
+    $component->call('syncExtractedTextFromAdvancedQuiz')
+        ->assertDispatched('app-toast', message: __('ui.quiz_source_text_updated'))
+        ->assertDispatched('app-toast', message: __('ui.quiz_updating_source_text'), type: 'loading', duration: 0, key: 'quiz-text-operation', minDuration: 600);
+    expect(DB::table('notifications')->where('notifiable_id', $user->id)->count())->toBe($notificationCount);
+
+    expect($component->get('extractedText'))
+        ->toContain('Soal diubah?')
+        ->toContain('Samakan label pilihan: Ya');
+
+    expect((new QuizTextParser)->parseCategorized($component->get('extractedText'))['categories'][0]['questions'][0]['prompt'])
+        ->toBe("Bacaan revisi.\nSoal diubah?");
+
+    $component->call('addAdvancedChoice', 0, 0)
+        ->set('advancedCategories.0.questions.0.choices.3', 'C')
+        ->call('removeAdvancedChoice', 0, 0, '2')
+        ->call('addAdvancedQuestion', 0)
+        ->assertSet('advancedCategories.0.questions', fn (array $questions): bool => count($questions) === 2)
+        ->call('removeAdvancedQuestion', 0, 1)
+        ->call('addAdvancedCategory')
+        ->assertSet('advancedCategories', fn (array $categories): bool => count($categories) === 2)
+        ->assertSet('extractedText', fn (string $source): bool => substr_count($source, 'Kategori:') === 1)
+        ->call('syncExtractedTextFromAdvancedQuiz')
+        ->assertSet('extractedText', fn (string $source): bool => substr_count($source, 'Kategori:') === 2 && str_contains($source, 'Pilihan 3. C'))
+        ->call('removeAdvancedCategory', 1)
+        ->assertSet('extractedText', fn (string $source): bool => substr_count($source, 'Kategori:') === 2)
+        ->call('syncExtractedTextFromAdvancedQuiz')
+        ->assertSet('extractedText', fn (string $source): bool => substr_count($source, 'Kategori:') === 1);
+});
+
+it('applies global, category, and question choice-label inheritance in that order', function () {
+    $user = User::factory()->create();
+    $parsed = (new QuizTextParser)->parseCategorized(<<<'QUIZ'
+Nama kuis: Label bertingkat
+Samakan label pilihan: Tidak
+Label pilihan: ABC
+Kategori: TWK
+Label pilihan kategori: 123
+1.
+Pertanyaan: Ikuti label kategori?
+Pilihan 1. A
+Pilihan 2. B
+Jawaban: 1
+2.
+Pertanyaan: Ikuti label soal?
+Label pilihan soal: abc
+Pilihan 1. C
+Pilihan 2. D
+Jawaban: 2
+Kategori: TIU
+1.
+Pertanyaan: Ikuti global?
+Pilihan 1. E
+Pilihan 2. F
+Jawaban: 1
+QUIZ);
+    $flatQuestions = [];
+    foreach ($parsed['categories'] as $categoryIndex => $category) {
+        foreach ($category['questions'] as $question) {
+            $flatQuestions[] = $question + ['category' => $category['name'], 'category_index' => $categoryIndex];
+        }
+    }
+    $quiz = Quiz::query()->create([
+        'user_id' => $user->id,
+        'title' => $parsed['title'],
+        'duration_minutes' => 30,
+        'questions' => $flatQuestions,
+        'settings' => $parsed['settings'],
+        'categories' => $parsed['categories'],
+        'question_bank' => $parsed['categories'],
+    ]);
+
+    $component = Livewire::actingAs($user)->test(QuizLibrary::class)
+        ->call('startQuiz', $quiz->id)
+        ->call('beginQuiz');
+    $questions = $component->get('attemptQuestions');
+
+    expect(array_column($questions[0]['choices'], 'label'))->toBe(['1', '2'])
+        ->and(array_column($questions[1]['choices'], 'label'))->toBe(['a', 'b'])
+        ->and(array_column($questions[2]['choices'], 'label'))->toBe(['A', 'B']);
+});
+
+it('allows categorized answers to be changed until final submission without early correction', function () {
+    $user = User::factory()->create();
+    $parsed = (new QuizTextParser)->parseCategorized(<<<'QUIZ'
+Nama kuis: Kuis bebas
+Koreksi langsung: Tidak
+Koreksi akhir: Tidak
+Kategori: Umum
+1. Konteks satu
+Pertanyaan: Soal pertama?
+Pilihan 1. A
+Pilihan 2. B
+Jawaban: 1
+2. Konteks dua
+Pertanyaan: Soal kedua?
+Pilihan 1. A
+Pilihan 2. B
+Jawaban: 2
+QUIZ);
+    $questions = [];
+    foreach ($parsed['categories'] as $categoryIndex => $category) {
+        foreach ($category['questions'] as $question) {
+            $questions[] = $question + ['category' => $category['name'], 'category_index' => $categoryIndex];
+        }
+    }
+    $quiz = Quiz::query()->create([
+        'user_id' => $user->id,
+        'title' => $parsed['title'],
+        'duration_minutes' => $parsed['duration_minutes'],
+        'questions' => $questions,
+        'settings' => $parsed['settings'],
+        'categories' => array_map(static fn (array $category): array => [
+            'name' => $category['name'], 'index' => $category['index'], 'show_count' => $category['show_count'],
+            'points_mode' => $category['points_mode'], 'points_value' => $category['points_value'],
+        ], $parsed['categories']),
+        'question_bank' => $parsed['categories'],
+    ]);
+
+    Livewire::actingAs($user)->test(QuizLibrary::class)
+        ->call('startQuiz', $quiz->id)
+        ->call('beginQuiz')
+        ->set('selectedAnswer', '2')
+        ->assertDontSee(__('ui.quiz_correct'))
+        ->call('nextQuestion')
+        ->assertSet('activeQuestionIndex', 1)
+        ->set('selectedAnswer', '1')
+        ->call('previousQuestion')
+        ->assertSet('activeQuestionIndex', 0)
+        ->assertSet('selectedAnswer', '2')
+        ->set('selectedAnswer', '1')
+        ->call('nextQuestion')
+        ->set('selectedAnswer', '2')
+        ->call('nextQuestion')
+        ->assertSet('quizFinished', true)
+        ->assertSee('2.00 / 2.00')
+        ->assertDontSee(__('ui.quiz_answer_review'));
+});
+
+it('keeps old text-import format on the sequential legacy path', function () {
+    $user = User::factory()->create();
+    $oldText = <<<'QUIZ'
+Nama kuis: Kuis lama
+Deskripsi kuis: Format lama
+Waktu pengerjaan (menit): 30
+
+1. Pertanyaan lama?
+A. Salah
+B. Benar
+Jawaban: B
+Pembahasan: Tetap sama.
+QUIZ;
+
+    $component = Livewire::actingAs($user)->test(QuizLibrary::class)
+        ->call('startTextImport')
+        ->set('extractedText', $oldText)
+        ->call('parseExtractedText')
+        ->assertSet('advancedQuizImport', false)
+        ->assertSet('questions.0.answers', ['B'])
+        ->call('saveQuiz');
+    $quiz = Quiz::query()->where('title', 'Kuis lama')->firstOrFail();
+
+    $component->call('startQuiz', $quiz->id)
+        ->call('beginQuiz')
+        ->set('selectedAnswer', 'B')
+        ->call('submitAnswer')
+        ->assertSet('score', 1)
+        ->assertSee('Benar')
+        ->call('nextQuestion')
+        ->assertSet('quizFinished', true)
+        ->assertSee('1 / 1');
+});
+
+it('samples categorized questions per attempt and checks answers by original choice IDs after shuffling', function () {
+    $user = User::factory()->create();
+    $parsed = (new QuizTextParser)->parseCategorized(<<<'QUIZ'
+Nama kuis: Kuis acak
+Acak soal: Ya
+Acak pilihan: Ya
+Label pilihan: ABC
+Koreksi langsung: Ya
+Koreksi akhir: Tidak
+Tampil: 2
+Kategori: TWK
+1. Konteks satu
+Pertanyaan: Soal acak satu?
+Pilihan 1. A
+Pilihan 2. B
+Pilihan 3. C
+Jawaban: 3
+2. Konteks dua
+Pertanyaan: Soal acak dua?
+Pilihan 1. A
+Pilihan 2. B
+Pilihan 3. C
+Jawaban: 2
+3. Konteks tiga
+Pertanyaan: Soal acak tiga?
+Pilihan 1. A
+Pilihan 2. B
+Pilihan 3. C
+Jawaban: 1
+4. Konteks empat
+Pertanyaan: Soal acak empat?
+Pilihan 1. A
+Pilihan 2. B
+Pilihan 3. C
+Jawaban: 3
+QUIZ);
+    $questions = [];
+    foreach ($parsed['categories'] as $categoryIndex => $category) {
+        foreach ($category['questions'] as $question) {
+            $questions[] = $question + ['category' => $category['name'], 'category_index' => $categoryIndex];
+        }
+    }
+    $quiz = Quiz::query()->create([
+        'user_id' => $user->id,
+        'title' => $parsed['title'],
+        'duration_minutes' => $parsed['duration_minutes'],
+        'questions' => $questions,
+        'settings' => $parsed['settings'],
+        'categories' => array_map(static fn (array $category): array => [
+            'name' => $category['name'], 'index' => $category['index'], 'show_count' => $category['show_count'],
+            'points_mode' => $category['points_mode'], 'points_value' => $category['points_value'],
+        ], $parsed['categories']),
+        'question_bank' => $parsed['categories'],
+    ]);
+
+    $component = Livewire::actingAs($user)->test(QuizLibrary::class);
+    $sampledSets = [];
+    foreach (range(1, 8) as $attemptNumber) {
+        $component->call('startQuiz', $quiz->id)->call('beginQuiz');
+        $attemptId = $component->get('activeAttemptId');
+        $questionsForAttempt = $component->get('attemptQuestions');
+        $snapshot = QuizAttempt::query()->findOrFail($attemptId)->result_snapshot;
+        expect($questionsForAttempt)->toHaveCount(2)
+            ->and(array_unique(array_column($questionsForAttempt, 'number')))->toHaveCount(2);
+        $sampledSets[] = collect($questionsForAttempt)->pluck('number')->sort()->values()->all();
+
+        foreach (array_values($snapshot['questions']) as $questionIndex => $question) {
+            expect(array_column($question['choices'], 'label'))->toBe(['A', 'B', 'C']);
+            $correctId = $question['correct_answers'][0];
+            $answerCorrectly = $attemptNumber !== 1 || $questionIndex !== 0;
+            $selectedId = $answerCorrectly
+                ? $correctId
+                : collect(array_column($question['choices'], 'id'))->first(fn (string $choiceId): bool => $choiceId !== $correctId);
+            $component->set('selectedAnswer', $selectedId)
+                ->call('submitAnswer')
+                ->assertSet('lastAnswerCorrect', $answerCorrectly);
+            if ($answerCorrectly) {
+                $component->assertSee('data-answer-feedback="correct"', false)
+                    ->assertDontSee('data-answer-feedback="incorrect"', false)
+                    ->assertSee('quiz-choice-correct', false);
+            } else {
+                $component->assertSee('data-answer-feedback="incorrect"', false)
+                    ->assertSee('data-answer-feedback="correct"', false)
+                    ->assertSee('quiz-choice-incorrect', false)
+                    ->assertSee('quiz-choice-correct', false);
+            }
+            if ($questionIndex < count($questionsForAttempt) - 1) {
+                $component->call('nextQuestion');
+            } else {
+                $component->call('nextQuestion')->assertSet('quizFinished', true);
+            }
+        }
+        $component->call('backToLibrary');
+    }
+
+    expect(collect($sampledSets)->unique()->count())->toBeGreaterThan(1);
+});
+
+it('awards points only for a fully correct multi-answer response and excludes unanswered points', function () {
+    $user = User::factory()->create();
+    $parsed = (new QuizTextParser)->parseCategorized(<<<'QUIZ'
+Nama kuis: Penilaian campuran
+Koreksi langsung: Tidak
+Koreksi akhir: Ya
+Nilai: 2
+Kategori: Campuran
+1. Satu
+Pertanyaan: Pilih satu jawaban benar?
+Pilihan 1. A
+Pilihan 2. B
+Jawaban: 1
+2. Dua
+Pertanyaan: Pilih dua jawaban benar?
+Pilihan 1. A
+Pilihan 2. B
+Pilihan 3. C
+Jawaban: 1,3
+3. Tiga
+Pertanyaan: Soal dibiarkan kosong?
+Pilihan 1. A
+Pilihan 2. B
+Jawaban: 2
+QUIZ);
+    $questions = [];
+    foreach ($parsed['categories'] as $categoryIndex => $category) {
+        foreach ($category['questions'] as $question) {
+            $questions[] = $question + ['category' => $category['name'], 'category_index' => $categoryIndex];
+        }
+    }
+    $quiz = Quiz::query()->create([
+        'user_id' => $user->id,
+        'title' => $parsed['title'],
+        'duration_minutes' => 30,
+        'questions' => $questions,
+        'settings' => $parsed['settings'],
+        'categories' => [['name' => 'Campuran', 'index' => 0, 'show_count' => null, 'points_mode' => 'fixed', 'points_value' => '2']],
+        'question_bank' => $parsed['categories'],
+    ]);
+
+    $component = Livewire::actingAs($user)->test(QuizLibrary::class)
+        ->call('startQuiz', $quiz->id)
+        ->call('beginQuiz')
+        ->set('selectedAnswer', '1')
+        ->call('nextQuestion')
+        ->assertSet('activeQuestionIndex', 1)
+        ->set('selectedAnswers', ['1'])
+        ->call('nextQuestion')
+        ->assertSet('activeQuestionIndex', 2)
+        ->call('nextQuestion')
+        ->assertSet('quizFinished', true)
+        ->assertSee('2.00 / 6.00')
+        ->assertSee('Pilih dua jawaban benar?')
+        ->assertSee(__('ui.quiz_wrong'));
+
+    $attempt = QuizAttempt::query()->where('quiz_id', $quiz->id)->where('user_id', $user->id)->firstOrFail();
+    expect($attempt->score)->toBe(1)
+        ->and((float) $attempt->score_points)->toBe(2.0)
+        ->and((float) $attempt->max_score_points)->toBe(6.0)
+        ->and($attempt->result_snapshot['questions'][1]['is_correct'])->toBeFalse()
+        ->and($attempt->result_snapshot['questions'][1]['points_earned'])->toBe('0')
+        ->and($attempt->result_snapshot['questions'][2]['selected_answers'])->toBe([])
+        ->and($attempt->result_snapshot['questions'][2]['points_earned'])->toBe('0');
+});
+
+it('submits the categorized attempt when its server timer expires', function () {
+    $user = User::factory()->create();
+    $parsed = (new QuizTextParser)->parseCategorized(<<<'QUIZ'
+Nama kuis: Kuis bertimer
+Waktu pengerjaan (menit): 1
+Nilai: 4
+Kategori: Umum
+1. Konteks
+Pertanyaan: Jawaban sebelum waktu habis?
+Pilihan 1. A
+Pilihan 2. B
+Jawaban: 2
+QUIZ);
+    $questions = [];
+    foreach ($parsed['categories'] as $categoryIndex => $category) {
+        foreach ($category['questions'] as $question) {
+            $questions[] = $question + ['category' => $category['name'], 'category_index' => $categoryIndex];
+        }
+    }
+    $quiz = Quiz::query()->create([
+        'user_id' => $user->id,
+        'title' => $parsed['title'],
+        'duration_minutes' => 1,
+        'questions' => $questions,
+        'settings' => $parsed['settings'],
+        'categories' => [['name' => 'Umum', 'index' => 0, 'show_count' => null, 'points_mode' => 'fixed', 'points_value' => '4']],
+        'question_bank' => $parsed['categories'],
+    ]);
+
+    $component = Livewire::actingAs($user)->test(QuizLibrary::class)
+        ->call('startQuiz', $quiz->id)
+        ->call('beginQuiz')
+        ->set('selectedAnswer', '2');
+
+    $this->travel(61)->seconds();
+
+    $component->call('expireQuiz')
+        ->assertSet('quizFinished', true)
+        ->assertSee('4.00 / 4.00');
+
+    expect(QuizAttempt::query()->where('quiz_id', $quiz->id)->value('status'))->toBe('completed')
+        ->and((float) QuizAttempt::query()->where('quiz_id', $quiz->id)->value('score_points'))->toBe(4.0);
 });

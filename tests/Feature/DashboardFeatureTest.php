@@ -24,7 +24,10 @@ it('shows how much of the monthly budget remains after expenses', function () {
     Livewire::test(Dashboard::class)
         ->assertOk()
         ->assertSee('Sisa budget yang boleh dipakai')
-        ->assertSee('IDR 600.000');
+        ->assertSee('IDR 600.000')
+        ->assertSee('data-balance-value>IDR 600.000</span>', false)
+        ->assertSee('data-fit-amount class="mt-1 text-xs">Sudah dipakai: <span data-balance-value>IDR 400.000</span>', false)
+        ->assertDontSee('data-balance-value data-fit-amount class="mt-1 text-xs">Sisa budget', false);
 });
 
 it('applies the selected text color to the dashboard budget summary', function () {
@@ -73,11 +76,19 @@ it('provides five bottom navigation destinations and dashboard shortcuts for cha
         ->assertSee('data-bottom-nav-item="4"', false)
         ->assertSee('data-bottom-nav-route="dashboard"', false)
         ->assertSee('data-bottom-nav-route="profile"', false)
+        ->assertSee('x-persist="bottom-navigation"', false)
+        ->assertSee('wire:transition.navigate', false)
+        ->assertSee('data-bottom-nav-route="dashboard" aria-current="page"', false)
         ->assertDontSee('data-bottom-nav-item="5"', false)
         ->assertDontSee('data-bottom-nav-route="chat"', false)
         ->assertDontSee('data-bottom-nav-route="categories"', false)
         ->assertSee(route('chat'), false)
         ->assertSee(route('categories'), false);
+
+    $this->get(route('profile'))
+        ->assertOk()
+        ->assertSee('x-persist="bottom-navigation"', false)
+        ->assertSee('data-bottom-nav-route="profile" aria-current="page"', false);
 });
 
 it('shows the account avatar and balance visibility control in the dashboard header', function () {
@@ -115,16 +126,28 @@ it('shows a closable PWA install prompt above the bottom navigation', function (
         ->assertSee('hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink', false)
         ->assertSee('hover:bg-light focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink', false)
         ->assertSee('id="pwa-install-button"', false)
-        ->assertSee('id="pwa-install-dismiss"', false);
+        ->assertSee('id="pwa-install-dismiss"', false)
+        ->assertSee('x-persist="pwa-install-prompt"', false)
+        ->assertSee('data-install-help', false);
 });
 
 it('limits the PWA install prompt to uninstalled apps and the active session', function () {
     $offlineScript = file_get_contents(public_path('offline.js'));
+    $styles = file_get_contents(resource_path('css/app.css'));
 
     expect($offlineScript)
         ->toContain("window.addEventListener('beforeinstallprompt'")
+        ->toContain('installPrompt = event;')
+        ->toContain('await pendingPrompt.prompt()')
+        ->toContain("toggle('hidden', installed || isInstallPromptDismissed() || !installPrompt)")
+        ->toContain('openInstallHelp(installButton)')
         ->toContain("['standalone', 'minimal-ui', 'fullscreen']")
         ->toContain("sessionStorage.setItem(installDismissalKey, '1')")
         ->toContain('sessionStorage.removeItem(installDismissalKey)')
         ->toContain("getAttribute('wire:click') === 'logout'");
+
+    expect($styles)
+        ->toContain('#pwa-install-prompt { view-transition-name: app-pwa-install-prompt; }')
+        ->toContain('::view-transition-new(app-pwa-install-prompt)')
+        ->toContain('animation: none !important;');
 });

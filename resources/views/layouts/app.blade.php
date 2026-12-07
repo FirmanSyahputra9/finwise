@@ -140,9 +140,19 @@
             </section>
         </div>
         <div id="offline-sync-status" class="fixed top-20 left-1/2 z-40 hidden w-[min(390px,calc(100vw-32px))] -translate-x-1/2 rounded-xl bg-white p-3 text-xs text-dark shadow-lg" role="status"></div>
+        @persist('pwa-install-prompt')
         <div id="pwa-install-prompt" class="fixed z-50 hidden flex items-center gap-1 rounded-full bg-mint p-1 text-ink shadow-lg">
             <button id="pwa-install-button" type="button" class="rounded-full bg-main px-4 py-2 text-xs font-medium text-on-main transition hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink">{{ __('ui.install_app') }}</button>
             <button id="pwa-install-dismiss" type="button" aria-label="{{ __('ui.close') }}" title="{{ __('ui.close') }}" class="grid size-8 place-items-center rounded-full text-ink transition hover:bg-light focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink">&times;</button>
+        </div>
+        @endpersist
+        <div data-install-help class="fixed inset-0 z-[95] hidden items-center justify-center bg-black/55 p-5" role="dialog" aria-modal="true" aria-labelledby="install-help-title">
+            <section class="w-full max-w-sm rounded-3xl bg-white p-6 text-dark shadow-2xl">
+                <h2 id="install-help-title" class="text-lg font-semibold">{{ __('ui.install_help_title') }}</h2>
+                <p data-install-help-ios class="mt-3 text-sm leading-relaxed" hidden>{{ __('ui.install_ios_steps') }}</p>
+                <p data-install-help-browser class="mt-3 text-sm leading-relaxed" hidden>{{ __('ui.install_browser_steps') }}</p>
+                <button type="button" data-install-help-close class="button-primary mt-5 w-full rounded-full px-5 py-3 text-sm font-semibold">{{ __('ui.install_help_close') }}</button>
+            </section>
         </div>
         @auth
         @if ($pushPublicKey = app(\App\Support\WebPushSettings::class)->publicKey())
@@ -183,6 +193,7 @@
         @endauth
 
         @unless(request()->routeIs('chat.conversation'))
+        @persist('bottom-navigation')
         <nav id="bottom-navigation" class="fixed inset-x-0 bottom-0 z-40 mx-auto flex h-[88px] max-w-[430px] items-center justify-around gap-1.5 rounded-t-[36px] bg-light px-3 shadow-[0_-8px_30px_rgba(20,50,45,.12)]">
             @foreach ([['dashboard', 'home', __('ui.home')], ['analysis', 'analysis', __('ui.analysis')], ['transactions', 'transactions', __('ui.transactions')], ['savings-goals', 'savings', __('ui.savings')], ['profile', 'profile', __('ui.profile')]] as [$route, $icon, $label])
                 <a href="{{ route($route) }}" wire:navigate
@@ -192,6 +203,7 @@
                 </a>
             @endforeach
         </nav>
+        @endpersist
         @endunless
     </div>
     @livewireScripts

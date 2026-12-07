@@ -3,6 +3,7 @@
         <audio data-notification-sound src="{{ asset('app/sound/notifications/notification.mp3') }}" preload="auto" class="hidden" aria-hidden="true"></audio>
         <div data-notification-toast-card data-toast-type="success" class="app-toast-position hidden flex w-[min(260px,calc(100vw-32px))] items-center gap-2 rounded-2xl px-3 py-2 text-[11px] font-semibold leading-4 shadow-xl ring-1 ring-black/10 bg-contrast-surface text-on-contrast-surface" role="status" aria-live="polite">
             <span data-notification-toast-spinner class="app-spinner hidden size-4 shrink-0 border-mint/40 border-t-mint"></span>
+            <span data-notification-toast-check class="hidden size-4 shrink-0"><x-icon name="check" class="size-4" /></span>
             <span data-notification-toast-title class="block min-w-0 flex-1 truncate"></span>
             <button type="button" data-notification-toast-close class="shrink-0 text-base leading-none" aria-label="{{ __('ui.close') }}">&times;</button>
         </div>

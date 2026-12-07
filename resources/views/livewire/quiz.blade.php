@@ -1,5 +1,5 @@
 <x-screen :title="$activeQuizId && $playingQuiz ? null : __('ui.quiz_title')" :subtitle="$activeQuizId && $playingQuiz ? null : __('ui.quiz_subtitle')" :variant="$activeQuizId && $playingQuiz ? 'quiz-game' : 'default'">
-    <div @if (! $activeQuizId) wire:poll.5s @endif class="{{ $activeQuizId && $playingQuiz ? 'flex min-h-0 flex-1 flex-col' : 'space-y-5' }}">
+    <div @if (! $activeQuizId && ! $showingHistory && ! $editingId && ! $advancedQuizImport && ! $pastingText) wire:poll.5s @endif class="{{ $activeQuizId && $playingQuiz ? 'flex min-h-0 flex-1 flex-col' : 'space-y-5' }}">
         @if (session('status'))
             <p role="status" class="rounded-xl bg-emerald-100 px-4 py-3 text-sm text-emerald-800">{{ session('status') }}</p>
         @endif
@@ -11,7 +11,54 @@
             </a>
         @endif
 
-        @if ($showingGlobalRanking)
+        @if ($showingHistory)
+            <section class="card-3d space-y-4 rounded-2xl bg-white p-5">
+                <div class="flex items-center gap-3">
+                    <button type="button" wire:click="{{ $historyAttempt ? 'closeAttemptHistory' : 'closeQuizHistory' }}" title="{{ __('ui.quiz_back') }}" aria-label="{{ __('ui.quiz_back') }}" class="grid size-10 shrink-0 place-items-center rounded-xl bg-light text-dark"><x-icon name="back" class="size-5" /></button>
+                    <div class="min-w-0"><h2 class="font-semibold">{{ __('ui.quiz_history') }}</h2><p class="truncate text-xs text-dark/60">{{ $historyQuiz?->title }}</p></div>
+                </div>
+                @if ($historyAttempt)
+                    <div class="rounded-xl bg-light/60 p-3">
+                        <p class="text-xs text-dark/60">{{ __('ui.quiz_attempt_number', ['number' => $historyAttempt->id]) }}</p>
+                        <p class="mt-1 text-2xl font-bold tabular-nums">{{ $historyAttempt->score_points !== null ? number_format((float) $historyAttempt->score_points, 2).' / '.number_format((float) $historyAttempt->max_score_points, 2) : $historyAttempt->score.' / '.$historyAttempt->total_questions }}</p>
+                    </div>
+                    @if (is_array($historyAttempt->result_snapshot) && isset($historyAttempt->result_snapshot['category_scores']))
+                        <section class="space-y-2 rounded-xl bg-light/50 p-3">
+                            <h3 class="text-sm font-semibold">{{ __('ui.quiz_category_results') }}</h3>
+                            @foreach ($historyAttempt->result_snapshot['category_scores'] as $historyCategoryScore)
+                                <div class="flex justify-between gap-3 text-sm"><span>{{ $historyCategoryScore['category'] }}</span><span class="font-semibold tabular-nums">{{ $historyCategoryScore['score'] }} / {{ $historyCategoryScore['max'] }}</span></div>
+                            @endforeach
+                        </section>
+                    @endif
+                    @if (is_array($historyAttempt->result_snapshot) && isset($historyAttempt->result_snapshot['questions']))
+                        @foreach ($historyAttempt->result_snapshot['questions'] as $historyQuestionIndex => $historyQuestion)
+                            @php($historySelectedLabels = collect($historyQuestion['choices'])->whereIn('id', $historyQuestion['selected_answers'] ?? [])->pluck('label')->all())
+                            @php($historyCorrectLabels = collect($historyQuestion['choices'])->whereIn('id', $historyQuestion['correct_answers'] ?? [])->pluck('label')->all())
+                            <article class="space-y-2 rounded-xl border border-dark/10 p-3">
+                                <p class="text-xs font-semibold text-dark/60">{{ $historyQuestion['category'] }} · {{ __('ui.quiz_progress', ['current' => $historyQuestionIndex + 1, 'total' => count($historyAttempt->result_snapshot['questions'])]) }}</p>
+                                <p class="whitespace-pre-wrap text-sm font-medium">{{ $historyQuestion['prompt'] }}</p>
+                                <ul class="space-y-1 text-sm">@foreach ($historyQuestion['choices'] as $historyChoice)<li class="whitespace-pre-wrap">{{ $historyChoice['label'] }}. {{ $historyChoice['text'] }}</li>@endforeach</ul>
+                                <p class="text-sm">{{ __('ui.quiz_your_answer') }}: {{ $historySelectedLabels === [] ? '—' : implode(', ', $historySelectedLabels) }}</p>
+                                <p class="text-sm">{{ __('ui.quiz_correct_answer') }}: {{ implode(', ', $historyCorrectLabels) }}</p>
+                                <p class="text-sm font-semibold">{{ $historyQuestion['is_correct'] ? __('ui.quiz_correct') : __('ui.quiz_wrong') }} · {{ __('ui.quiz_points_earned') }}: {{ $historyQuestion['points_earned'] }} / {{ $historyQuestion['points'] }}</p>
+                                @if ($historyQuestion['explanation'] !== '')<p class="whitespace-pre-wrap rounded-lg bg-light/60 p-2 text-sm">{{ $historyQuestion['explanation'] }}</p>@endif
+                            </article>
+                        @endforeach
+                    @endif
+                @elseif ($historyAttempts->isEmpty())
+                    <p class="rounded-xl bg-light/60 p-3 text-sm text-dark/60">{{ __('ui.quiz_no_history') }}</p>
+                @else
+                    <div class="space-y-2">
+                        @foreach ($historyAttempts as $historyIndex => $attempt)
+                            <button type="button" wire:click="showAttemptHistory({{ $attempt->id }})" class="flex w-full items-center justify-between gap-3 rounded-xl border border-dark/10 p-3 text-left hover:bg-light/50">
+                                <span class="text-sm font-medium">{{ __('ui.quiz_attempt_number', ['number' => $historyAttempts->count() - $historyIndex]) }}</span>
+                                <span class="shrink-0 text-sm tabular-nums">{{ $attempt->score_points !== null ? number_format((float) $attempt->score_points, 2).' / '.number_format((float) $attempt->max_score_points, 2) : $attempt->score.' / '.$attempt->total_questions }}</span>
+                            </button>
+                        @endforeach
+                    </div>
+                @endif
+            </section>
+        @elseif ($showingGlobalRanking)
             <section class="card-3d space-y-4 rounded-2xl bg-white p-5">
                 <div class="flex items-center justify-between gap-3">
                     <div class="flex min-w-0 items-center gap-3">
@@ -42,39 +89,11 @@
                 @endif
             </section>
         @elseif ($activeQuizId && $playingQuiz)
-            @if ($showingRanking)
-                <section class="card-3d my-auto w-full space-y-4 rounded-2xl bg-white p-5">
-                    <div class="flex items-center justify-between gap-3">
-                        <div class="flex min-w-0 items-center gap-3">
-                            <button type="button" wire:click="backToLibrary" title="{{ __('ui.quiz_back') }}" aria-label="{{ __('ui.quiz_back') }}" class="grid size-10 shrink-0 place-items-center rounded-xl bg-light text-dark transition hover:bg-dark/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nav"><x-icon name="back" class="size-5" /></button>
-                            <div class="min-w-0"><h2 class="font-semibold">{{ __('ui.quiz_ranking') }}</h2><p class="mt-1 truncate text-xs text-dark/60">{{ $playingQuiz->title }}</p></div>
-                        </div>
-                        @if ($playerRank !== false && $playerRank !== null)<span class="rounded-full bg-light px-3 py-1 text-xs font-semibold">#{{ $playerRank + 1 }}</span>@endif
-                    </div>
-                    @if ($quizLeaderboard->isEmpty())
-                        <p class="rounded-xl bg-light/60 p-3 text-sm text-dark/60">{{ __('ui.quiz_ranking_empty') }}</p>
-                    @else
-                        <div class="overflow-x-auto">
-                            <table class="w-full min-w-[300px] border-collapse text-left text-xs">
-                                <thead><tr class="border-b border-dark/10 text-dark/50"><th class="py-2 pr-2">{{ __('ui.quiz_rank') }}</th><th class="py-2 pr-2">{{ __('ui.quiz_player') }}</th><th class="py-2 text-right">{{ __('ui.quiz_score') }}</th></tr></thead>
-                                <tbody>
-                                    @foreach ($quizLeaderboard as $index => $player)
-                                        <tr wire:key="quiz-rank-{{ $player->user_id }}" class="border-b border-dark/5 {{ (int) $player->user_id === (int) auth()->id() ? 'bg-light/70 font-semibold' : '' }}">
-                                            <td class="py-2.5 pr-2">{{ $index + 1 }}</td>
-                                            <td class="max-w-40 truncate py-2.5 pr-2">{{ $player->name }} @if ((int) $player->user_id === (int) auth()->id())<span class="text-[10px] text-dark/50">({{ __('ui.quiz_you') }})</span>@endif</td>
-                                            <td class="py-2.5 text-right tabular-nums">{{ $player->best_score }} / {{ $player->total_questions }}</td>
-                                        </tr>
-                                    @endforeach
-                                </tbody>
-                            </table>
-                        </div>
-                    @endif
-                </section>
-            @elseif ($quizFinished)
-                @php($resultTotalQuestions = count($playingQuiz->questions))
+            @if ($quizFinished)
+                @php($resultTotalQuestions = $attemptQuestionCount)
                 @php($resultElapsedSeconds = $quizElapsedSeconds ?? 0)
                 @php($resultAccuracy = $resultTotalQuestions > 0 ? (int) round(($score / $resultTotalQuestions) * 100) : 0)
-                <section class="card-3d my-auto w-full space-y-4 rounded-2xl bg-white p-5">
+                <section class="card-3d flex min-h-0 w-full flex-1 flex-col space-y-4 overflow-y-auto overscroll-contain rounded-2xl bg-white p-5">
                     <div class="flex items-center gap-3">
                         <button type="button" wire:click="backToLibrary" title="{{ __('ui.quiz_back') }}" aria-label="{{ __('ui.quiz_back') }}" class="grid size-10 shrink-0 place-items-center rounded-xl bg-light text-dark transition hover:bg-dark/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nav"><x-icon name="back" class="size-5" /></button>
                         <h2 class="font-semibold">{{ __('ui.quiz_finished') }}</h2>
@@ -82,8 +101,38 @@
                     <p class="truncate text-sm font-medium text-dark/70">{{ $playingQuiz->title }}</p>
                     <div class="rounded-2xl bg-light/70 px-4 py-5 text-center">
                         <p class="text-xs font-medium text-dark/60">{{ __('ui.quiz_result_score_label') }}</p>
-                        <p class="mt-1 text-4xl font-bold tabular-nums text-nav">{{ $score }} / {{ $resultTotalQuestions }}</p>
+                        <p class="mt-1 text-4xl font-bold tabular-nums text-nav">{{ $categorizedAttempt ? number_format($scorePointsHundredths / 100, 2) : $score }} / {{ $categorizedAttempt ? number_format($maxScorePointsHundredths / 100, 2) : $resultTotalQuestions }}</p>
                     </div>
+                    @if ($categorizedAttempt)
+                        <section class="space-y-2 rounded-xl bg-light/50 p-3">
+                            <h3 class="text-sm font-semibold">{{ __('ui.quiz_category_results') }}</h3>
+                            @foreach ($categoryScores as $categoryScore)
+                                <div class="flex justify-between gap-3 text-sm"><span class="truncate">{{ $categoryScore['category'] }}</span><span class="shrink-0 font-semibold tabular-nums">{{ number_format($categoryScore['score'] / 100, 2) }} / {{ number_format($categoryScore['max'] / 100, 2) }}</span></div>
+                            @endforeach
+                        </section>
+                        @if (($attemptSettings['final_correction'] ?? false) && $finalSnapshot !== [])
+                            <section class="space-y-3">
+                                <h3 class="font-semibold">{{ __('ui.quiz_answer_review') }}</h3>
+                                @foreach ($finalSnapshot['questions'] as $reviewIndex => $reviewQuestion)
+                                    @php($reviewSelectedLabels = collect($reviewQuestion['choices'])->whereIn('id', $reviewQuestion['selected_answers'] ?? [])->pluck('label')->all())
+                                    @php($reviewCorrectLabels = collect($reviewQuestion['choices'])->whereIn('id', $reviewQuestion['correct_answers'])->pluck('label')->all())
+                                    <article class="space-y-2 rounded-xl border border-dark/10 p-3">
+                                        <p class="text-xs font-semibold text-dark/60">{{ $reviewQuestion['category'] }} · {{ __('ui.quiz_progress', ['current' => $reviewIndex + 1, 'total' => $resultTotalQuestions]) }}</p>
+                                        <p class="whitespace-pre-wrap text-sm font-medium">{{ $reviewQuestion['prompt'] }}</p>
+                                        <ul class="space-y-1 text-sm">
+                                            @foreach ($reviewQuestion['choices'] as $reviewChoice)
+                                                <li class="whitespace-pre-wrap">{{ $reviewChoice['label'] }}. {{ $reviewChoice['text'] }}</li>
+                                            @endforeach
+                                        </ul>
+                                        <p class="text-sm">{{ __('ui.quiz_your_answer') }}: {{ $reviewSelectedLabels === [] ? '—' : implode(', ', $reviewSelectedLabels) }}</p>
+                                        <p class="text-sm">{{ __('ui.quiz_correct_answer') }}: {{ implode(', ', $reviewCorrectLabels) }}</p>
+                                        <p class="text-sm font-semibold {{ $reviewQuestion['is_correct'] ? 'text-emerald-700' : 'text-red-700' }}">{{ $reviewQuestion['is_correct'] ? __('ui.quiz_correct') : __('ui.quiz_wrong') }} · {{ __('ui.quiz_points_earned') }}: {{ $reviewQuestion['points_earned'] }} / {{ $reviewQuestion['points'] }}</p>
+                                        @if ($reviewQuestion['explanation'] !== '')<p class="whitespace-pre-wrap rounded-lg bg-light/60 p-2 text-sm">{{ $reviewQuestion['explanation'] }}</p>@endif
+                                    </article>
+                                @endforeach
+                            </section>
+                        @endif
+                    @endif
                     <div class="grid grid-cols-2 gap-3">
                         <div class="rounded-xl bg-light/50 p-3">
                             <p class="text-xs text-dark/60">{{ __('ui.quiz_result_duration_label') }}</p>
@@ -106,81 +155,83 @@
                 <section class="card-3d flex min-h-0 flex-1 flex-col space-y-4 overflow-y-auto overscroll-contain rounded-2xl bg-white p-5" x-data="{ remaining: 0, expired: false, updateTimer() { const end = {{ ($quizStartedAt ?? now()->timestamp) + (($quizDurationMinutes ?? $playingQuiz->duration_minutes) * 60) }}; this.remaining = Math.max(0, end - Math.floor(Date.now() / 1000)); if (this.remaining === 0 && !this.expired) { this.expired = true; this.$wire.expireQuiz(); } } }" x-init="updateTimer(); setInterval(() => updateTimer(), 1000)">
                     <div class="flex items-center justify-between gap-3 text-sm text-nav/70">
                         <button type="button" wire:click="backToLibrary" title="{{ __('ui.quiz_back') }}" aria-label="{{ __('ui.quiz_back') }}" class="grid size-10 shrink-0 place-items-center rounded-xl bg-light text-dark transition hover:bg-dark/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nav"><x-icon name="back" class="size-5" /></button>
-                        <span class="text-right"><span>{{ __('ui.quiz_progress', ['current' => $activeQuestionIndex + 1, 'total' => count($playingQuiz->questions)]) }}</span><span class="ml-2 tabular-nums" x-text="Math.floor(remaining / 60) + ':' + String(remaining % 60).padStart(2, '0')"></span></span>
+                    <span class="text-right"><span>{{ __('ui.quiz_progress', ['current' => $activeQuestionIndex + 1, 'total' => $attemptQuestionCount]) }}</span><span class="ml-2 tabular-nums" x-text="Math.floor(remaining / 60) + ':' + String(remaining % 60).padStart(2, '0')"></span></span>
                     </div>
+                    @if ($categorizedAttempt)<p class="-mt-2 text-xs font-medium text-dark/60">{{ $playingQuestion['category'] }}</p>@endif
                     <h2 class="whitespace-pre-line break-words text-lg font-semibold">{{ $playingQuestion['prompt'] }}</h2>
-                    @php($correctAnswers = $playingQuestion['answers'] ?? (isset($playingQuestion['answer']) ? [$playingQuestion['answer']] : []))
+                    @php($correctAnswers = $categorizedAttempt ? $revealedCorrectAnswers : ($playingQuestion['answers'] ?? (isset($playingQuestion['answer']) ? [$playingQuestion['answer']] : [])))
                     <div class="space-y-2">
+                        @if ($categorizedAttempt)
+                            @foreach ($playingQuestion['choices'] as $choice)
+                                @php($isCorrectOption = in_array($choice['id'], $revealedCorrectAnswers, true))
+                                @php($isSelectedOption = $playingQuestion['multiple'] ? in_array($choice['id'], $selectedAnswers, true) : $selectedAnswer === $choice['id'])
+                                <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-dark/10 p-3 {{ $answerChecked && $isCorrectOption ? 'quiz-choice-correct' : '' }} {{ $answerChecked && $isSelectedOption && ! $isCorrectOption ? 'quiz-choice-incorrect' : '' }}">
+                                    @if ($playingQuestion['multiple'])
+                                        <input name="categorized_answers[]" type="checkbox" wire:model="selectedAnswers" value="{{ $choice['id'] }}" @disabled($answerChecked) class="mt-1 accent-emerald-600">
+                                    @else
+                                        <input name="categorized_answer" type="radio" wire:model="selectedAnswer" value="{{ $choice['id'] }}" @disabled($answerChecked) class="mt-1 accent-emerald-600">
+                                    @endif
+                                    <span><strong>{{ $choice['label'] }}.</strong> <span class="whitespace-pre-wrap">{{ $choice['text'] }}</span></span>
+                                    @if ($answerChecked && $isCorrectOption)
+                                        <span data-answer-feedback="correct" class="ml-auto grid size-6 shrink-0 place-items-center rounded-full bg-emerald-100 text-emerald-700" aria-label="{{ __('ui.quiz_correct') }}"><x-icon name="check" class="size-4" /></span>
+                                    @elseif ($answerChecked && $isSelectedOption)
+                                        <span data-answer-feedback="incorrect" class="ml-auto grid size-6 shrink-0 place-items-center rounded-full bg-red-100 text-red-700" aria-label="{{ __('ui.quiz_wrong') }}"><x-icon name="close" class="size-4" /></span>
+                                    @endif
+                                </label>
+                            @endforeach
+                        @else
                         @foreach ($playingQuestion['choices'] as $letter => $choice)
                             @php($isCorrectOption = in_array($letter, $correctAnswers, true))
                             @php($isSelectedOption = count($correctAnswers) > 1 ? in_array($letter, $selectedAnswers, true) : $selectedAnswer === $letter)
-                            <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-dark/10 p-3 {{ $answerChecked && $isCorrectOption ? 'border-emerald-500 bg-emerald-50' : '' }} {{ $answerChecked && $isSelectedOption && ! $isCorrectOption ? 'border-red-400 bg-red-50' : '' }}">
+                            <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-dark/10 p-3 {{ $answerChecked && $isCorrectOption ? 'quiz-choice-correct' : '' }} {{ $answerChecked && $isSelectedOption && ! $isCorrectOption ? 'quiz-choice-incorrect' : '' }}">
                                 @if (count($correctAnswers) > 1)
                                     <input name="selected_answers[]" type="checkbox" wire:model="selectedAnswers" value="{{ $letter }}" @disabled($answerChecked) class="mt-1 accent-emerald-600">
                                 @else
                                     <input name="selected_answer" type="radio" wire:model="selectedAnswer" value="{{ $letter }}" @disabled($answerChecked) class="mt-1 accent-emerald-600">
                                 @endif
                                 <span><strong>{{ $letter }}.</strong> {{ $choice }}</span>
+                                @if ($answerChecked && $isCorrectOption)
+                                    <span data-answer-feedback="correct" class="ml-auto grid size-6 shrink-0 place-items-center rounded-full bg-emerald-100 text-emerald-700" aria-label="{{ __('ui.quiz_correct') }}"><x-icon name="check" class="size-4" /></span>
+                                @elseif ($answerChecked && $isSelectedOption)
+                                    <span data-answer-feedback="incorrect" class="ml-auto grid size-6 shrink-0 place-items-center rounded-full bg-red-100 text-red-700" aria-label="{{ __('ui.quiz_wrong') }}"><x-icon name="close" class="size-4" /></span>
+                                @endif
                             </label>
                         @endforeach
+                        @endif
                     </div>
                     @if ($answerChecked)
-                        @php($nextActionLabel = $activeQuestionIndex + 1 === count($playingQuiz->questions) ? __('ui.quiz_show_result') : __('ui.quiz_next'))
+                        @php($nextActionLabel = $activeQuestionIndex + 1 === $attemptQuestionCount ? __('ui.quiz_show_result') : __('ui.quiz_next'))
                         <button type="button" wire:click="nextQuestion" class="btn h-12 w-full px-8 py-3 text-base">{{ $nextActionLabel }}</button>
+                    @elseif ($categorizedAttempt && ! ($attemptSettings['immediate_correction'] ?? false))
+                        <div class="flex gap-2">
+                            @if ($activeQuestionIndex > 0)<button type="button" wire:click="previousQuestion" class="btn-soft min-h-12 flex-1">{{ __('ui.quiz_previous') }}</button>@endif
+                            <button type="button" wire:click="nextQuestion" class="btn min-h-12 flex-1">{{ $activeQuestionIndex + 1 === $attemptQuestionCount ? __('ui.quiz_submit_answers') : __('ui.quiz_next') }}</button>
+                        </div>
                     @else
                         @error('selectedAnswer') <p class="text-sm text-red-600">{{ $message }}</p> @enderror
                         <button type="button" wire:click="submitAnswer" class="btn h-12 w-full px-8 py-3 text-base">{{ __('ui.quiz_check') }}</button>
                     @endif
-                    @if ($answerChecked)
+                    @if ($answerChecked && (! $categorizedAttempt || ($attemptSettings['immediate_correction'] ?? false)))
                         <p role="status" class="text-sm font-medium {{ $lastAnswerCorrect ? 'text-emerald-700' : 'text-red-600' }}">
                             {{ $lastAnswerCorrect ? __('ui.quiz_correct') : __('ui.quiz_wrong') }}
                         </p>
-                        <p class="rounded-xl bg-light/70 p-3 text-sm"><strong>{{ __('ui.quiz_answer_key') }}:</strong> {{ implode(', ', $correctAnswers) }}</p>
-                        @if (trim((string) ($playingQuestion['explanation'] ?? '')) !== '')
+                        @if ($categorizedAttempt)
+                            @php($revealedLabels = collect($playingQuestion['choices'])->whereIn('id', $revealedCorrectAnswers)->pluck('label')->all())
+                            <p class="rounded-xl bg-light/70 p-3 text-sm"><strong>{{ __('ui.quiz_correct_answer') }}:</strong> {{ implode(', ', $revealedLabels) }}</p>
+                            <p class="text-sm font-semibold">{{ __('ui.quiz_points_earned') }}: {{ number_format($lastAnswerPointsHundredths / 100, 2) }} / {{ $playingQuestion['points'] }}</p>
+                        @else
+                            <p class="rounded-xl bg-light/70 p-3 text-sm"><strong>{{ __('ui.quiz_answer_key') }}:</strong> {{ implode(', ', $correctAnswers) }}</p>
+                        @endif
+                        @if (trim((string) ($categorizedAttempt ? $revealedExplanation : ($playingQuestion['explanation'] ?? ''))) !== '')
                             <div class="rounded-xl bg-blue-50 p-3 text-sm text-blue-950">
                                 <h3 class="font-semibold">{{ __('ui.quiz_explanation') }}</h3>
-                                <p class="mt-1 whitespace-pre-line">{{ $playingQuestion['explanation'] }}</p>
+                                <p class="mt-1 whitespace-pre-wrap">{{ $categorizedAttempt ? $revealedExplanation : $playingQuestion['explanation'] }}</p>
                             </div>
                         @endif
                     @endif
                 </section>
             @endif
-        @elseif ($pdfUploadId && $pdfPageCount > 0)
-            <section class="space-y-4">
-                <div>
-                    <h2 class="font-semibold">{{ __('ui.quiz_select_pages_title') }}</h2>
-                    <p class="mt-1 text-sm leading-relaxed text-dark/65">{{ __('ui.quiz_select_pages_hint', ['limit' => 50, 'count' => $pdfPageCount]) }}</p>
-                </div>
-                @if ($selectedPdfPages !== [])
-                    <div data-pdf-crop-preview
-                        data-pdf-url="{{ route('quiz.import.preview', ['uploadId' => $pdfUploadId]) }}"
-                        data-source-pages="{{ implode(',', array_values($selectedPdfPages)) }}"
-                        class="overflow-hidden rounded-xl border border-dark/15 bg-white">
-                        <p data-pdf-crop-loading class="p-4 text-center text-sm text-dark/60">{{ __('ui.quiz_pdf_preview_building') }}</p>
-                        <iframe wire:ignore data-pdf-crop-frame title="{{ __('ui.quiz_pdf_preview') }}" hidden class="h-[55dvh] min-h-64 w-full bg-white"></iframe>
-                        <p data-pdf-crop-error hidden role="alert" class="p-4 text-sm text-red-600">{{ __('ui.quiz_pdf_preview_failed') }}</p>
-                    </div>
-                @else
-                    <p class="rounded-xl bg-white p-4 text-center text-sm text-dark/60">{{ __('ui.quiz_page_range_preview_empty') }}</p>
-                @endif
-                <form wire:submit="processSelectedPages" class="space-y-3">
-                    <div class="space-y-2 rounded-xl bg-white p-3">
-                        <label for="pdf-page-range" class="block text-sm font-medium">{{ __('ui.quiz_page_range_label') }}</label>
-                        <div class="flex gap-2">
-                            <input id="pdf-page-range" type="text" wire:model="pdfPageRange" placeholder="1-10, 15, 20-25" class="min-w-0 flex-1 rounded-xl border border-dark/15 bg-white px-3 py-2 text-sm">
-                            <button type="button" wire:click="applyPdfPageRange" title="{{ __('ui.quiz_page_range_apply') }}" aria-label="{{ __('ui.quiz_page_range_apply') }}" class="grid size-10 place-items-center rounded-xl bg-light text-dark"><x-icon name="check" class="size-4" /></button>
-                        </div>
-                        <p class="text-xs text-dark/60">{{ __('ui.quiz_page_range_hint', ['limit' => 50]) }}</p>
-                        @error('pdfPageRange') <p class="text-sm text-red-600">{{ $message }}</p> @enderror
-                    </div>
-                    <p class="text-sm font-medium text-dark/70">{{ __('ui.quiz_pages_selected', ['count' => count($selectedPdfPages)]) }}</p>
-                    @error('selectedPdfPages') <p class="text-sm text-red-600">{{ $message }}</p> @enderror
-                    @error('selectedPdfPages.*') <p class="text-sm text-red-600">{{ $message }}</p> @enderror
-                    <button type="submit" wire:loading.attr="disabled" wire:target="processSelectedPages" class="btn w-full disabled:opacity-50">{{ __('ui.quiz_process_selected_pages') }}</button>
-                </form>
-                <button type="button" wire:click="resetEditor" class="w-full rounded-xl border border-dark/15 py-3 text-sm font-medium">{{ __('ui.quiz_back') }}</button>
-            </section>
-        @elseif ($editingId || count($questions) > 0 || $extractedText !== '' || $pastingText)
+        @elseif ($editingId || count($questions) > 0 || $extractedText !== '' || $pastingText || $advancedQuizImport)
             <section class="space-y-4">
                 <div class="flex items-center gap-3">
                     <button type="button" wire:click="resetEditor" title="{{ __('ui.quiz_back') }}" aria-label="{{ __('ui.quiz_back') }}" class="grid size-10 shrink-0 place-items-center rounded-xl bg-light text-dark"><x-icon name="back" class="size-5" /></button>
@@ -191,17 +242,200 @@
                     <details class="rounded-xl bg-white/70 p-3">
                         <summary class="cursor-pointer text-sm font-medium">{{ __('ui.quiz_extracted_text') }}</summary>
                         <textarea id="quiz-extracted-text" name="extracted_text" wire:model="extractedText" rows="8" class="mt-3 w-full rounded-xl border border-dark/15 bg-white p-3 text-sm" aria-label="{{ __('ui.quiz_extracted_text') }}"></textarea>
-                        <button type="button" wire:click="parseExtractedText" title="{{ __('ui.quiz_parse_again') }}" aria-label="{{ __('ui.quiz_parse_again') }}" class="mt-2 grid size-10 place-items-center rounded-xl bg-light text-dark"><x-icon name="undo" class="size-4" /></button>
+                        <button type="button" wire:click="parseExtractedText" wire:loading.attr="disabled" wire:target="parseExtractedText" class="mt-2 rounded-xl bg-light px-3 py-2 text-sm font-medium text-dark disabled:opacity-50">{{ __('ui.quiz_reextract_text') }}</button>
                         @error('extractedText') <p class="mt-2 text-sm text-red-600">{{ $message }}</p> @enderror
                     </details>
                 @endif
-                @error('selectedPdfPages') <p class="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">{{ $message }}</p> @enderror
 
-                @if ($pastingText && $questions === [])
+                @if ($advancedQuizImport)
+                    <form wire:submit="saveQuiz" class="space-y-4">
+                        <section class="space-y-3 rounded-2xl bg-white p-4">
+                            <h3 class="font-semibold">{{ $manualCategorizedQuiz ? __('ui.quiz_create_categorized_manual') : __('ui.quiz_import_preview') }}</h3>
+                            @if ($errors->any())
+                                <div role="alert" class="space-y-1 rounded-xl bg-red-50 p-3 text-sm text-red-700">
+                                    @foreach ($errors->all() as $error)<p>{{ $error }}</p>@endforeach
+                                </div>
+                            @endif
+                            <label class="block text-sm font-medium">{{ __('ui.quiz_name') }}
+                                <input id="quiz-advanced-title" name="title" wire:model.live.debounce.500ms="title" maxlength="120" class="mt-1 w-full rounded-xl border border-dark/15 bg-white px-3 py-3 text-sm">
+                                @error('title') <span class="mt-1 block text-red-600">{{ $message }}</span> @enderror
+                            </label>
+                            <label class="block text-sm font-medium">{{ __('ui.quiz_description') }}
+                                <textarea id="quiz-advanced-description" name="description" wire:model.live.debounce.500ms="description" rows="3" maxlength="1000" class="mt-1 w-full rounded-xl border border-dark/15 bg-white p-3 text-sm"></textarea>
+                            </label>
+                            <label class="block text-sm font-medium">{{ __('ui.quiz_duration') }}
+                                <input id="quiz-advanced-duration" name="duration_minutes" wire:model.live.debounce.500ms="durationMinutes" type="number" min="1" max="180" required class="mt-1 w-full rounded-xl border border-dark/15 bg-white px-3 py-3 text-sm">
+                            </label>
+                            <div class="space-y-3 border-t border-dark/10 pt-3 text-sm">
+                                <h4 class="font-semibold">{{ __('ui.quiz_import_settings') }}</h4>
+                                <div class="grid gap-2 sm:grid-cols-2">
+                                    <label class="flex items-center gap-2"><input id="quiz-randomize-questions" name="randomize_questions" type="checkbox" wire:model.live.debounce.500ms="advancedSettings.randomize_questions" class="accent-emerald-600">{{ __('ui.quiz_randomize_questions') }}</label>
+                                    <label class="flex items-center gap-2"><input id="quiz-randomize-choices" name="randomize_choices" type="checkbox" wire:model.live.debounce.500ms="advancedSettings.randomize_choices" class="accent-emerald-600">{{ __('ui.quiz_randomize_choices') }}</label>
+                                    <label class="flex items-center gap-2"><input id="quiz-immediate-correction" name="immediate_correction" type="checkbox" wire:model.live.debounce.500ms="advancedSettings.immediate_correction" class="accent-emerald-600">{{ __('ui.quiz_immediate_correction') }}</label>
+                                    <label class="flex items-center gap-2"><input id="quiz-final-correction" name="final_correction" type="checkbox" wire:model.live.debounce.500ms="advancedSettings.final_correction" class="accent-emerald-600">{{ __('ui.quiz_final_correction') }}</label>
+                                </div>
+                                <label for="quiz-choice-label" class="block font-medium">{{ __('ui.quiz_choice_label') }}</label>
+                                <select id="quiz-choice-label" name="choice_label" wire:model.live.debounce.500ms="advancedSettings.choice_label" class="w-full rounded-xl border border-dark/15 bg-white px-3 py-2">
+                                    <option value="ABC">ABC</option>
+                                    <option value="123">123</option>
+                                    <option value="abc">abc</option>
+                                </select>
+                                <label class="flex items-center gap-2"><input id="quiz-same-choice-label" name="same_choice_label" type="checkbox" wire:model.live.debounce.500ms="advancedSettings.same_choice_label" class="accent-emerald-600">{{ __('ui.quiz_same_label_all') }}</label>
+                            </div>
+                        </section>
+                        @if ($advancedWarnings !== [])
+                            <section role="status" class="space-y-1 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+                                <h3 class="font-semibold">{{ __('ui.quiz_import_warnings') }}</h3>
+                                @foreach ($advancedWarnings as $warning)<p>{{ $warning }}</p>@endforeach
+                            </section>
+                        @endif
+                        <div x-data="{ openCategory: null, openQuestion: null, openMenu: null }" class="space-y-4">
+                        @foreach ($advancedCategories as $categoryIndex => $category)
+                            <div wire:key="quiz-import-category-{{ $categoryIndex }}" class="relative rounded-2xl bg-white p-4">
+                                <div class="quiz-category-sticky-header sticky z-20 -mx-4 -mt-4 flex items-center gap-2 rounded-t-2xl bg-white px-4 py-3 shadow-sm">
+                                    <button type="button" x-on:click="openCategory = openCategory === {{ $categoryIndex }} ? null : {{ $categoryIndex }}" x-bind:aria-expanded="openCategory === {{ $categoryIndex }}" class="flex min-w-0 flex-1 items-center gap-2 text-left font-semibold">
+                                        <x-icon name="chevron-down" class="size-4 shrink-0 transition-transform" x-bind:class="openCategory === {{ $categoryIndex }} ? 'rotate-180' : ''" />
+                                        <span class="truncate">{{ $category['name'] }}</span>
+                                        <span class="shrink-0 text-xs font-normal text-dark/60">{{ __('ui.quiz_question_count', ['count' => count($category['questions'])]) }}</span>
+                                    </button>
+                                    @if (count($advancedCategories) > 1)
+                                        <div class="relative shrink-0">
+                                            <button type="button" x-on:click.stop="openMenu = openMenu === 'category-{{ $categoryIndex }}' ? null : 'category-{{ $categoryIndex }}'" x-bind:aria-expanded="openMenu === 'category-{{ $categoryIndex }}'" aria-label="{{ __('ui.quiz_more_actions') }}" title="{{ __('ui.quiz_more_actions') }}" class="grid size-9 place-items-center rounded-lg bg-light text-lg font-bold text-dark">···</button>
+                                            <div x-cloak x-show="openMenu === 'category-{{ $categoryIndex }}'" x-on:click.outside="if (openMenu === 'category-{{ $categoryIndex }}') openMenu = null" class="absolute right-0 top-full z-40 mt-1 min-w-36 rounded-xl border border-dark/10 bg-white p-1 shadow-lg">
+                                                <button type="button" x-on:click="openMenu = null" wire:click="removeAdvancedCategory({{ $categoryIndex }})" class="w-full rounded-lg px-3 py-2 text-left text-sm text-red-700 hover:bg-red-50">{{ __('ui.quiz_remove_category') }}</button>
+                                            </div>
+                                        </div>
+                                    @endif
+                                </div>
+                                <div x-cloak x-show="openCategory === {{ $categoryIndex }}" x-transition.opacity.duration.150ms class="mt-3 space-y-3">
+                                <label class="block text-sm font-medium">{{ __('ui.quiz_category') }}
+                                    <input id="quiz-category-{{ $categoryIndex }}-name" name="categories[{{ $categoryIndex }}][name]" wire:model.live.debounce.500ms="advancedCategories.{{ $categoryIndex }}.name" maxlength="120" class="mt-1 w-full rounded-xl border border-dark/15 bg-white px-3 py-2">
+                                    @error("advancedCategories.$categoryIndex.name") <span class="mt-1 block text-red-600">{{ $message }}</span> @enderror
+                                </label>
+                                @if (! ($advancedSettings['same_choice_label'] ?? true))
+                                    <label class="block text-sm font-medium">{{ __('ui.quiz_choice_label_category') }}
+                                        <select id="quiz-category-{{ $categoryIndex }}-choice-label" name="categories[{{ $categoryIndex }}][choice_label]" wire:model.live.debounce.500ms="advancedCategories.{{ $categoryIndex }}.choice_label" class="mt-1 w-full rounded-xl border border-dark/15 bg-white px-3 py-2">
+                                            <option value="inherit">{{ __('ui.quiz_label_inherit_global') }}</option>
+                                            <option value="ABC">ABC</option>
+                                            <option value="123">123</option>
+                                            <option value="abc">abc</option>
+                                        </select>
+                                    </label>
+                                @endif
+                                <label class="block text-sm font-medium">{{ __('ui.quiz_show_per_category') }} <span class="font-normal text-dark/60">({{ __('ui.quiz_show_all_hint') }})</span>
+                                    <input id="quiz-category-{{ $categoryIndex }}-show-count" name="categories[{{ $categoryIndex }}][show_count]" type="number" min="0" max="{{ count($category['questions']) }}" wire:model.live.debounce.500ms="advancedCategories.{{ $categoryIndex }}.show_count" class="mt-1 w-full rounded-xl border border-dark/15 bg-white px-3 py-2">
+                                    @error("advancedCategories.$categoryIndex.show_count") <span class="mt-1 block text-red-600">{{ $message }}</span> @enderror
+                                </label>
+                                <label class="block text-sm font-medium">{{ __('ui.quiz_point_rule') }}
+                                    <select id="quiz-category-{{ $categoryIndex }}-point-mode" name="categories[{{ $categoryIndex }}][points_mode]" wire:model.live.debounce.500ms="advancedCategories.{{ $categoryIndex }}.points_mode" class="mt-1 w-full rounded-xl border border-dark/15 bg-white px-3 py-2">
+                                        <option value="fixed">{{ __('ui.quiz_point_rule_fixed') }}</option>
+                                        <option value="set">{{ __('ui.quiz_point_rule_set') }}</option>
+                                    </select>
+                                </label>
+                                @if ($category['points_mode'] === 'fixed')
+                                    <label class="block text-sm font-medium">{{ __('ui.quiz_points_per_question') }}
+                                        <input id="quiz-category-{{ $categoryIndex }}-points" name="categories[{{ $categoryIndex }}][points_value]" type="number" min="0" step="0.01" wire:model.live.debounce.500ms="advancedCategories.{{ $categoryIndex }}.points_value" class="mt-1 w-full rounded-xl border border-dark/15 bg-white px-3 py-2">
+                                        @error("advancedCategories.$categoryIndex.points_value") <span class="mt-1 block text-red-600">{{ $message }}</span> @enderror
+                                    </label>
+                                @endif
+                                @error("advancedCategories.$categoryIndex.questions") <span class="block text-sm text-red-600">{{ $message }}</span> @enderror
+                                @foreach ($category['questions'] as $questionIndex => $question)
+                                    <div wire:key="quiz-import-category-{{ $categoryIndex }}-question-{{ $questionIndex }}" class="border-t border-dark/10 pt-3">
+                                        <div class="flex items-center gap-2">
+                                            <button type="button" x-on:click="openQuestion = openQuestion === '{{ $categoryIndex }}:{{ $questionIndex }}' ? null : '{{ $categoryIndex }}:{{ $questionIndex }}'" x-bind:aria-expanded="openQuestion === '{{ $categoryIndex }}:{{ $questionIndex }}'" class="flex min-w-0 flex-1 items-center gap-2 text-left font-semibold">
+                                                <x-icon name="chevron-down" class="size-4 shrink-0 transition-transform" x-bind:class="openQuestion === '{{ $categoryIndex }}:{{ $questionIndex }}' ? 'rotate-180' : ''" />
+                                                <span class="shrink-0">{{ __('ui.quiz_question_number', ['number' => $questionIndex + 1]) }}</span>
+                                                <span class="truncate font-normal text-dark/60">{{ \Illuminate\Support\Str::limit($question['prompt'], 72) }}</span>
+                                            </button>
+                                            <div class="relative shrink-0">
+                                                <button type="button" x-on:click.stop="openMenu = openMenu === 'question-{{ $categoryIndex }}-{{ $questionIndex }}' ? null : 'question-{{ $categoryIndex }}-{{ $questionIndex }}'" x-bind:aria-expanded="openMenu === 'question-{{ $categoryIndex }}-{{ $questionIndex }}'" aria-label="{{ __('ui.quiz_more_actions') }}" title="{{ __('ui.quiz_more_actions') }}" class="grid size-9 place-items-center rounded-lg bg-light text-lg font-bold text-dark">···</button>
+                                                <div x-cloak x-show="openMenu === 'question-{{ $categoryIndex }}-{{ $questionIndex }}'" x-on:click.outside="if (openMenu === 'question-{{ $categoryIndex }}-{{ $questionIndex }}') openMenu = null" class="absolute right-0 top-full z-40 mt-1 min-w-36 rounded-xl border border-dark/10 bg-white p-1 shadow-lg">
+                                                    <button type="button" x-on:click="openMenu = null" wire:click="removeAdvancedQuestion({{ $categoryIndex }}, {{ $questionIndex }})" class="w-full rounded-lg px-3 py-2 text-left text-sm text-red-700 hover:bg-red-50">{{ __('ui.quiz_remove_question') }}</button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div x-cloak x-show="openQuestion === '{{ $categoryIndex }}:{{ $questionIndex }}'" x-transition.opacity.duration.150ms class="mt-3 space-y-3">
+                                        @if (count($advancedCategories) > 1)
+                                            <label class="block text-sm font-medium">{{ __('ui.quiz_move_question') }}
+                                                <select id="quiz-category-{{ $categoryIndex }}-question-{{ $questionIndex }}-destination" name="categories[{{ $categoryIndex }}][questions][{{ $questionIndex }}][destination]" wire:change="moveAdvancedQuestion({{ $categoryIndex }}, {{ $questionIndex }}, $event.target.value)" class="mt-1 w-full rounded-xl border border-dark/15 bg-white px-3 py-2">
+                                                    <option value="{{ $categoryIndex }}">{{ $category['name'] }}</option>
+                                                    @foreach ($advancedCategories as $destinationIndex => $destination)
+                                                        @if ($destinationIndex !== $categoryIndex)<option value="{{ $destinationIndex }}">{{ $destination['name'] }}</option>@endif
+                                                    @endforeach
+                                                </select>
+                                            </label>
+                                        @endif
+                                        @if (! ($advancedSettings['same_choice_label'] ?? true))
+                                            <details class="rounded-lg bg-light/50 p-3">
+                                                <summary class="cursor-pointer text-sm font-medium">{{ __('ui.quiz_choice_label_question') }}</summary>
+                                                <label class="mt-2 block text-sm">{{ __('ui.quiz_choice_label') }}
+                                                    <select id="quiz-category-{{ $categoryIndex }}-question-{{ $questionIndex }}-choice-label" name="categories[{{ $categoryIndex }}][questions][{{ $questionIndex }}][choice_label]" wire:model.live.debounce.500ms="advancedCategories.{{ $categoryIndex }}.questions.{{ $questionIndex }}.choice_label" class="mt-1 w-full rounded-xl border border-dark/15 bg-white px-3 py-2">
+                                                        <option value="inherit">{{ __('ui.quiz_label_inherit_category') }}</option>
+                                                        <option value="ABC">ABC</option>
+                                                        <option value="123">123</option>
+                                                        <option value="abc">abc</option>
+                                                    </select>
+                                                </label>
+                                            </details>
+                                        @endif
+                                        <label class="block text-sm font-medium">{{ __('ui.quiz_question') }}
+                                            <textarea id="quiz-category-{{ $categoryIndex }}-question-{{ $questionIndex }}-prompt" name="categories[{{ $categoryIndex }}][questions][{{ $questionIndex }}][prompt]" wire:model.live.debounce.500ms="advancedCategories.{{ $categoryIndex }}.questions.{{ $questionIndex }}.prompt" rows="4" maxlength="15000" class="mt-1 w-full whitespace-pre-wrap rounded-xl border border-dark/15 bg-white p-3"></textarea>
+                                            @error("advancedCategories.$categoryIndex.questions.$questionIndex.prompt") <span class="mt-1 block text-red-600">{{ $message }}</span> @enderror
+                                        </label>
+                                        @foreach ($question['choices'] as $choiceId => $choice)
+                                            <div class="mt-3 flex items-end gap-2">
+                                                <label class="block min-w-0 flex-1 text-sm font-medium">{{ __('ui.quiz_option', ['letter' => $choiceId]) }}
+                                                    <textarea id="quiz-category-{{ $categoryIndex }}-question-{{ $questionIndex }}-choice-{{ $choiceId }}" name="categories[{{ $categoryIndex }}][questions][{{ $questionIndex }}][choices][{{ $choiceId }}]" wire:model.live.debounce.500ms="advancedCategories.{{ $categoryIndex }}.questions.{{ $questionIndex }}.choices.{{ $choiceId }}" rows="2" maxlength="15000" class="mt-1 w-full whitespace-pre-wrap rounded-xl border border-dark/15 bg-white p-3"></textarea>
+                                                </label>
+                                                @if (count($question['choices']) > 1)
+                                                    <button type="button" wire:click="removeAdvancedChoice({{ $categoryIndex }}, {{ $questionIndex }}, '{{ $choiceId }}')" title="{{ __('ui.quiz_remove_option') }}" aria-label="{{ __('ui.quiz_remove_option') }}" class="mb-1 grid size-9 shrink-0 place-items-center rounded-lg bg-red-50 text-red-700"><x-icon name="close" class="size-4" /></button>
+                                                @endif
+                                            </div>
+                                        @endforeach
+                                        <button type="button" wire:click="addAdvancedChoice({{ $categoryIndex }}, {{ $questionIndex }})" class="inline-flex items-center gap-2 rounded-lg bg-light px-3 py-2 text-sm text-dark"><x-icon name="plus" class="size-4" />{{ __('ui.quiz_add_option_short') }}</button>
+                                        @error("advancedCategories.$categoryIndex.questions.$questionIndex.choices") <span class="block text-sm text-red-600">{{ $message }}</span> @enderror
+                                        <fieldset class="mt-3 space-y-2">
+                                            <legend class="text-sm font-medium">{{ __('ui.quiz_correct_answer') }}</legend>
+                                            @foreach ($question['choices'] as $choiceId => $choice)
+                                                <label class="flex items-center gap-2 text-sm"><input id="quiz-category-{{ $categoryIndex }}-question-{{ $questionIndex }}-answer-{{ $choiceId }}" name="categories[{{ $categoryIndex }}][questions][{{ $questionIndex }}][answers][]" type="checkbox" wire:model.live.debounce.500ms="advancedCategories.{{ $categoryIndex }}.questions.{{ $questionIndex }}.answers" value="{{ $choiceId }}" class="accent-emerald-600">{{ __('ui.quiz_option', ['letter' => $choiceId]) }}</label>
+                                            @endforeach
+                                            @error("advancedCategories.$categoryIndex.questions.$questionIndex.answers") <span class="block text-sm text-red-600">{{ $message }}</span> @enderror
+                                        </fieldset>
+                                        @if ($category['points_mode'] === 'set')
+                                            <label class="mt-3 block text-sm font-medium">{{ __('ui.quiz_points') }}
+                                                <input id="quiz-category-{{ $categoryIndex }}-question-{{ $questionIndex }}-points" name="categories[{{ $categoryIndex }}][questions][{{ $questionIndex }}][points]" type="number" min="0" step="0.01" wire:model.live.debounce.500ms="advancedCategories.{{ $categoryIndex }}.questions.{{ $questionIndex }}.points" class="mt-1 w-full rounded-xl border border-dark/15 bg-white px-3 py-2">
+                                                @error("advancedCategories.$categoryIndex.questions.$questionIndex.points") <span class="mt-1 block text-red-600">{{ $message }}</span> @enderror
+                                            </label>
+                                        @endif
+                                        <label class="mt-3 block text-sm font-medium">{{ __('ui.quiz_explanation') }}
+                                            <textarea id="quiz-category-{{ $categoryIndex }}-question-{{ $questionIndex }}-explanation" name="categories[{{ $categoryIndex }}][questions][{{ $questionIndex }}][explanation]" wire:model.live.debounce.500ms="advancedCategories.{{ $categoryIndex }}.questions.{{ $questionIndex }}.explanation" rows="3" maxlength="15000" class="mt-1 w-full whitespace-pre-wrap rounded-xl border border-dark/15 bg-white p-3"></textarea>
+                                        </label>
+                                        <p class="mt-2 text-xs text-dark/60">{{ __('ui.quiz_correct_answer') }}: {{ implode(', ', $question['answers']) }} · {{ __('ui.quiz_points') }}: {{ $question['points'] }}</p>
+                                        @if ($question['explanation'] !== '')<p class="mt-2 whitespace-pre-wrap rounded-lg bg-light/60 p-2 text-sm">{{ $question['explanation'] }}</p>@endif
+                                        </div>
+                                    </div>
+                                @endforeach
+                                <button type="button" wire:click="addAdvancedQuestion({{ $categoryIndex }})" class="inline-flex items-center gap-2 rounded-xl bg-light px-3 py-2 text-sm font-medium text-dark"><x-icon name="plus" class="size-4" />{{ __('ui.quiz_add_question_short') }}</button>
+                                </div>
+                            </div>
+                        @endforeach
+                        </div>
+                        <button type="button" wire:click="addAdvancedCategory" class="card-3d w-full rounded-xl bg-white px-4 py-3 text-sm font-semibold text-dark">{{ __('ui.quiz_add_category') }}</button>
+                        <div class="sticky bottom-[88px] z-30 flex items-center gap-2 rounded-2xl bg-mint/95 p-3 shadow-[0_-8px_24px_rgba(5,34,36,.1)] backdrop-blur">
+                            <button type="button" wire:click="syncExtractedTextFromAdvancedQuiz" wire:loading.attr="disabled" wire:target="syncExtractedTextFromAdvancedQuiz" aria-label="{{ __('ui.quiz_sync_extracted_text') }}" title="{{ __('ui.quiz_sync_extracted_text') }}" class="grid size-11 shrink-0 place-items-center rounded-xl bg-light text-dark disabled:opacity-50"><x-icon name="refresh" class="size-5" wire:loading.class="animate-spin" wire:target="syncExtractedTextFromAdvancedQuiz" /></button>
+                            <button type="submit" wire:loading.attr="disabled" wire:target="saveQuiz" class="btn min-h-11 flex-1 disabled:opacity-50">{{ __('ui.quiz_save') }}</button>
+                        </div>
+                    </form>
+                @elseif ($pastingText && $questions === [])
                     <div class="space-y-3 rounded-2xl bg-white p-4">
                         <h3 class="font-semibold">{{ __('ui.quiz_paste_text_title') }}</h3>
-                        <p class="text-sm text-dark/65">{{ __('ui.quiz_paste_text_hint') }}</p>
-                        <pre class="overflow-x-auto whitespace-pre-wrap rounded-xl bg-light/70 p-3 text-xs text-dark">{{ __('ui.quiz_paste_text_example') }}</pre>
+                        <p class="text-sm text-dark user-text-color-control/80">{{ __('ui.quiz_paste_text_hint') }}</p>
+                        <div x-data="{ copied: false, copyLabel: @js(__('ui.quiz_copy_ai_template')), copiedLabel: @js(__('ui.quiz_copied')), async copyTemplate() { const text = this.$refs.template.textContent.trim(); try { if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(text); } else { const temporary = document.createElement('textarea'); temporary.id = 'quiz-ai-template-copy-buffer'; temporary.name = 'quiz_ai_template_copy_buffer'; temporary.value = text; temporary.style.position = 'fixed'; temporary.style.opacity = '0'; document.body.appendChild(temporary); temporary.select(); const copied = document.execCommand('copy'); temporary.remove(); if (!copied) throw new Error('copy_failed'); } this.copied = true; window.setTimeout(() => this.copied = false, 1800); } catch (_) { this.copied = false; } } }" class="space-y-2">
+                            <div class="flex justify-end">
+                                <button type="button" x-on:click="copyTemplate()" x-bind:aria-label="copied ? copiedLabel : copyLabel" class="inline-flex items-center gap-2 rounded-xl bg-light px-3 py-2 text-xs font-medium text-dark" aria-live="polite"><x-icon name="copy" class="size-4" /><span x-text="copied ? copiedLabel : copyLabel">{{ __('ui.quiz_copy_ai_template') }}</span></button>
+                            </div>
+                            <pre x-ref="template" class="max-h-24 overflow-auto whitespace-pre-wrap rounded-xl bg-light/70 p-3 text-xs text-dark">{{ __('ui.quiz_paste_text_example') }}</pre>
+                        </div>
                         <textarea id="quiz-pasted-text" name="extracted_text" wire:model="extractedText" rows="14" maxlength="150000" placeholder="{{ __('ui.quiz_paste_text_placeholder') }}" class="w-full rounded-xl border border-dark/15 bg-white p-3 text-sm"></textarea>
                         @error('extractedText') <p class="text-sm text-red-600">{{ $message }}</p> @enderror
                         <button type="button" wire:click="parseExtractedText" wire:loading.attr="disabled" wire:target="parseExtractedText" class="btn w-full disabled:opacity-50">{{ __('ui.quiz_parse_text_button') }}</button>
@@ -274,7 +508,8 @@
                     }
                 }">
                     @if ($editingId)
-                        <div class="flex justify-end">
+                        <div class="flex justify-between gap-2">
+                            <button type="button" wire:click="convertLegacyQuizToCategorized" class="rounded-xl bg-light px-3 py-2 text-xs font-medium text-dark">{{ __('ui.quiz_convert_to_categories') }}</button>
                             <button type="button" x-on:click="copyAsText($el.closest('form'))" x-bind:title="copied ? copiedLabel : copyLabel" x-bind:aria-label="copied ? copiedLabel : copyLabel" class="grid size-10 place-items-center rounded-xl bg-light text-dark"><x-icon name="copy" class="size-4" /></button>
                             <span class="sr-only" role="status" x-cloak x-show="copied" x-text="copiedLabel"></span>
                         </div>
@@ -348,129 +583,10 @@
         @else
             <section class="card-3d space-y-4 rounded-2xl bg-white p-4">
                 <nav class="flex items-center gap-2" aria-label="{{ __('ui.quiz_import_title') }}">
-                    <button type="button" wire:click="toggleImportPanel('pdf')" title="{{ __('ui.quiz_import_title') }}" aria-label="{{ __('ui.quiz_import_title') }}" aria-expanded="{{ $activeImportPanel === 'pdf' ? 'true' : 'false' }}" class="grid size-12 place-items-center rounded-2xl {{ $activeImportPanel === 'pdf' ? 'bg-dark text-white' : 'card-3d bg-white text-dark' }}"><x-icon name="download" class="size-5" /></button>
                     <button type="button" wire:click="toggleImportPanel('text')" title="{{ __('ui.quiz_create_from_text') }}" aria-label="{{ __('ui.quiz_create_from_text') }}" aria-expanded="{{ $activeImportPanel === 'text' ? 'true' : 'false' }}" class="grid size-12 place-items-center rounded-2xl {{ $activeImportPanel === 'text' ? 'bg-dark text-white' : 'card-3d bg-white text-dark' }}"><x-icon name="language" class="size-5" /></button>
                     <button type="button" wire:click="toggleImportPanel('manual')" title="{{ __('ui.quiz_create_manual') }}" aria-label="{{ __('ui.quiz_create_manual') }}" aria-expanded="{{ $activeImportPanel === 'manual' ? 'true' : 'false' }}" class="grid size-12 place-items-center rounded-2xl {{ $activeImportPanel === 'manual' ? 'bg-dark text-white' : 'card-3d bg-white text-dark' }}"><x-icon name="edit" class="size-5" /></button>
                 </nav>
-                @if ($activeImportPanel === 'pdf')
-                <div>
-                    <h2 class="font-semibold">{{ __('ui.quiz_import_title') }}</h2>
-                    <p class="mt-1 text-sm leading-relaxed text-dark/65">{{ __('ui.quiz_import_hint') }}</p>
-                    <p class="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-800">{{ __('ui.quiz_import_experimental') }}</p>
-                </div>
-                <form data-chunk-url="{{ route('quiz.import.chunk') }}" data-complete-url="{{ route('quiz.import.complete') }}" data-cancel-url="{{ route('quiz.import.cancel') }}" method="POST" enctype="multipart/form-data" class="space-y-3"
-                    x-data="{
-                        uploadProgress: 0,
-                        uploading: false,
-                        uploadError: false,
-                        uploadErrorMessage: '',
-                        async upload(event) {
-                            const form = event.currentTarget;
-                            const file = form.querySelector('[name=pdf]').files[0];
-                            if (!file) return;
-                            if (file.size === 0) {
-                                this.uploadError = true;
-                                this.uploadErrorMessage = '{{ __('ui.quiz_pdf_invalid') }}';
-                                return;
-                            }
-                            if (file.size > 15 * 1024 * 1024) {
-                                this.uploadError = true;
-                                this.uploadErrorMessage = '{{ __('ui.quiz_pdf_limit') }}';
-                                return;
-                            }
-
-                            const chunkSize = 512 * 1024;
-                            const total = Math.ceil(file.size / chunkSize);
-                            const uploadId = window.crypto?.randomUUID
-                                ? window.crypto.randomUUID()
-                                : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, char => {
-                                    const random = Math.random() * 16 | 0;
-                                    return (char === 'x' ? random : (random & 3 | 8)).toString(16);
-                                });
-                            const token = form.querySelector('[name=_token]').value;
-                            this.uploading = true;
-                            this.uploadError = false;
-                            this.uploadErrorMessage = '';
-                            this.uploadProgress = 0;
-                            const sendChunk = (index, chunk) => new Promise((resolve, reject) => {
-                                const data = new FormData();
-                                data.append('_token', token);
-                                data.append('upload_id', uploadId);
-                                data.append('index', index);
-                                data.append('total', total);
-                                data.append('chunk', chunk, file.name + '.part');
-
-                                const request = new XMLHttpRequest();
-                                request.open('POST', form.dataset.chunkUrl);
-                                request.setRequestHeader('Accept', 'application/json');
-                                request.upload.addEventListener('progress', (progressEvent) => {
-                                    if (!progressEvent.lengthComputable) return;
-                                    const sent = chunk.size * Math.min(1, progressEvent.loaded / progressEvent.total);
-                                    this.uploadProgress = Math.floor(((index * chunkSize + sent) / file.size) * 100);
-                                });
-                                request.addEventListener('load', () => {
-                                    let response = {};
-                                    try { response = JSON.parse(request.responseText); } catch (_) {}
-                                    if (request.status >= 200 && request.status < 300 && response.next_index === index + 1) {
-                                        resolve();
-                                    } else {
-                                        reject(new Error(response.message || '{{ __('ui.quiz_upload_failed') }}'));
-                                    }
-                                });
-                                request.addEventListener('error', () => reject(new Error('{{ __('ui.quiz_upload_failed') }}')));
-                                request.send(data);
-                            });
-
-                            try {
-                                for (let index = 0; index < total; index++) {
-                                    const start = index * chunkSize;
-                                    const chunk = file.slice(start, Math.min(start + chunkSize, file.size));
-                                    await sendChunk(index, chunk);
-                                    this.uploadProgress = Math.floor(Math.min(start + chunk.size, file.size) / file.size * 100);
-                                }
-
-                                const data = new FormData();
-                                data.append('_token', token);
-                                data.append('upload_id', uploadId);
-                                data.append('total', total);
-                                data.append('filename', file.name);
-                                const response = await fetch(form.dataset.completeUrl, {
-                                    method: 'POST',
-                                    headers: { Accept: 'application/json' },
-                                    credentials: 'same-origin',
-                                    body: data,
-                                });
-                                const result = await response.json();
-                                if (!response.ok || !result.redirect) throw new Error(result.message || '{{ __('ui.quiz_upload_failed') }}');
-                                this.uploadProgress = 100;
-                                window.location.assign(result.redirect);
-                            } catch (error) {
-                                const cancelData = new FormData();
-                                cancelData.append('_token', token);
-                                cancelData.append('upload_id', uploadId);
-                                try {
-                                    await fetch(form.dataset.cancelUrl, { method: 'POST', headers: { Accept: 'application/json' }, credentials: 'same-origin', body: cancelData });
-                                } catch (_) {}
-                                this.uploading = false;
-                                this.uploadError = true;
-                                this.uploadErrorMessage = error.message || '{{ __('ui.quiz_upload_failed') }}';
-                            }
-                        }
-                    }"
-                    x-on:submit.prevent="upload($event)">
-                    @csrf
-                    <input type="file" name="pdf" accept="application/pdf,.pdf" required :disabled="uploading" class="block w-full text-sm file:mr-3 file:rounded-full file:border-0 file:bg-light file:px-4 file:py-2 file:font-medium">
-                    @error('pdf') <p class="text-sm text-red-600">{{ $message }}</p> @enderror
-                    <div x-cloak x-show="uploading" class="space-y-2" aria-live="polite">
-                        <div class="h-2 overflow-hidden rounded-full bg-dark/10" role="progressbar" aria-label="{{ __('ui.quiz_uploading') }}" aria-valuemin="0" aria-valuemax="100" x-bind:aria-valuenow="uploadProgress">
-                            <div class="h-full rounded-full bg-emerald-500 transition-[width] duration-150" x-bind:style="`width: ${uploadProgress}%`"></div>
-                        </div>
-                        <p class="text-center text-xs text-nav/70" x-text="uploadProgress < 100 ? '{{ __('ui.quiz_uploading') }} ' + uploadProgress + '%' : '{{ __('ui.quiz_processing') }}'"></p>
-                    </div>
-                    <p x-cloak x-show="uploadError" x-text="uploadErrorMessage || '{{ __('ui.quiz_upload_failed') }}'" role="alert" class="text-sm text-red-600"></p>
-                    <button type="submit" :disabled="uploading" class="btn w-full disabled:opacity-50">{{ __('ui.quiz_extract_pdf') }}</button>
-                </form>
-                @elseif ($activeImportPanel === 'text')
+                @if ($activeImportPanel === 'text')
                     <section class="card-3d rounded-2xl bg-white p-4">
                         <h2 class="text-sm font-semibold text-dark">{{ __('ui.quiz_create_from_text') }}</h2>
                         <p class="mt-1 text-sm leading-relaxed text-dark/65">{{ __('ui.quiz_create_from_text_hint') }}</p>
@@ -480,7 +596,10 @@
                     <section class="card-3d rounded-2xl bg-white p-4">
                         <h2 class="text-sm font-semibold text-dark">{{ __('ui.quiz_create_manual') }}</h2>
                         <p class="mt-1 text-sm leading-relaxed text-dark/65">{{ __('ui.quiz_create_manual_hint') }}</p>
-                        <button type="button" wire:click="newQuiz" class="btn mt-3 w-full">{{ __('ui.quiz_create') }}</button>
+                        <div class="mt-3 grid gap-2">
+                            <button type="button" wire:click="newQuiz" class="btn w-full">{{ __('ui.quiz_create_legacy_manual') }}</button>
+                            <button type="button" wire:click="newCategorizedQuiz" class="card-3d w-full rounded-xl bg-white px-4 py-3 text-sm font-semibold text-dark">{{ __('ui.quiz_create_categorized_manual') }}</button>
+                        </div>
                     </section>
                 @endif
             </section>
@@ -582,8 +701,8 @@
     @endif
 
     @if ($pendingQuiz)
-        <div class="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 px-6 py-4" wire:keydown.escape.window="cancelQuizIntro">
-            <section role="dialog" aria-modal="true" aria-labelledby="quiz-intro-title" class="mx-auto max-h-[calc(100dvh-2rem)] w-full max-w-[430px] space-y-4 overflow-y-auto rounded-3xl bg-white p-5 shadow-2xl" wire:click.stop>
+        <div class="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 py-4" wire:keydown.escape.window="cancelQuizIntro">
+            <section role="dialog" aria-modal="true" aria-labelledby="quiz-intro-title" class="mx-4 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[430px] space-y-4 overflow-y-auto rounded-3xl bg-white p-5 shadow-2xl" wire:click.stop>
                 <div>
                     <h2 id="quiz-intro-title" class="text-lg font-semibold">{{ __('ui.quiz_intro_title') }}</h2>
                     <p class="mt-1 text-sm text-dark/75">{{ $pendingQuiz->title }}</p>
@@ -594,7 +713,7 @@
                 <div class="grid grid-cols-2 gap-3">
                     <div class="rounded-2xl border border-dark/10 bg-white p-3">
                         <p class="text-xs text-dark/75">{{ __('ui.quiz_question_count_label') }}</p>
-                        <p class="mt-1 font-semibold">{{ __('ui.quiz_question_count', ['count' => count($pendingQuiz->questions)]) }}</p>
+                        <p class="mt-1 font-semibold">{{ __('ui.quiz_question_count', ['count' => $pendingQuestionCount]) }}</p>
                     </div>
                     <div class="rounded-2xl border border-dark/10 bg-white p-3">
                         <p class="text-xs text-dark/75">{{ __('ui.quiz_intro_duration_label') }}</p>
@@ -611,8 +730,8 @@
     @endif
 
     @if ($showActiveTeamModal && $activeTeam)
-        <div class="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 px-6 py-4" wire:keydown.escape.window="closeActiveTeamModal">
-            <section role="dialog" aria-modal="true" aria-labelledby="quiz-active-team-title" class="mx-auto max-h-[calc(100dvh-2rem)] w-full max-w-[430px] space-y-4 overflow-y-auto rounded-3xl bg-white p-5 shadow-2xl" wire:click.stop>
+        <div class="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 py-4" wire:keydown.escape.window="closeActiveTeamModal">
+            <section role="dialog" aria-modal="true" aria-labelledby="quiz-active-team-title" class="mx-4 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[430px] space-y-4 overflow-y-auto rounded-3xl bg-white p-5 shadow-2xl" wire:click.stop>
                 <div>
                     <h2 id="quiz-active-team-title" class="text-lg font-semibold">{{ __('ui.quiz_team_active_title') }}</h2>
                     <p class="mt-2 text-sm text-dark/75">{{ __('ui.quiz_team_active_message', ['name' => $activeTeam->name]) }}</p>
@@ -621,6 +740,41 @@
                     <button type="button" wire:click="closeActiveTeamModal" class="grid min-h-11 min-w-0 flex-1 place-items-center rounded-xl bg-light px-4 text-center text-sm font-semibold text-dark">{{ __('ui.cancel') }}</button>
                     <a href="{{ route('quiz.teams.for', $activeTeam->quiz_id) }}" wire:navigate class="grid min-h-11 min-w-0 flex-1 place-items-center rounded-xl bg-main px-4 text-center text-sm font-semibold text-on-main">{{ __('ui.quiz_team_see_active') }}</a>
                 </div>
+            </section>
+        </div>
+    @endif
+
+    @if ($showingRanking && $rankingQuiz)
+        <div class="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 py-4" wire:click="closeQuizRanking" wire:keydown.escape.window="closeQuizRanking">
+            <section role="dialog" aria-modal="true" aria-labelledby="quiz-ranking-title" class="mx-4 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[430px] space-y-4 overflow-y-auto rounded-3xl bg-white p-5 shadow-2xl" wire:click.stop>
+                <div class="flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                        <h2 id="quiz-ranking-title" class="font-semibold">{{ __('ui.quiz_ranking') }}</h2>
+                        <p class="mt-1 truncate text-xs text-dark/60">{{ $rankingQuiz->title }}</p>
+                    </div>
+                    <div class="flex shrink-0 items-center gap-2">
+                        @if ($playerRank !== false && $playerRank !== null)<span class="rounded-full bg-light px-3 py-1 text-xs font-semibold">#{{ $playerRank + 1 }}</span>@endif
+                        <button type="button" wire:click="closeQuizRanking" aria-label="{{ __('ui.cancel') }}" title="{{ __('ui.cancel') }}" class="grid size-9 place-items-center rounded-lg bg-light text-dark"><x-icon name="close" class="size-4" /></button>
+                    </div>
+                </div>
+                @if ($quizLeaderboard->isEmpty())
+                    <p class="rounded-xl bg-light/60 p-3 text-sm text-dark/60">{{ __('ui.quiz_ranking_empty') }}</p>
+                @else
+                    <div class="overflow-x-auto">
+                        <table class="w-full min-w-[300px] border-collapse text-left text-xs">
+                            <thead><tr class="border-b border-dark/10 text-dark/50"><th class="py-2 pr-2">{{ __('ui.quiz_rank') }}</th><th class="py-2 pr-2">{{ __('ui.quiz_player') }}</th><th class="py-2 text-right">{{ __('ui.quiz_score') }}</th></tr></thead>
+                            <tbody>
+                                @foreach ($quizLeaderboard as $index => $player)
+                                    <tr wire:key="quiz-rank-{{ $player->user_id }}" class="border-b border-dark/5 {{ (int) $player->user_id === (int) auth()->id() ? 'bg-light/70 font-semibold' : '' }}">
+                                        <td class="py-2.5 pr-2">{{ $index + 1 }}</td>
+                                        <td class="max-w-40 truncate py-2.5 pr-2">{{ $player->name }} @if ((int) $player->user_id === (int) auth()->id())<span class="text-[10px] text-dark/50">({{ __('ui.quiz_you') }})</span>@endif</td>
+                                        <td class="py-2.5 text-right tabular-nums">{{ $player->best_score }} / {{ $player->total_questions }}</td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                @endif
             </section>
         </div>
     @endif

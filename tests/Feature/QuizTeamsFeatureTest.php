@@ -50,12 +50,16 @@ it('deletes an unfinished team when its leader leaves and redirects remaining pl
     Livewire::actingAs($leader)->test(QuizTeamGame::class, ['session' => $session->id])
         ->call('backToTeams')->assertRedirect(route('quiz.teams.for', $quiz->id));
 
+    $disbandNotification = $member->notifications()->where('data->title_key', 'quiz_team_notification_disbanded_title')->firstOrFail();
     expect(QuizTeam::query()->find($team->id))->toBeNull()
         ->and(QuizTeamSession::query()->find($session->id))->toBeNull()
         ->and($member->notifications()->where('data->title_key', 'quiz_team_notification_disbanded_title')->count())->toBe(1)
-        ->and($member->notifications()->first()->data['message_params'])->toMatchArray(['team' => 'Bintang', 'actor' => $leader->name]);
+        ->and($disbandNotification->data['message_params'])->toMatchArray(['team' => 'Bintang', 'actor' => $leader->name]);
 
     $memberGame->call('pollRoom')->assertRedirect(route('quiz.teams.for', $quiz->id));
+
+    Livewire::actingAs($member)->test(QuizTeamGame::class, ['session' => $session->id])
+        ->assertRedirect(route('quiz'));
 });
 
 it('keeps completed team results when the leader leaves', function () {
@@ -116,8 +120,7 @@ it('lets a member leave after one minute if the leader has not started the quiz'
     Livewire::actingAs($member)->test(QuizTeams::class, ['quiz' => $quiz->id])
         ->call('acceptInvitation', $team->id)
         ->assertHasNoErrors()
-        ->assertSee(__('ui.quiz_team_leave'))
-        ->assertSee(__('ui.quiz_team_leave_wait', ['seconds' => 60]));
+        ->assertRedirect(route('quiz.teams.for', $quiz->id));
 
     $joinedMember = collect($team->fresh()->members)->firstWhere('id', $member->id);
     expect($joinedMember['joined_at'])->not->toBeNull();
@@ -184,8 +187,7 @@ it('shows incoming invitations and moves an accepted invitee into the team roste
     Livewire::actingAs($invitee)->test(QuizTeams::class)
         ->assertSee('Bintang')
         ->call('acceptInvitation', $team->id)
-        ->assertSee(__('ui.quiz_team_joined', ['name' => 'Bintang']))
-        ->assertSee(__('ui.quiz_team_no_invitations'));
+        ->assertRedirect(route('quiz.teams.for', $quiz->id));
 
     expect($team->fresh()->invitee_ids)->toBe([])
         ->and($team->fresh()->member_ids)->toContain($invitee->id)
@@ -213,7 +215,7 @@ it('marks a team invite notification as handled when the invitation is declined 
         ->assertHasNoErrors();
 
     expect($team->fresh()->invitee_ids)->toBe([])
-        ->and($invitee->unreadNotifications()->count())->toBe(0);
+        ->and($invitee->unreadNotifications()->where('data->type', 'quiz_team_invitation')->count())->toBe(0);
 });
 
 it('automatically sends active team members from the team hub into the started session', function () {
@@ -231,6 +233,23 @@ it('automatically sends active team members from the team hub into the started s
     Livewire::actingAs($member)->test(QuizTeams::class, ['quiz' => $quiz->id])
         ->assertSee(__('ui.quiz_team_active_badge'))
         ->call('pollTeams')
+        ->assertRedirect(route('quiz.team-games.show', $session->id));
+});
+
+it('automatically sends active team members to the session from the global menu while they are elsewhere', function () {
+    $quiz = quizTeamFixture();
+    $leader = User::factory()->create();
+    $member = User::factory()->create();
+    $team = QuizTeam::query()->create([
+        'quiz_id' => $quiz->id, 'leader_id' => $leader->id, 'name' => 'Bintang',
+        'member_ids' => [$leader->id, $member->id],
+        'members' => [['id' => $leader->id, 'name' => $leader->name], ['id' => $member->id, 'name' => $member->name]],
+        'invitee_ids' => [],
+    ]);
+    $session = quizTeamSession($quiz, $team, $leader);
+
+    Livewire::actingAs($member)->test(NotificationsMenu::class)
+        ->call('pollNotifications')
         ->assertRedirect(route('quiz.team-games.show', $session->id));
 });
 
@@ -358,7 +377,7 @@ it('limits a user to one active team and allows joining after the current team i
     Livewire::actingAs($member)->test(QuizTeams::class, ['quiz' => $quiz->id])
         ->call('acceptInvitation', $invitedTeam->id)
         ->assertHasNoErrors()
-        ->assertSee(__('ui.quiz_team_joined', ['name' => 'Tim baru']));
+        ->assertRedirect(route('quiz.teams.for', $quiz->id));
 
     expect($invitedTeam->fresh()->member_ids)->toContain($member->id);
 });
@@ -465,6 +484,11 @@ it('opens and closes the create-team form from its icon button', function () {
 
 it('lets only members submit provisional answers while the leader chooses the final answer', function () {
     $quiz = quizTeamFixture();
+    $quiz->questions = [
+        [...$quiz->questions[0], 'explanation' => 'Pembahasan pertama.'],
+        ['prompt' => 'Soal kedua?', 'choices' => ['A' => 'Salah', 'B' => 'Benar'], 'answer' => 'B'],
+    ];
+    $quiz->save();
     $leader = User::factory()->create();
     $member = User::factory()->create();
     $team = QuizTeam::query()->create([
@@ -478,8 +502,11 @@ it('lets only members submit provisional answers while the leader chooses the fi
     Livewire::actingAs($leader)->test(QuizTeamGame::class, ['session' => $room->id])
         ->assertDontSee(__('ui.quiz_team_submit_choice'))
         ->assertDontSee(__('ui.quiz_team_your_choice'))
+        ->assertDontSee('quiz-choice-correct', false)
+        ->assertDontSee('quiz-choice-incorrect', false)
         ->assertSee(__('ui.quiz_team_final_answer'))
         ->assertSee(__('ui.quiz_team_choices'))
+        ->assertSee('quiz-choice-card', false)
         ->assertSee($leader->name)
         ->assertSee(__('ui.quiz_team_waiting_choice'))
         ->call('saveSelection')
@@ -488,20 +515,49 @@ it('lets only members submit provisional answers while the leader chooses the fi
     Livewire::actingAs($member)->test(QuizTeamGame::class, ['session' => $room->id])
         ->assertSee(__('ui.quiz_team_submit_choice'))
         ->assertSeeHtml('type="radio"')
+        ->assertSee('quiz-choice-card', false)
+        ->assertDontSee('quiz-choice-correct', false)
+        ->assertDontSee('quiz-choice-incorrect', false)
         ->set('selectedSingleAnswer', 'A')
         ->set('selectedAnswers', ['A', 'B'])
         ->call('saveSelection')
         ->assertHasNoErrors();
 
-    Livewire::actingAs($leader)->test(QuizTeamGame::class, ['session' => $room->id])
+    $leaderGame = Livewire::actingAs($leader)->test(QuizTeamGame::class, ['session' => $room->id]);
+    $leaderGame
         ->assertSeeHtml('type="radio"')
-        ->set('finalSingleAnswer', 'B')
+        ->assertSeeHtml('wire:click="finalizeAnswer"')
+        ->assertSee(__('ui.quiz_team_finalize'))
+        ->set('finalSingleAnswer', 'A')
         ->set('finalAnswers', ['A', 'B'])
         ->call('finalizeAnswer')
-        ->assertHasNoErrors();
+        ->assertHasNoErrors()
+        ->assertSeeHtml('wire:click="nextQuestion"')
+        ->assertSee(__('ui.quiz_next'))
+        ->assertSee('quiz-choice-incorrect', false)
+        ->assertSee('quiz-choice-correct', false)
+        ->assertSee('quiz-choice-card', false)
+        ->assertSee('data-answer-feedback="incorrect"', false)
+        ->assertSee('data-answer-feedback="correct"', false);
+
+    $leaderHtml = $leaderGame->html();
+    $nextButtonPosition = strpos($leaderHtml, 'wire:click="nextQuestion"');
+    $answerKeyPosition = strpos($leaderHtml, __('ui.quiz_answer_key'));
+    $explanationPosition = strpos($leaderHtml, 'Pembahasan pertama.');
+    expect($nextButtonPosition)->not->toBeFalse()
+        ->and($answerKeyPosition)->not->toBeFalse()
+        ->and($explanationPosition)->not->toBeFalse()
+        ->and($nextButtonPosition)->toBeLessThan($answerKeyPosition)
+        ->and($answerKeyPosition)->toBeLessThan($explanationPosition);
+
+    Livewire::actingAs($member)->test(QuizTeamGame::class, ['session' => $room->id])
+        ->assertSee('quiz-choice-incorrect', false)
+        ->assertSee('quiz-choice-correct', false)
+        ->assertSee('data-answer-feedback="incorrect"', false)
+        ->assertSee('data-answer-feedback="correct"', false);
 
     expect($room->fresh()->answer_selections)->toBe([$member->id => ['A']])
-        ->and($room->fresh()->final_answers)->toBe(['B']);
+        ->and($room->fresh()->final_answers)->toBe(['A']);
 });
 
 it('shows multi-select controls and a hint when a question has multiple correct answers', function () {
@@ -536,9 +592,39 @@ it('shows multi-select controls and a hint when a question has multiple correct 
         ->assertDontSeeHtml('type="radio"')
         ->set('finalAnswers', ['A', 'B'])
         ->call('finalizeAnswer')
-        ->assertHasNoErrors();
+        ->assertHasNoErrors()
+        ->assertSee('quiz-choice-correct', false)
+        ->assertDontSee('data-answer-feedback="incorrect"', false);
 
     expect($room->fresh()->answer_selections)->toBe([$member->id => ['A', 'B']])
         ->and($room->fresh()->final_answers)->toBe(['A', 'B'])
         ->and($room->fresh()->score)->toBe(1);
+});
+
+it('shows team correction colors for numeric original choice IDs', function () {
+    $quiz = quizTeamFixture();
+    $quiz->questions = [[
+        'prompt' => 'Pilih jawaban.',
+        'choices' => ['1' => 'Pilihan salah', '2' => 'Pilihan benar'],
+        'answers' => ['2'],
+    ]];
+    $quiz->save();
+    $leader = User::factory()->create();
+    $member = User::factory()->create();
+    $team = QuizTeam::query()->create([
+        'quiz_id' => $quiz->id, 'leader_id' => $leader->id, 'name' => 'Angka',
+        'member_ids' => [$leader->id, $member->id],
+        'members' => [['id' => $leader->id, 'name' => $leader->name], ['id' => $member->id, 'name' => $member->name]],
+        'invitee_ids' => [],
+    ]);
+    $room = quizTeamSession($quiz, $team, $leader);
+
+    Livewire::actingAs($leader)->test(QuizTeamGame::class, ['session' => $room->id])
+        ->set('finalSingleAnswer', '1')
+        ->call('finalizeAnswer')
+        ->assertHasNoErrors()
+        ->assertSee('quiz-choice-incorrect', false)
+        ->assertSee('quiz-choice-correct', false)
+        ->assertSee('data-answer-feedback="incorrect"', false)
+        ->assertSee('data-answer-feedback="correct"', false);
 });

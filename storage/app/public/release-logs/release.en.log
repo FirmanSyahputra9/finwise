@@ -1,5 +1,25 @@
 # finWise Release Log
 
+## [1.0.4] - 2026-12-08
+### Quiz and Navigation Improvements
+
+#### Features
+- Create your own categorized quiz or build one from text. Set how many questions appear and how many points they are worth in each category, then choose whether to shuffle questions or choices and when to show answer corrections. Shuffling and corrections only apply when enabled in the quiz settings.
+- Move questions between categories, including questions from older quizzes, while keeping their context, prompt, choices, correct answers, and explanations.
+- Open quiz rankings in a window from a quiz card or the results page.
+
+#### Improvements
+- Quiz cards show the number of questions that will be played. If no display count is set, they show the full question bank size.
+- Solo quiz progress, including selected answers, is kept when you navigate away or reload. The timer continues counting down.
+- After finishing a quiz, view category scores on the results page. Answer corrections appear there if the quiz creator enabled end-of-quiz review.
+- Expand long quiz titles and descriptions on quiz cards to read the full text.
+- Page content transitions are back while the header and bottom navigation stay in place.
+- The install banner opens the browser’s install prompt when supported. On iPhone, the Profile install button shows how to add finWise to the Home Screen.
+- Hiding balances now masks money amounts while keeping labels such as “Spent” and “Remaining budget” readable.
+
+#### Removed
+- PDF quiz import has been removed. Use text import to create quizzes.
+
 ## [1.0.3] - 2026-12-06
 ### Bloom Garden and App Improvements
 

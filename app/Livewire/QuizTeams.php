@@ -235,6 +235,7 @@ class QuizTeams extends Component
         $this->markTeamInvitationNotificationsRead();
         User::query()->findOrFail($team->leader_id)->notify(new QuizTeamNotification('accepted', ['team' => $team->name, 'actor' => Auth::user()->name]));
         session()->flash('status', __('ui.quiz_team_joined', ['name' => $team->name]));
+        $this->redirectRoute('quiz.teams.for', ['quiz' => $team->quiz_id], navigate: true);
     }
 
     public function declineInvitation(int $teamId): void

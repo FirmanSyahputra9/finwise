@@ -153,6 +153,18 @@ body:has([data-screen-variant="quiz-game"]) #bottom-navigation { display: none; 
     height: calc(88px + env(safe-area-inset-bottom)) !important;
     padding-bottom: env(safe-area-inset-bottom);
 }
+[data-screen-header] { view-transition-name: app-screen-header; }
+#bottom-navigation { view-transition-name: app-bottom-navigation; }
+#pwa-install-prompt { view-transition-name: app-pwa-install-prompt; }
+::view-transition-group(app-screen-header),
+::view-transition-old(app-screen-header),
+::view-transition-new(app-screen-header),
+::view-transition-group(app-bottom-navigation),
+::view-transition-old(app-bottom-navigation),
+::view-transition-new(app-bottom-navigation),
+::view-transition-group(app-pwa-install-prompt),
+::view-transition-old(app-pwa-install-prompt),
+::view-transition-new(app-pwa-install-prompt) { animation: none !important; }
 @media (prefers-reduced-motion: reduce) { [data-screen-header], [data-screen-title] h1 { transition: none; } }
 
 .app-screen-header {
@@ -164,6 +176,7 @@ body:has([data-screen-variant="quiz-game"]) #bottom-navigation { display: none; 
 }
 .app-screen-header [data-notification-trigger] { width: 1.75rem; height: 1.75rem; }
 [data-screen-scroll][data-scrolled="true"] .app-screen-header { padding-top: .375rem; padding-bottom: .375rem; }
+.quiz-category-sticky-header { top: var(--screen-header-height, 3rem); }
 .app-screen-header [data-screen-title] { width: 100%; min-height: 2rem; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
 .app-screen-header [data-screen-title] > div { text-align: left; }
 .wallet-screen-hero {
@@ -789,6 +802,16 @@ html[data-theme="dark"] .chat-sticker-option:hover { background-color: #37474f; 
 html[data-theme="dark"] .bg-red-50 {
     background-color: #432629;
 }
+html[data-theme="dark"] .quiz-choice-correct {
+    border-color: #4ade80;
+    background-color: #14532d;
+    color: #ecfdf5;
+}
+html[data-theme="dark"] .quiz-choice-incorrect {
+    border-color: #f87171;
+    background-color: #7f1d1d;
+    color: #fef2f2;
+}
 html[data-theme="dark"] .undo-banner {
     background-color: var(--color-dark);
     color: var(--color-ink);
@@ -961,6 +984,16 @@ html[data-theme="dark"][data-text-color] .savings-progress-detail {
     }
     .button-icon-danger {
         @apply bg-red-100 text-red-700;
+    }
+    .quiz-choice-card {
+        @apply flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm;
+        border-color: color-mix(in srgb, var(--color-ink) 28%, transparent);
+    }
+    .quiz-choice-correct {
+        @apply border-emerald-500 bg-emerald-50 text-emerald-950;
+    }
+    .quiz-choice-incorrect {
+        @apply border-red-400 bg-red-50 text-red-950;
     }
     .profile-action {
         @apply flex w-full items-center gap-4 text-left;

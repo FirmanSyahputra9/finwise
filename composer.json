@@ -14,8 +14,7 @@
         "laravel/tinker": "^3.0",
         "livewire/blaze": "^1.0",
         "livewire/livewire": "^4.1",
-        "minishlink/web-push": "^11.0",
-        "smalot/pdfparser": "^2.12"
+        "minishlink/web-push": "^11.0"
     },
     "require-dev": {
         "fakerphp/faker": "^1.24",

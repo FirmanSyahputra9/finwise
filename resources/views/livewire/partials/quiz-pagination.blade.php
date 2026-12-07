@@ -7,8 +7,8 @@
     $nextPageAction = $nextPageAction ?? "nextPage('{$pageName}')";
     $stickyClasses = ($sticky ?? false)
         ? (($activeTeam ?? null)
-            ? 'sticky bottom-[168px] z-30 rounded-2xl border border-dark/5 bg-mint/95 px-2 py-2 shadow-lg backdrop-blur'
-            : 'sticky bottom-[96px] z-30 rounded-2xl border border-dark/5 bg-mint/95 px-2 py-2 shadow-lg backdrop-blur')
+            ? 'sticky bottom-[168px] z-20 rounded-2xl border border-dark/5 bg-mint/95 px-2 py-2 shadow-lg backdrop-blur'
+            : 'sticky bottom-[96px] z-20 rounded-2xl border border-dark/5 bg-mint/95 px-2 py-2 shadow-lg backdrop-blur')
         : '';
 @endphp
 

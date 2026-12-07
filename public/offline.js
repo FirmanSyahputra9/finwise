@@ -563,15 +563,49 @@ const isInstallPromptDismissed = () => {
 const hideInstallPrompt = () => document.getElementById('pwa-install-prompt')?.classList.add('hidden');
 const updateInstallPromptVisibility = () => {
     const prompt = document.getElementById('pwa-install-prompt');
-    if (!prompt) return;
-    if (isPwaInstalled() || isInstallPromptDismissed()) {
-        prompt.classList.add('hidden');
-        return;
+    const installed = isPwaInstalled();
+    document.querySelectorAll('[data-profile-install]').forEach((button) => { button.hidden = installed; });
+    if (prompt) {
+        prompt.classList.toggle('hidden', installed || isInstallPromptDismissed() || !installPrompt);
     }
-    prompt.classList.remove('hidden');
 };
 const clearInstallPromptDismissal = () => {
     try { sessionStorage.removeItem(installDismissalKey); } catch (_) {}
+};
+const promptToInstall = async () => {
+    if (!installPrompt || isPwaInstalled()) return false;
+    const pendingPrompt = installPrompt;
+    installPrompt = null;
+    hideInstallPrompt();
+    try {
+        await pendingPrompt.prompt();
+        await pendingPrompt.userChoice;
+        return true;
+    } catch (_) {
+        updateInstallPromptVisibility();
+        return false;
+    }
+};
+let installHelpTrigger = null;
+const openInstallHelp = (trigger) => {
+    const help = document.querySelector('[data-install-help]');
+    if (!help) return;
+    installHelpTrigger = trigger;
+    const isIos = /iPhone|iPad|iPod/i.test(navigator.userAgent)
+        || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    help.querySelector('[data-install-help-ios]')?.toggleAttribute('hidden', !isIos);
+    help.querySelector('[data-install-help-browser]')?.toggleAttribute('hidden', isIos);
+    help.classList.remove('hidden');
+    help.classList.add('flex');
+    help.querySelector('[data-install-help-close]')?.focus();
+};
+const closeInstallHelp = (restoreFocus = true) => {
+    const help = document.querySelector('[data-install-help]');
+    if (!help) return;
+    help.classList.add('hidden');
+    help.classList.remove('flex');
+    if (restoreFocus && installHelpTrigger?.isConnected) installHelpTrigger.focus();
+    installHelpTrigger = null;
 };
 document.addEventListener('click', (event) => {
     const target = event.target instanceof Element ? event.target : null;
@@ -581,27 +615,40 @@ updateInstallPromptVisibility();
 window.addEventListener('beforeinstallprompt', (event) => {
     event.preventDefault();
     installPrompt = event;
+    updateInstallPromptVisibility();
 });
 document.addEventListener('click', async (event) => {
-    const button = event.target instanceof Element ? event.target.closest('[data-profile-install]') : null;
-    if (!button || !installPrompt || isPwaInstalled()) return;
+    const target = event.target instanceof Element ? event.target : null;
+    if (!target) return;
 
-    const pendingPrompt = installPrompt;
-    installPrompt = null;
-    await pendingPrompt.prompt();
-    await pendingPrompt.userChoice;
-});
-document.getElementById('pwa-install-button')?.addEventListener('click', async () => {
-    if (isPwaInstalled()) hideInstallPrompt();
+    const installButton = target.closest('#pwa-install-button, [data-profile-install]');
+    if (installButton) {
+        if (isPwaInstalled()) return;
+        if (await promptToInstall()) return;
+        if (installButton.matches('[data-profile-install]')) openInstallHelp(installButton);
+        else updateInstallPromptVisibility();
+        return;
+    }
+
+    const dismissButton = target.closest('#pwa-install-dismiss');
+    if (dismissButton) {
+        try { sessionStorage.setItem(installDismissalKey, '1'); } catch (_) {}
+        hideInstallPrompt();
+        return;
+    }
+
+    const help = target.closest('[data-install-help]');
+    if (target.closest('[data-install-help-close]') || (help && target === help)) closeInstallHelp();
 });
 window.addEventListener('appinstalled', () => {
     installPrompt = null;
     hideInstallPrompt();
+    updateInstallPromptVisibility();
 });
-document.getElementById('pwa-install-dismiss')?.addEventListener('click', () => {
-    try { sessionStorage.setItem(installDismissalKey, '1'); } catch (_) {}
-    hideInstallPrompt();
+document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !document.querySelector('[data-install-help].hidden')) closeInstallHelp();
 });
+document.addEventListener('livewire:navigating', () => closeInstallHelp(false));
 document.addEventListener('livewire:navigated', updateInstallPromptVisibility);
 document.addEventListener('DOMContentLoaded', () => { captureOnlineData(); setupOfflineForm(); refreshQueueStatus(); syncNotificationButton(); showFirstPushPrompt(); });
 document.addEventListener('livewire:navigated', () => { captureOnlineData(); setupOfflineForm(); refreshQueueStatus(); syncNotificationButton(); });

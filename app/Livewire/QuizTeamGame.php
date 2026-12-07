@@ -38,7 +38,21 @@ class QuizTeamGame extends Component
     public function mount(int $session): void
     {
         $this->sessionId = $session;
-        $room = $this->authorizedSession();
+        $room = QuizTeamSession::query()->with(['team', 'quiz'])->find($session);
+        if (! $room) {
+            $this->quizId = 0;
+            $this->redirectRoute('quiz', navigate: true);
+
+            return;
+        }
+        if (! $room->team) {
+            $this->quizId = $room->quiz_id;
+            $this->redirectRoute('quiz.teams.for', ['quiz' => $room->quiz_id], navigate: true);
+
+            return;
+        }
+
+        $this->authorizeSessionMembership($room);
         $this->quizId = $room->quiz_id;
         $this->lastSeenQuestionIndex = $room->question_index;
         $this->selectedAnswers = (int) $room->team->leader_id === (int) Auth::id()
@@ -146,11 +160,11 @@ class QuizTeamGame extends Component
 
     public function pollRoom(): mixed
     {
-        $room = QuizTeamSession::query()->find($this->sessionId);
-        if (! $room) {
+        $room = QuizTeamSession::query()->with('team')->find($this->sessionId);
+        if (! $room || ! $room->team) {
             return redirect()->route('quiz.teams.for', $this->quizId);
         }
-        $room = $this->authorizedSession();
+        $this->authorizeSessionMembership($room);
         if ($room->question_index !== $this->lastSeenQuestionIndex) {
             $this->selectedAnswers = [];
             $this->selectedSingleAnswer = '';
@@ -213,13 +227,18 @@ class QuizTeamGame extends Component
     private function authorizedSession(): QuizTeamSession
     {
         $room = QuizTeamSession::query()->with(['team', 'quiz'])->findOrFail($this->sessionId);
+        $this->authorizeSessionMembership($room);
+
+        return $room;
+    }
+
+    private function authorizeSessionMembership(QuizTeamSession $room): void
+    {
         $userId = Auth::id();
         abort_if($userId === null, 403);
         $isMember = collect($room->roster_snapshot)->contains(fn (array $member): bool => (int) $member['id'] === $userId);
         abort_unless($isMember, 403);
         abort_unless(in_array($userId, array_map('intval', $room->team->member_ids ?? []), true), 403);
-
-        return $room;
     }
 
     private function expireIfNeeded(QuizTeamSession $room): bool

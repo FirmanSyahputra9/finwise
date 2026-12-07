@@ -10,9 +10,9 @@ use Livewire\Livewire;
 it('loads versioned release notes from the active locale log', function () {
     $releases = app(ReleaseLogRepository::class)->all();
 
-    expect($releases)->toHaveCount(4)
-        ->and($releases[0]['version'])->toBe('1.0.3')
-        ->and($releases[0]['title'])->toBe('Bloom Garden dan Penyempurnaan Aplikasi')
+    expect($releases)->toHaveCount(5)
+        ->and($releases[0]['version'])->toBe('1.0.4')
+        ->and($releases[0]['title'])->toBe('Peningkatan Kuis')
         ->and($releases[0]['new'])->not->toBeEmpty()
         ->and($releases[0]['changed'])->not->toBeEmpty()
         ->and($releases[0]['removed'])->not->toBeEmpty();
@@ -35,18 +35,18 @@ it('shows release notes in the selected language', function () {
 
     app()->setLocale('en');
     $englishReleases = $repository->all();
-    expect($englishReleases)->toHaveCount(4)
-        ->and($englishReleases[0]['title'])->toBe('Bloom Garden and App Improvements')
-        ->and($englishReleases[0]['new'][0])->toContain('Play Bloom Garden');
+    expect($englishReleases)->toHaveCount(5)
+        ->and($englishReleases[0]['title'])->toBe('Quiz Improvements')
+        ->and($englishReleases[0]['new'][0])->toContain('Create categorized quizzes');
 
     app()->setLocale('ja');
     $japaneseReleases = $repository->all();
-    expect($japaneseReleases)->toHaveCount(4)
-        ->and($japaneseReleases[0]['title'])->toBe('Bloom Garden とアプリの改善')
-        ->and($japaneseReleases[0]['new'][0])->toContain('Bloom Garden');
+    expect($japaneseReleases)->toHaveCount(5)
+        ->and($japaneseReleases[0]['title'])->toBe('クイズの改善')
+        ->and($japaneseReleases[0]['new'][0])->toContain('カテゴリー別クイズ');
 
     app()->setLocale('fr');
-    expect($repository->all()[0]['title'])->toBe('Bloom Garden dan Penyempurnaan Aplikasi');
+    expect($repository->all()[0]['title'])->toBe('Peningkatan Kuis');
 
     app()->setLocale('id');
 });
@@ -93,7 +93,7 @@ it('opens the latest release log notification from the global menu', function ()
 
     Livewire::test(NotificationsMenu::class)
         ->call('openAppRelease', $notification->id)
-        ->assertRedirect(route('updates', ['release' => '1.0.3']));
+        ->assertRedirect(route('updates', ['release' => '1.0.4']));
 
     expect($notification->fresh()->read_at)->not->toBeNull();
 });

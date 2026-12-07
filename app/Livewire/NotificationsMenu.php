@@ -27,8 +27,16 @@ class NotificationsMenu extends Component
     #[Locked]
     public array $seenNotificationIds = [];
 
+    #[Locked]
+    public ?int $currentTeamGameSessionId = null;
+
     public function mount(ReleaseLogRepository $releaseLog): void
     {
+        if (request()->routeIs('quiz.team-games.show')) {
+            $sessionId = request()->route('session');
+            $this->currentTeamGameSessionId = is_numeric($sessionId) ? (int) $sessionId : null;
+        }
+
         $user = auth()->user();
         $latestRelease = $releaseLog->all()[0] ?? null;
         $releaseNotification = null;
@@ -81,6 +89,15 @@ class NotificationsMenu extends Component
                 ->all();
 
             $this->dispatch('notification-arrived', notifications: $notifications);
+        }
+
+        $userId = (int) Auth::id();
+        $session = QuizTeamSession::query()->where('status', 'active')->latest('id')->get()
+            ->first(fn (QuizTeamSession $candidate): bool => collect($candidate->roster_snapshot)
+                ->contains(fn (array $member): bool => (int) ($member['id'] ?? 0) === $userId));
+
+        if ($session && $this->currentTeamGameSessionId !== (int) $session->id) {
+            $this->redirectRoute('quiz.team-games.show', ['session' => $session->id], navigate: true);
         }
     }
 
@@ -188,6 +205,8 @@ class NotificationsMenu extends Component
             ->filter(fn (DatabaseNotification $item): bool => ($item->data['type'] ?? null) === 'quiz_team_invitation')
             ->each->markAsRead();
         User::query()->findOrFail($team->leader_id)->notify(new QuizTeamNotification('accepted', ['team' => $team->name, 'actor' => Auth::user()->name]));
+        session()->flash('status', __('ui.quiz_team_joined', ['name' => $team->name]));
+        $this->redirectRoute('quiz.teams.for', ['quiz' => $team->quiz_id], navigate: true);
     }
 
     public function declineTeamInvitation(string $id): void

@@ -10,7 +10,7 @@
                 <div>
                     <p class="font-medium text-dark">{{ $account->name }}</p>
                     <p class="text-xs text-dark/60">{{ $account->type->label() }}</p>
-                    <p data-fit-amount class="mt-1 text-sm font-semibold text-dark">{{ \App\Support\Money::rp($account->balance) }}</p>
+                    <p data-balance-value data-fit-amount class="mt-1 text-sm font-semibold text-dark">{{ \App\Support\Money::rp($account->balance) }}</p>
                 </div>
                 <div class="flex gap-2"><button type="button" wire:click="edit({{ $account->id }})" aria-label="{{ __('ui.edit') }} {{ $account->name }}" title="{{ __('ui.edit') }}" class="button-icon button-icon-neutral size-8 text-blue"><x-icon name="edit" class="size-4" /></button><button type="button" wire:click="delete({{ $account->id }})" wire:loading.attr="disabled" wire:target="delete" data-confirm="{{ __('ui.delete_account_confirm') }}" aria-label="{{ __('ui.delete') }} {{ $account->name }}" title="{{ __('ui.delete') }}" class="button-icon button-icon-danger size-8 disabled:opacity-50"><x-icon name="trash" class="size-4" /></button></div>
             </article>
