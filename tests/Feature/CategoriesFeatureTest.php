@@ -1,6 +1,7 @@
 <?php
 
 use App\Livewire\Categories;
+use App\Livewire\Transactions\Index;
 use App\Models\Account;
 use App\Models\Category;
 use App\Models\Transaction;
@@ -12,6 +13,14 @@ it('defaults the category transaction filter end date to today on mount', functi
 
     Livewire::test(Categories::class)
         ->assertSet('dateTo', today()->toDateString());
+});
+
+it('uses the selected accent for category card backgrounds', function () {
+    $this->actingAs(User::factory()->create());
+    Category::create(['name' => 'Hiburan', 'type' => 'expense']);
+
+    Livewire::test(Categories::class)
+        ->assertSee('bg-main text-on-main', false);
 });
 
 it('creates a category and rejects an empty name', function () {
@@ -43,7 +52,7 @@ it('creates income categories that can be selected for income transactions', fun
 
     $incomeCategory = Category::where('name', 'Bonus')->where('type', 'income')->firstOrFail();
 
-    Livewire::test(\App\Livewire\Transactions\Index::class)
+    Livewire::test(Index::class)
         ->set('type', 'income')
         ->set('account_id', $account->id)
         ->set('category_id', $incomeCategory->id)

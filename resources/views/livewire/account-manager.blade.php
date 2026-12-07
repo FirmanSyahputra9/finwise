@@ -26,8 +26,6 @@
             @error('name') <p class="text-xs text-red-500">{{ $message }}</p> @enderror
             <label for="account-type" class="label">{{ __('ui.account_type') }}</label>
             <select id="account-type" name="type" autocomplete="off" wire:model="type" class="field"><option value="cash">{{ __('ui.cash') }}</option><option value="bank">{{ __('ui.bank') }}</option><option value="ewallet">{{ __('ui.ewallet') }}</option></select>
-            <label for="account-opening-balance" class="label">{{ __('ui.opening_balance') }}</label><x-money-input id="account-opening-balance" model="openingBalance" :value="$openingBalance" name="opening_balance" placeholder="0" class="field" />
-            @error('openingBalance') <p class="text-xs text-red-500">{{ $message }}</p> @enderror
             <div class="mt-6 flex flex-col items-center gap-3"><button class="btn inline-flex items-center justify-center gap-2 w-full max-w-[218px]"><span wire:loading wire:target="save" class="app-spinner"></span>{{ __('ui.save') }}</button><button type="button" x-on:click="open = false" class="btn-soft w-full max-w-[218px]">{{ __('ui.cancel') }}</button></div>
         </form>
     </x-modal-backdrop>

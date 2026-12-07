@@ -36,7 +36,7 @@ return [
     'quiz_create_from_text_hint' => 'Paste questions, options, and answer keys to create a quiz.',
     'quiz_paste_text_title' => 'Paste question text',
     'quiz_paste_text_hint' => 'Add the quiz title, description, and time limit above, then follow this question structure:',
-    'quiz_paste_text_example' => "Quiz name: Quiz title\nQuiz description: Short description\nTime limit (minutes): 30\n\n1. Question text\nA. Option A\nB. Option B\nC. Option C\nD. Option D\nE. Option E\nAnswer: A\nExplanation: Reason for the answer",
+    'quiz_paste_text_example' => "Quiz name: Quiz title\nQuiz description: Short description\nTime limit (minutes): 30\n\n1. Read the following text.\n\"Lina lives in a small house near the beach. Every morning she goes jogging with her dog.\"\nQuestion: Where does Lina live?\nA. In a big city\nB. Near the beach\nC. In the mountains\nD. In a bakery\nE. At school\nAnswer: B\nExplanation: The first sentence mentions \"a small house near the beach\".\nSo the answer is B.\nThe other options are not mentioned in the text.\n\n2. Next question...",
     'quiz_paste_text_placeholder' => 'Paste question text here…',
     'quiz_parse_text_button' => 'Detect and create questions',
     'quiz_create_manual' => 'Create quiz manually',

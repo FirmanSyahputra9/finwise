@@ -37,7 +37,7 @@ return [
     'quiz_create_from_text_hint' => 'Tempel soal, pilihan, dan kunci jawaban untuk membuat kuis.',
     'quiz_paste_text_title' => 'Tempel teks soal',
     'quiz_paste_text_hint' => 'Isi judul, deskripsi, dan waktu kuis di atas. Lalu ikuti susunan soal berikut:',
-    'quiz_paste_text_example' => "Nama kuis: Judul kuis\nDeskripsi kuis: Deskripsi singkat\nWaktu pengerjaan (menit): 30\n\n1. Teks soal\nA. Pilihan A\nB. Pilihan B\nC. Pilihan C\nD. Pilihan D\nE. Pilihan E\nJawaban: A\nPembahasan: Alasan jawaban",
+    'quiz_paste_text_example' => "Nama kuis: Judul kuis\nDeskripsi kuis: Deskripsi singkat\nWaktu pengerjaan (menit): 30\n\n1. Bacalah teks berikut.\n\"Lina lives in a small house near the beach. Every morning she goes jogging with her dog.\"\nPertanyaan: Where does Lina live?\nA. In a big city\nB. Near the beach\nC. In the mountains\nD. In a bakery\nE. At school\nJawaban: B\nPembahasan: Kalimat pertama menyebut \"a small house near the beach\".\nJadi jawabannya adalah B.\nPilihan lain tidak disebutkan dalam teks.\n\n2. Soal berikutnya...",
     'quiz_paste_text_placeholder' => 'Tempel teks soal di sini…',
     'quiz_parse_text_button' => 'Deteksi dan buat soal',
     'quiz_create_manual' => 'Buat kuis manual',

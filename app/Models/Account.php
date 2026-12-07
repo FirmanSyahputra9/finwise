@@ -34,8 +34,7 @@ class Account extends Model
 
         $transferIn = (int) Transaction::where('to_account_id', $this->id)->sum('amount');
 
-        return $this->opening_balance
-            + $sum('income')
+        return $sum('income')
             - $sum('expense')
             - $sum('transfer')
             + $transferIn;

@@ -18,11 +18,9 @@ class AccountManager extends Component
 
     public string $type = 'cash';
 
-    public int $openingBalance = 0;
-
     public function create(): void
     {
-        $this->reset('accountId', 'name', 'type', 'openingBalance');
+        $this->reset('accountId', 'name', 'type');
         $this->open = true;
     }
 
@@ -32,7 +30,6 @@ class AccountManager extends Component
         $this->accountId = $account->id;
         $this->name = $account->name;
         $this->type = $account->type->value;
-        $this->openingBalance = $account->opening_balance;
         $this->open = true;
     }
 
@@ -41,17 +38,16 @@ class AccountManager extends Component
         $data = $this->validate([
             'name' => ['required', 'string', 'max:80'],
             'type' => ['required', Rule::enum(AccountType::class)],
-            'openingBalance' => ['required', 'integer', 'min:0', 'max:9999999999999'],
         ]);
 
-        $values = ['name' => $data['name'], 'type' => $data['type'], 'opening_balance' => $data['openingBalance']];
+        $values = ['name' => $data['name'], 'type' => $data['type']];
         if ($this->accountId) {
             Account::findOrFail($this->accountId)->update($values);
         } else {
             Account::create($values);
         }
 
-        $this->reset('accountId', 'name', 'type', 'openingBalance', 'open');
+        $this->reset('accountId', 'name', 'type', 'open');
         $this->dispatch('app-toast', message: __('ui.saved'));
     }
 
