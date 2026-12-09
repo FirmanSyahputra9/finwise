@@ -176,6 +176,7 @@ class Database extends Component
         $visibleColumns = [];
         $rows = null;
         $displayValues = [];
+        $accountIds = [];
         $primaryKey = null;
         $canSoftDelete = false;
         $canHardDelete = false;
@@ -184,6 +185,13 @@ class Database extends Component
             $table = $this->selectedTable;
             $columns = Schema::getColumns($table);
             $visibleColumns = array_values(array_filter($columns, fn (array $column): bool => $this->isVisibleColumn($column['name'])));
+            if ($table === 'users') {
+                $userIdColumn = collect($columns)->first(fn (array $column): bool => $column['name'] === 'id');
+                if ($userIdColumn !== null) {
+                    $visibleColumns = array_values(array_filter($visibleColumns, fn (array $column): bool => $column['name'] !== 'id'));
+                    array_unshift($visibleColumns, $userIdColumn);
+                }
+            }
             $primaryKey = $this->primaryKey($table);
             $canSoftDelete = $this->canSoftDelete($table);
             $canHardDelete = $this->canHardDelete($table);
@@ -201,6 +209,28 @@ class Database extends Component
                 $query->orderBy($primaryKey);
             }
             $rows = $query->paginate(20, pageName: 'rowsPage');
+            if ($table === 'users' && $rows->isNotEmpty()) {
+                $accountSequences = DB::table('users as target')
+                    ->join('users as same_second', function ($join): void {
+                        $join->whereRaw("strftime('%Y-%m-%d %H:%M:%S', same_second.created_at) = strftime('%Y-%m-%d %H:%M:%S', target.created_at)")
+                            ->whereColumn('same_second.id', '<=', 'target.id');
+                    })
+                    ->whereIn('target.id', $rows->getCollection()->pluck('id')->all())
+                    ->groupBy('target.id')
+                    ->selectRaw('target.id as user_id, COUNT(same_second.id) as sequence')
+                    ->pluck('sequence', 'user_id');
+                foreach ($rows as $userRow) {
+                    if ($userRow->created_at === null) {
+                        $accountIds[(int) $userRow->id] = 'N/A';
+
+                        continue;
+                    }
+                    $sequence = (int) ($accountSequences[$userRow->id] ?? 0);
+                    $accountIds[(int) $userRow->id] = $sequence > 0
+                        ? CarbonImmutable::parse((string) $userRow->created_at, (string) config('app.timezone', 'UTC'))->format('siHdmy').$sequence
+                        : 'N/A';
+                }
+            }
             foreach ($rows as $row) {
                 $rowId = spl_object_id($row);
                 foreach ($visibleColumns as $column) {
@@ -210,7 +240,7 @@ class Database extends Component
             }
         }
 
-        return view('livewire.admin.database', compact('tables', 'columns', 'visibleColumns', 'rows', 'displayValues', 'primaryKey', 'canSoftDelete', 'canHardDelete'));
+        return view('livewire.admin.database', compact('tables', 'columns', 'visibleColumns', 'rows', 'displayValues', 'accountIds', 'primaryKey', 'canSoftDelete', 'canHardDelete'));
     }
 
     /** @param array<string, mixed> $column */

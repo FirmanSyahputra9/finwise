@@ -662,11 +662,19 @@
                     @else
                         <h2 class="font-semibold">{{ __('ui.quiz_my_quizzes') }}</h2>
                         <div class="flex gap-2">
-                            <a href="{{ route('quiz.teams') }}" wire:navigate title="{{ __('ui.quiz_teams') }}" aria-label="{{ __('ui.quiz_teams') }}" class="grid size-10 shrink-0 place-items-center rounded-2xl card-3d bg-white text-dark"><x-icon name="users" class="size-5" /></a>
+                            <a href="{{ route('quiz.teams') }}" wire:navigate title="{{ __('ui.quiz_teams') }}" aria-label="{{ __('ui.quiz_teams') }}" class="grid size-10 shrink-0 place-items-center rounded-2xl card-3d bg-white text-dark"><x-icon name="team" data-quiz-action-icon="team" class="size-5" /></a>
+                            <button type="button" wire:click="toggleImportPanel('room')" title="{{ $unfinishedActiveRoomCount > 0 ? __('ui.quiz_room_unfinished_count', ['count' => $unfinishedActiveRoomCount]) : __('ui.quiz_room_join') }}" aria-label="{{ $unfinishedActiveRoomCount > 0 ? __('ui.quiz_room_unfinished_count', ['count' => $unfinishedActiveRoomCount]) : __('ui.quiz_room_join') }}" aria-expanded="{{ $activeImportPanel === 'room' ? 'true' : 'false' }}" class="relative grid size-10 shrink-0 place-items-center rounded-2xl {{ $activeImportPanel === 'room' ? 'bg-dark text-white' : 'card-3d bg-white text-dark' }}"><x-icon name="link" data-quiz-action-icon="room" class="size-5" />@if ($unfinishedActiveRoomCount > 0)<span data-room-unfinished-count="{{ $unfinishedActiveRoomCount }}" class="absolute -right-1 -top-1 grid min-h-4 min-w-4 place-items-center rounded-full bg-red-600 px-1 text-[9px] font-bold text-white">{{ $unfinishedActiveRoomCount > 99 ? '99+' : $unfinishedActiveRoomCount }}</span>@endif</button>
                             <button type="button" wire:click="showGlobalRanking" title="{{ __('ui.quiz_global_ranking') }}" aria-label="{{ __('ui.quiz_global_ranking') }}" class="grid size-10 shrink-0 place-items-center rounded-2xl card-3d bg-white text-dark"><x-icon name="trophy" class="size-5" /></button>
                         </div>
                     @endif
                 </div>
+                @if (! $showingAllQuizzes && $activeImportPanel === 'room')
+                    <section class="card-3d space-y-3 rounded-2xl bg-white p-4">
+                        <div class="flex items-center justify-between gap-3"><div><h2 class="font-semibold">{{ __('ui.quiz_room_join') }}</h2><p class="text-xs text-dark/60">{{ __('ui.quiz_room_join_hint') }}</p></div><a href="{{ route('quiz.rooms') }}" wire:navigate class="button-secondary grid min-h-9 place-items-center rounded-lg px-3 text-xs">{{ __('ui.quiz_rooms_title') }}</a></div>
+                        <form wire:submit="joinRoom" class="flex gap-2"><input id="quiz-room-token" name="roomInput" wire:model="roomInput" autocomplete="off" placeholder="{{ __('ui.quiz_room_token_placeholder') }}" class="min-w-0 flex-1 rounded-xl border border-dark/15 bg-white px-3 py-2 text-sm"><button type="submit" class="button-primary min-h-10 rounded-xl px-4 text-sm">{{ __('ui.quiz_room_join') }}</button></form>
+                        @error('roomInput')<p class="text-sm text-red-700">{{ $message }}</p>@enderror
+                    </section>
+                @endif
                 <label class="sr-only" for="quiz-search">{{ __('ui.quiz_search') }}</label>
                 <input id="quiz-search" type="search" wire:model.live.debounce.300ms="quizSearch" placeholder="{{ __('ui.quiz_search') }}" class="w-full rounded-xl border border-dark/15 bg-white px-4 py-3 text-sm">
                 @if ($showingAllQuizzes)

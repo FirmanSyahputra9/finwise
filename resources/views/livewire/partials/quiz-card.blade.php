@@ -29,14 +29,15 @@
             <button type="button" wire:click="openQuizTeams({{ $quiz->id }})" title="{{ $activeTeam ? __('ui.quiz_team_already_active') : __('ui.quiz_teams') }}" aria-label="{{ $activeTeam ? __('ui.quiz_team_already_active') : __('ui.quiz_teams') }}" class="grid size-10 place-items-center rounded-xl {{ $activeTeam ? 'cursor-pointer bg-light/60 text-dark/40' : 'bg-light text-dark hover:bg-dark/10' }} transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nav"><x-icon name="users" class="size-4" /></button>
             <button type="button" wire:click="showQuizHistory({{ $quiz->id }})" title="{{ __('ui.quiz_history') }}" aria-label="{{ __('ui.quiz_history') }}" class="button-secondary min-h-10 rounded-xl px-2 text-[11px]">{{ __('ui.quiz_history') }}</button>
         </div>
-        @if ((int) $quiz->user_id === (int) auth()->id())
-            <div data-quiz-card-menu class="relative ml-auto">
+        <div data-quiz-card-menu class="relative ml-auto">
                 <button type="button" data-quiz-card-menu-toggle aria-haspopup="menu" aria-expanded="false" aria-label="{{ __('ui.more') }}" title="{{ __('ui.more') }}" class="grid size-10 place-items-center rounded-xl bg-light text-dark transition hover:bg-dark/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nav"><x-icon name="more" class="size-5" /></button>
                 <div data-quiz-card-menu-panel hidden role="menu" class="absolute bottom-full right-0 z-20 mb-2 min-w-36 overflow-hidden rounded-xl bg-white p-1.5 shadow-xl ring-1 ring-dark/10">
-                    <button type="button" wire:click="editQuiz({{ $quiz->id }})" role="menuitem" class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-dark hover:bg-light"><x-icon name="edit" class="size-4" />{{ __('ui.quiz_edit') }}</button>
-                    <button type="button" wire:click="deleteQuiz({{ $quiz->id }})" wire:loading.attr="disabled" wire:target="deleteQuiz({{ $quiz->id }})" data-confirm="{{ __('ui.quiz_delete_confirm') }}" role="menuitem" class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-red-700 hover:bg-red-50 disabled:opacity-50"><x-icon name="trash" class="size-4" />{{ __('ui.quiz_delete') }}</button>
+                    <a href="{{ route('quiz.rooms.create', $quiz->id) }}" wire:navigate role="menuitem" class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-dark hover:bg-light"><x-icon name="users" class="size-4" />{{ __('ui.quiz_room_create') }}</a>
+                    @if ((int) $quiz->user_id === (int) auth()->id())
+                        <button type="button" wire:click="editQuiz({{ $quiz->id }})" role="menuitem" class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-dark hover:bg-light"><x-icon name="edit" class="size-4" />{{ __('ui.quiz_edit') }}</button>
+                        <button type="button" wire:click="deleteQuiz({{ $quiz->id }})" wire:loading.attr="disabled" wire:target="deleteQuiz({{ $quiz->id }})" data-confirm="{{ __('ui.quiz_delete_confirm') }}" role="menuitem" class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-red-700 hover:bg-red-50 disabled:opacity-50"><x-icon name="trash" class="size-4" />{{ __('ui.quiz_delete') }}</button>
+                    @endif
                 </div>
             </div>
-        @endif
     </div>
 </article>

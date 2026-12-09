@@ -18,7 +18,18 @@ it('builds the profile ID from registration time and same-second sequence', func
         ->and($third->profileId())->toBe('1832142411263');
 
     $this->actingAs($third);
-    Livewire::test(Profile::class)->assertSee('ID akun: 1832142411263');
+    Livewire::test(Profile::class)
+        ->assertSee('1832142411263')
+        ->assertSee('aria-label="'.__('ui.profile_share_account').'"', false)
+        ->assertDontSee('>'.__('ui.profile_share_account').'</button>', false)
+        ->assertSee('button-icon-neutral', false)
+        ->assertSee('hover:-translate-y-0.5', false)
+        ->assertSee('focus-visible:outline-2', false)
+        ->assertSee('M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', false)
+        ->assertSee(__('ui.profile_share_text', ['name' => $third->name, 'id' => $third->profileId()]))
+        ->assertSee('navigator.share', false)
+        ->assertSee('text: message', false)
+        ->assertSee('navigator.clipboard.writeText', false);
 });
 
 it('lets the user choose Indonesian, English, or Japanese for the current session', function () {

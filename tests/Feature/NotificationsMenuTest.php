@@ -10,6 +10,8 @@ use App\Notifications\ChatActivityNotification;
 use App\Notifications\ChatMentionNotification;
 use App\Notifications\FinanceActivityNotification;
 use App\Notifications\QuizTeamNotification;
+use App\Notifications\ReleaseLogNotification;
+use App\Support\ReleaseLogRepository;
 use Livewire\Livewire;
 
 it('offers a phone notification permission control', function () {
@@ -54,21 +56,46 @@ it('plays the local sound when a new notification arrives during polling', funct
 
 it('announces the latest release to a user and rings once in their login session', function () {
     $user = User::factory()->create();
+    $latestVersion = app(ReleaseLogRepository::class)->all()[0]['version'];
     $this->actingAs($user);
 
     $menu = Livewire::test(NotificationsMenu::class);
     $releaseNotification = $user->notifications()->where('data->type', 'app_release')->firstOrFail();
 
     $menu->assertSee(__('ui.app_release_notification_title'))
-        ->assertSee(__('ui.app_release_notification_message', ['version' => '1.0.2']))
+        ->assertSee(__('ui.app_release_notification_message', ['version' => $latestVersion]))
         ->assertSee('app-release-action', false)
+        ->assertSee('grid-cols-[minmax(0,1fr)_auto]', false)
+        ->assertSee('col-span-2', false)
         ->call('pollNotifications')->assertDispatched('notification-arrived');
-    expect($releaseNotification->data['release_version'])->toBe('1.0.2')
+    expect($releaseNotification->data['release_version'])->toBe($latestVersion)
         ->and($user->notifications()->where('data->type', 'app_release')->count())->toBe(1);
 
     Livewire::test(NotificationsMenu::class)
         ->call('pollNotifications')
         ->assertNotDispatched('notification-arrived');
+});
+
+it('shows only the latest release notification and excludes older releases from its unread count', function () {
+    $user = User::factory()->create();
+    $releases = app(ReleaseLogRepository::class)->all();
+    $latestVersion = $releases[0]['version'];
+    $olderVersion = $releases[1]['version'];
+    $user->notify(new ReleaseLogNotification($olderVersion));
+    $oldNotification = $user->notifications()->firstOrFail();
+    $oldNotification->forceFill(['created_at' => now()->subHour()])->save();
+    $this->actingAs($user);
+
+    $menu = Livewire::test(NotificationsMenu::class)
+        ->assertSee(__('ui.app_release_notification_message', ['version' => $latestVersion]))
+        ->assertDontSee(__('ui.app_release_notification_message', ['version' => $olderVersion]))
+        ->assertSee('>1</span>', false);
+
+    $menu->call('pollNotifications')->assertDispatched('notification-arrived');
+    $event = collect($menu->effects['dispatches'])->firstWhere('name', 'notification-arrived');
+    expect(array_column($event['params']['notifications'], 'title'))
+        ->toBe([__('ui.app_release_notification_title')])
+        ->and($user->notifications()->where('data->type', 'app_release')->count())->toBe(2);
 });
 
 it('loads the latest notifications when the global menu is opened', function () {

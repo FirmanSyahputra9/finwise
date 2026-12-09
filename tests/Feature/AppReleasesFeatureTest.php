@@ -10,12 +10,12 @@ use Livewire\Livewire;
 it('loads versioned release notes from the active locale log', function () {
     $releases = app(ReleaseLogRepository::class)->all();
 
-    expect($releases)->toHaveCount(5)
-        ->and($releases[0]['version'])->toBe('1.0.4')
-        ->and($releases[0]['title'])->toBe('Peningkatan Kuis')
-        ->and($releases[0]['new'])->not->toBeEmpty()
-        ->and($releases[0]['changed'])->not->toBeEmpty()
-        ->and($releases[0]['removed'])->not->toBeEmpty();
+    expect($releases)->not->toBeEmpty()
+        ->and($releases[0]['version'])->toBe('1.0.5.0')
+        ->and($releases[0]['title'])->toBe('Room Quiz Privat dan Berbagi')
+        ->and($releases[0]['new'])->toHaveCount(5)
+        ->and($releases[0]['changed'])->toHaveCount(5)
+        ->and(collect($releases)->contains(fn (array $release): bool => $release['removed'] !== []))->toBeTrue();
 
     Livewire::actingAs(User::factory()->create())
         ->test(AppUpdates::class)
@@ -35,18 +35,18 @@ it('shows release notes in the selected language', function () {
 
     app()->setLocale('en');
     $englishReleases = $repository->all();
-    expect($englishReleases)->toHaveCount(5)
-        ->and($englishReleases[0]['title'])->toBe('Quiz Improvements')
-        ->and($englishReleases[0]['new'][0])->toContain('Create categorized quizzes');
+    expect($englishReleases)->not->toBeEmpty()
+        ->and($englishReleases[0]['title'])->toBe('Private Quiz Rooms and Sharing')
+        ->and($englishReleases[0]['new'][0])->toContain('private quiz rooms');
 
     app()->setLocale('ja');
     $japaneseReleases = $repository->all();
-    expect($japaneseReleases)->toHaveCount(5)
-        ->and($japaneseReleases[0]['title'])->toBe('クイズの改善')
-        ->and($japaneseReleases[0]['new'][0])->toContain('カテゴリー別クイズ');
+    expect($japaneseReleases)->not->toBeEmpty()
+        ->and($japaneseReleases[0]['title'])->toBe('プライベートクイズルームと共有')
+        ->and($japaneseReleases[0]['title'])->not->toBe($englishReleases[0]['title']);
 
     app()->setLocale('fr');
-    expect($repository->all()[0]['title'])->toBe('Peningkatan Kuis');
+    expect($repository->all()[0]['title'])->toBe('Room Quiz Privat dan Berbagi');
 
     app()->setLocale('id');
 });
@@ -87,13 +87,14 @@ it('opens a logged release from an existing release notification', function () {
 
 it('opens the latest release log notification from the global menu', function () {
     $user = User::factory()->create();
+    $latestVersion = app(ReleaseLogRepository::class)->all()[0]['version'];
     $this->actingAs($user);
     Livewire::test(NotificationsMenu::class);
     $notification = $user->notifications()->where('data->type', 'app_release')->firstOrFail();
 
     Livewire::test(NotificationsMenu::class)
         ->call('openAppRelease', $notification->id)
-        ->assertRedirect(route('updates', ['release' => '1.0.4']));
+        ->assertRedirect(route('updates', ['release' => $latestVersion]));
 
     expect($notification->fresh()->read_at)->not->toBeNull();
 });

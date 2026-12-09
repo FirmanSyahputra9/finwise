@@ -1,5 +1,22 @@
 # finWise Release Log
 
+## [1.0.5.0] - 2026-12-10
+### Private Quiz Rooms and Sharing
+
+#### New features
+- Create private quiz rooms from any quiz you can access, including quizzes owned by other users. Each room has its own UUID invite link.
+- Set the room name, welcome message, start and end times, leaderboard visibility, and result access without changing the original quiz.
+- Invite participants to a waiting room with the schedule, status, room creator, and participant list before the quiz begins.
+- Complete the quiz once per room. Room attempts stay separate from normal quiz attempts and other rooms, with a dedicated room leaderboard.
+- Share your account ID or a room invitation through your device's share sheet. Room invites include the name, full link, and UUID.
+
+#### Changed
+- Manage created and joined rooms in separate paginated lists. Expired and completed rooms remain available through View all.
+- Control who can view the leaderboard and participant results. The server enforces access, and participant, leaderboard, and result lists are paginated.
+- Reset an individual participant's room attempt from room management without affecting their normal quiz attempts or other rooms.
+- Notifications show only the latest app update; other notification types remain available as usual.
+- Account IDs are shown in the users table of the admin SQLite browser.
+
 ## [1.0.4.1] - 2026-12-09
 ### Loader, Quiz, and PWA Improvements
 

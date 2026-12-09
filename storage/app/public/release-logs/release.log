@@ -1,5 +1,22 @@
 # finWise Release Log
 
+## [1.0.5.0] - 2026-12-10
+### Room Quiz Privat dan Berbagi
+
+#### Fitur Baru
+- Buat Private Quiz Room dari kuis yang dapat kamu akses, termasuk kuis milik pengguna lain. Setiap room memiliki link undangan UUID tersendiri.
+- Atur nama, pesan sambutan, waktu mulai, waktu berakhir, serta izin leaderboard dan catatan hasil tanpa mengubah isi kuis aslinya.
+- Ajak peserta masuk ke waiting room untuk melihat informasi jadwal, status, pembuat room, dan peserta sebelum kuis dimulai.
+- Kerjakan kuis satu kali dalam setiap room. Hasil room terisolasi dari pengerjaan normal dan room lain, dengan leaderboard khusus room.
+- Bagikan ID akun atau undangan room melalui menu berbagi perangkat; undangan menyertakan nama room, link lengkap, dan UUID.
+
+#### Diperbarui
+- Kelola room yang dibuat dan diikuti dari dua daftar terpisah dengan pagination. Room kedaluwarsa atau yang sudah diselesaikan tetap tersedia lewat Lihat semua.
+- Atur siapa yang dapat melihat leaderboard dan catatan hasil. Akses diperiksa di server dan daftar peserta, leaderboard, serta hasil memakai pagination.
+- Reset pengerjaan peserta tertentu dari menu pengelolaan room; pengerjaan kuis normal dan room lain tetap tersimpan.
+- Notifikasi hanya menampilkan pembaruan aplikasi terbaru, sementara notifikasi lain tetap muncul seperti biasa.
+- ID akun ditampilkan di tabel pengguna pada Penjelajah SQLite admin.
+
 ## [1.0.4.1] - 2026-12-09
 ### Peningkatan Loader, Kuis, dan PWA
 

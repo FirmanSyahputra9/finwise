@@ -44,6 +44,12 @@ class Quiz extends Model
         return $this->hasMany(QuizAttempt::class);
     }
 
+    /** @return HasMany<QuizRoom, $this> */
+    public function rooms(): HasMany
+    {
+        return $this->hasMany(QuizRoom::class);
+    }
+
     public function selectedQuestionCount(): int
     {
         if (! ($this->settings['categorized'] ?? false)) {

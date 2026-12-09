@@ -68,8 +68,29 @@
 
                     <div class="text-center">
                         <p class="text-xl font-bold capitalize text-dark">{{ $user->name }}</p>
-                        <p class="text-[13px] font-semibold text-ink">{{ __('ui.account_id') }}:
-                            {{ $user->profileId() }}</p>
+                        <div x-data="{ async shareAccount() {
+                            const text = @js(__('ui.profile_share_text', ['name' => $user->name, 'id' => $user->profileId()]));
+                            const url = @js(url('/'));
+                            const message = `${text}\n${url}`;
+                            try {
+                                if (navigator.share) {
+                                    await navigator.share({ title: @js(__('ui.profile_share_title')), text: message });
+                                    return;
+                                }
+                                await navigator.clipboard.writeText(message);
+                                window.finwiseToast?.show(@js(__('ui.profile_share_copied')), 'success');
+                            } catch (error) {
+                                if (error?.name === 'AbortError') return;
+                                window.finwiseToast?.show(@js(__('ui.profile_share_error')), 'error');
+                            }
+                        } }" class="mt-1 flex flex-wrap items-center justify-center gap-2">
+                            <p class="text-[13px] font-semibold text-ink">{{ __('ui.account_id') }}:
+                                {{ $user->profileId() }}</p>
+                            <button type="button" x-on:click="shareAccount()" aria-label="{{ __('ui.profile_share_account') }}"
+                                title="{{ __('ui.profile_share_account') }}" class="button-icon bg-main size-9 shadow-sm transition hover:-translate-y-0.5  hover:shadow-md active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nav">
+                                <x-icon name="share" class="size-4" />
+                            </button>
+                        </div>
                         <button type="button" data-profile-install
                             class="button-secondary bg-main text-on-main rounded-lg p-2 mt-4">{{ __('ui.install_app') }}</button>
                     </div>

@@ -4,6 +4,8 @@ namespace App\Livewire;
 
 use App\Models\Quiz as QuizModel;
 use App\Models\QuizAttempt;
+use App\Models\QuizRoom;
+use App\Models\QuizRoomMember;
 use App\Models\QuizTeam;
 use App\Support\QuizTextImporter;
 use App\Support\QuizTextParser;
@@ -11,9 +13,11 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
 
@@ -31,6 +35,14 @@ class Quiz extends Component
     public bool $questionNumberNavigation = false;
 
     public string $quizSearch = '';
+
+    public string $roomInput = '';
+
+    #[Url(as: 'room')]
+    public ?string $roomToken = null;
+
+    #[Url(as: 'start')]
+    public bool $startFromRoom = false;
 
     public bool $showingAllQuizzes = false;
 
@@ -97,6 +109,19 @@ class Quiz extends Component
         return null;
     }
 
+    public function joinRoom(): mixed
+    {
+        $value = trim($this->roomInput);
+        if (filter_var($value, FILTER_VALIDATE_URL)) {
+            $value = basename((string) parse_url($value, PHP_URL_PATH));
+        }
+        $this->validate(['roomInput' => ['required', 'string', 'max:255']]);
+        abort_unless(Str::isUuid($value), 422);
+        $room = QuizRoom::query()->where('uuid', $value)->firstOrFail();
+
+        return redirect()->route('quiz.room.show', $room->uuid);
+    }
+
     public function closeActiveTeamModal(): void
     {
         $this->showActiveTeamModal = false;
@@ -118,7 +143,7 @@ class Quiz extends Component
 
     public function toggleImportPanel(string $panel): void
     {
-        abort_unless(in_array($panel, ['text', 'manual'], true), 404);
+        abort_unless(in_array($panel, ['text', 'manual', 'room'], true), 404);
 
         $this->activeImportPanel = $this->activeImportPanel === $panel ? '' : $panel;
     }
@@ -151,6 +176,12 @@ class Quiz extends Component
 
     #[Locked]
     public ?int $pendingQuizId = null;
+
+    #[Locked]
+    public ?int $pendingRoomId = null;
+
+    #[Locked]
+    public ?int $activeRoomId = null;
 
     #[Locked]
     public int $activeQuestionIndex = 0;
@@ -254,6 +285,15 @@ class Quiz extends Component
 
     public function mount(): void
     {
+        if ($this->roomToken !== null && $this->startFromRoom) {
+            $room = QuizRoom::query()->where('uuid', $this->roomToken)->firstOrFail();
+            abort_unless($room->members()->whereKey(Auth::id())->exists(), 403);
+            $this->startFromRoom = false;
+            $this->startQuiz((int) $room->quiz_id);
+
+            return;
+        }
+
         $progress = session()->get($this->soloQuizProgressKey());
         if (! is_array($progress) || ! is_int($progress['activeQuizId'] ?? null)) {
             return;
@@ -275,6 +315,20 @@ class Quiz extends Component
                 ->whereIn('status', ['in_progress', 'completed'])
                 ->first();
             if (! $attempt) {
+                session()->forget($this->soloQuizProgressKey());
+
+                return;
+            }
+            $this->activeRoomId = $attempt->quiz_room_id;
+            if ($this->activeRoomId !== null) {
+                $room = QuizRoom::query()->whereKey($this->activeRoomId)->firstOrFail();
+                if ($this->roomToken !== $room->uuid) {
+                    session()->forget($this->soloQuizProgressKey());
+
+                    return;
+                }
+                abort_unless($room->members()->whereKey(Auth::id())->exists(), 403);
+            } elseif ($this->roomToken !== null) {
                 session()->forget($this->soloQuizProgressKey());
 
                 return;
@@ -314,6 +368,7 @@ class Quiz extends Component
             'attemptSettings', 'lastAnswerCorrect',
             'questionNavigationState',
             'questionNavigationDoubts',
+            'activeRoomId',
         ];
     }
 
@@ -1052,6 +1107,7 @@ class Quiz extends Component
             ->whereKey($id)
             ->where('quiz_id', $this->historyQuizId)
             ->where('user_id', Auth::id())
+            ->whereNull('quiz_room_id')
             ->where('status', 'completed')
             ->firstOrFail();
         $this->historyAttemptId = $id;
@@ -1071,8 +1127,17 @@ class Quiz extends Component
 
     public function startQuiz(int $id): void
     {
-        QuizModel::query()->findOrFail($id);
+        $quiz = QuizModel::query()->findOrFail($id);
         abort_if(Auth::id() === null || $this->activeQuizId !== null, 403);
+        $this->pendingRoomId = null;
+        if ($this->roomToken !== null) {
+            $room = QuizRoom::query()->where('uuid', $this->roomToken)->firstOrFail();
+            abort_unless((int) $room->quiz_id === $id && $room->members()->whereKey(Auth::id())->exists(), 403);
+            abort_if(QuizAttempt::query()->where('quiz_room_id', $room->id)->where('user_id', Auth::id())->where('status', 'completed')->exists(), 409, __('ui.quiz_room_already_completed'));
+            abort_if($room->status() === 'upcoming', 403);
+            abort_if($room->status() === 'ended', 410, __('ui.quiz_room_ended'));
+            $this->pendingRoomId = $room->id;
+        }
         $this->pendingQuizId = $id;
         $this->showingRanking = false;
         $this->rankingQuizId = null;
@@ -1093,12 +1158,15 @@ class Quiz extends Component
         $quiz = QuizModel::query()->findOrFail($this->pendingQuizId);
         $userId = Auth::id();
         abort_if($userId === null, 403);
-        DB::table('quiz_participants')->insertOrIgnore([
-            'quiz_id' => $quiz->id,
-            'user_id' => $userId,
-            'created_at' => now(),
-        ]);
+        $room = null;
+        if ($this->pendingRoomId !== null) {
+            $room = QuizRoom::query()->whereKey($this->pendingRoomId)->where('quiz_id', $quiz->id)->firstOrFail();
+            abort_unless($room->members()->whereKey($userId)->exists(), 403);
+            abort_if(QuizAttempt::query()->where('quiz_room_id', $room->id)->where('user_id', $userId)->where('status', 'completed')->exists(), 409, __('ui.quiz_room_already_completed'));
+            abort_unless($room->status() === 'active', 410, __('ui.quiz_room_ended'));
+        }
         $this->activeQuizId = $quiz->id;
+        $this->activeRoomId = $room?->id;
         $this->activeQuestionIndex = 0;
         $this->score = 0;
         $this->questionNavigationState = [];
@@ -1131,9 +1199,43 @@ class Quiz extends Component
         $this->historyAttemptId = null;
         $this->revealedCorrectAnswers = [];
         $this->revealedExplanation = '';
-        if ($this->categorizedAttempt) {
-            $this->startCategorizedAttempt($quiz, (int) $userId);
-        }
+        DB::transaction(function () use ($quiz, $userId): void {
+            DB::table('quiz_participants')->insertOrIgnore([
+                'quiz_id' => $quiz->id,
+                'user_id' => $userId,
+                'created_at' => now(),
+            ]);
+            if ($this->categorizedAttempt) {
+                $this->startCategorizedAttempt($quiz, (int) $userId);
+
+                return;
+            }
+            $attempt = QuizAttempt::query()->create([
+                'quiz_id' => $quiz->id,
+                'quiz_room_id' => $this->activeRoomId,
+                'user_id' => $userId,
+                'score' => 0,
+                'total_questions' => count($quiz->questions),
+                'status' => 'in_progress',
+                'result_snapshot' => [
+                    'version' => 1,
+                    'quiz_title' => $quiz->title,
+                    'questions' => array_map(static function (array $question): array {
+                        $answers = $question['answers'] ?? (isset($question['answer']) ? [$question['answer']] : []);
+
+                        return [
+                            'prompt' => (string) ($question['prompt'] ?? ''),
+                            'choices' => array_map(static fn (string|int $id, mixed $text): array => ['id' => (string) $id, 'label' => (string) $id, 'text' => (string) $text], array_keys($question['choices'] ?? []), array_values($question['choices'] ?? [])),
+                            'selected_answers' => [],
+                            'correct_answers' => array_values(array_map('strval', $answers)),
+                            'explanation' => (string) ($question['explanation'] ?? ''),
+                            'is_correct' => false,
+                        ];
+                    }, $quiz->questions ?? []),
+                ],
+            ]);
+            $this->activeAttemptId = $attempt->id;
+        });
 
         $this->dispatch('quiz-game-started');
     }
@@ -1144,7 +1246,7 @@ class Quiz extends Component
 
         $quiz = QuizModel::query()->findOrFail($this->activeQuizId);
         abort_unless($this->quizStartedAt !== null, 403);
-        abort_unless($this->quizDurationMinutes !== null && now()->timestamp >= $this->quizStartedAt + ($this->quizDurationMinutes * 60), 403);
+        abort_unless($this->quizHasExpired(), 403);
 
         if ($this->categorizedAttempt) {
             if (! ($this->attemptSettings['immediate_correction'] ?? false) && ! $this->answerChecked) {
@@ -1191,6 +1293,7 @@ class Quiz extends Component
         if ($this->lastAnswerCorrect) {
             $this->score++;
         }
+        $this->storeLegacyAttemptSelection($this->activeQuestionIndex, $selected, $this->lastAnswerCorrect);
 
         $this->answerChecked = true;
         $this->storeLegacyQuestionNavigationState($this->activeQuestionIndex);
@@ -1311,7 +1414,17 @@ class Quiz extends Component
         if ($this->activeAttemptId !== null) {
             QuizAttempt::query()->whereKey($this->activeAttemptId)->where('user_id', Auth::id())->where('status', 'in_progress')->update(['status' => 'abandoned']);
         }
+        if ($this->activeRoomId !== null) {
+            $room = QuizRoom::query()->find($this->activeRoomId);
+            if ($room) {
+                $this->redirectRoute('quiz.room.show', ['uuid' => $room->uuid], navigate: true);
+
+                return;
+            }
+        }
         $this->pendingQuizId = null;
+        $this->pendingRoomId = null;
+        $this->activeRoomId = null;
         $this->showingGlobalRanking = false;
         $this->activeQuizId = null;
         $this->quizStartedAt = null;
@@ -1351,9 +1464,15 @@ class Quiz extends Component
 
     private function quizHasExpired(): bool
     {
-        return $this->quizStartedAt !== null
+        $quizExpired = $this->quizStartedAt !== null
             && $this->quizDurationMinutes !== null
             && now()->timestamp >= $this->quizStartedAt + ($this->quizDurationMinutes * 60);
+        if ($this->activeRoomId === null) {
+            return $quizExpired;
+        }
+        $room = QuizRoom::query()->whereKey($this->activeRoomId)->firstOrFail();
+
+        return $quizExpired || now()->greaterThanOrEqualTo($room->ends_at);
     }
 
     private function startCategorizedAttempt(QuizModel $quiz, int $userId): void
@@ -1422,10 +1541,12 @@ class Quiz extends Component
         ];
         $attempt = QuizAttempt::query()->create([
             'quiz_id' => $quiz->id,
+            'quiz_room_id' => $this->activeRoomId,
             'user_id' => $userId,
             'score' => 0,
             'total_questions' => count($attemptQuestions),
             'status' => 'in_progress',
+            'duration_seconds' => null,
             'score_points' => 0,
             'max_score_points' => 0,
             'result_snapshot' => $snapshot,
@@ -1585,6 +1706,14 @@ class Quiz extends Component
 
     private function completeCategorizedAttempt(): void
     {
+        DB::transaction(function (): void {
+            $this->lockRoomAttemptCompletion();
+            $this->persistCategorizedAttempt();
+        });
+    }
+
+    private function persistCategorizedAttempt(): void
+    {
         $attempt = QuizAttempt::query()->whereKey($this->activeAttemptId)->where('user_id', Auth::id())->where('status', 'in_progress')->firstOrFail();
         $snapshot = $attempt->result_snapshot ?? [];
         $categoryTotals = [];
@@ -1618,6 +1747,7 @@ class Quiz extends Component
         $attempt->score = $score;
         $attempt->total_questions = count($snapshot['questions']);
         $attempt->status = 'completed';
+        $attempt->duration_seconds = $this->elapsedForAttempt();
         $attempt->score_points = (float) $this->hundredthsToPoints($scorePoints);
         $attempt->max_score_points = (float) $this->hundredthsToPoints($maxPoints);
         $attempt->result_snapshot = $snapshot;
@@ -1677,17 +1807,86 @@ class Quiz extends Component
     {
         $userId = Auth::id();
         abort_if($userId === null, 403);
-        QuizAttempt::query()->create([
-            'quiz_id' => $quiz->id,
-            'user_id' => $userId,
-            'score' => $this->score,
-            'total_questions' => count($quiz->questions),
-        ]);
+        DB::transaction(function () use ($quiz, $userId): void {
+            $attempt = $this->activeAttemptId === null ? null : QuizAttempt::query()->whereKey($this->activeAttemptId)
+                ->where('user_id', $userId)->where('quiz_id', $quiz->id)->where('status', 'in_progress')->first();
+            abort_unless($this->activeRoomId === null || $this->activeAttemptId === null || $attempt !== null, 409);
+            $this->lockRoomAttemptCompletion();
+            $values = [
+                'quiz_id' => $quiz->id,
+                'quiz_room_id' => $this->activeRoomId,
+                'user_id' => $userId,
+                'score' => $this->score,
+                'total_questions' => count($quiz->questions),
+                'status' => 'completed',
+                'duration_seconds' => $this->elapsedForAttempt(),
+            ];
+            if ($attempt) {
+                $attempt->update($values);
+            } else {
+                QuizAttempt::query()->create($values);
+            }
+        });
+    }
+
+    private function lockRoomAttemptCompletion(): void
+    {
+        if ($this->activeRoomId === null) {
+            return;
+        }
+        QuizRoomMember::query()->where('quiz_room_id', $this->activeRoomId)->where('user_id', Auth::id())->lockForUpdate()->firstOrFail();
+        $completed = QuizAttempt::query()->where('quiz_room_id', $this->activeRoomId)->where('user_id', Auth::id())
+            ->where('status', 'completed')
+            ->when($this->activeAttemptId !== null, fn ($query) => $query->where('id', '!=', $this->activeAttemptId))
+            ->exists();
+        abort_unless(! $completed, 409, __('ui.quiz_room_already_completed'));
+    }
+
+    /** @param list<string> $selected */
+    private function storeLegacyAttemptSelection(int $questionIndex, array $selected, bool $isCorrect): void
+    {
+        if ($this->activeAttemptId === null) {
+            return;
+        }
+        $attempt = QuizAttempt::query()->whereKey($this->activeAttemptId)->where('user_id', Auth::id())->where('status', 'in_progress')->firstOrFail();
+        $snapshot = $attempt->result_snapshot ?? [];
+        abort_unless(isset($snapshot['questions'][$questionIndex]), 404);
+        $snapshot['questions'][$questionIndex]['selected_answers'] = $selected;
+        $snapshot['questions'][$questionIndex]['is_correct'] = $isCorrect;
+        $attempt->result_snapshot = $snapshot;
+        $attempt->save();
+    }
+
+    /** @return int<0, max> */
+    private function elapsedForAttempt(): int
+    {
+        if ($this->quizStartedAt === null) {
+            return 0;
+        }
+        $elapsed = max(0, (int) now()->timestamp - $this->quizStartedAt);
+        if ($this->quizDurationMinutes !== null) {
+            $elapsed = min($elapsed, $this->quizDurationMinutes * 60);
+        }
+        if ($this->activeRoomId !== null) {
+            $room = QuizRoom::query()->whereKey($this->activeRoomId)->firstOrFail();
+            $elapsed = min($elapsed, max(0, $room->ends_at->getTimestamp() - $this->quizStartedAt));
+        }
+
+        return max(0, $elapsed);
     }
 
     public function render(): View
     {
         $userId = (int) Auth::id();
+        $unfinishedActiveRoomCount = 0;
+        if (! $this->activeQuizId && ! $this->showingGlobalRanking && ! $this->showingHistory && ! $this->showingAllQuizzes && ! $this->editingId && ! $this->advancedQuizImport && ! $this->pastingText) {
+            $unfinishedActiveRoomCount = QuizRoom::query()
+                ->whereHas('members', fn ($query) => $query->where('users.id', $userId))
+                ->where('starts_at', '<=', now())
+                ->where('ends_at', '>', now())
+                ->whereDoesntHave('attempts', fn ($query) => $query->where('user_id', $userId)->where('status', 'completed'))
+                ->count();
+        }
         $activeTeam = ! $this->activeQuizId && ! $this->showingGlobalRanking ? $this->activeTeamFor($userId) : null;
         $pendingTeamInvitationCount = QuizTeam::query()->whereNotNull('invitee_ids')->get(['invitee_ids'])
             ->filter(fn (QuizTeam $team): bool => in_array($userId, array_map('intval', $team->invitee_ids ?? []), true))
@@ -1787,10 +1986,10 @@ class Quiz extends Component
         $pendingQuestionCount = $pendingQuiz ? $this->selectedQuestionCount($pendingQuiz) : 0;
         $historyQuiz = $this->showingHistory && $this->historyQuizId ? QuizModel::query()->findOrFail($this->historyQuizId) : null;
         $historyAttempts = $this->showingHistory && $historyQuiz
-            ? QuizAttempt::query()->where('quiz_id', $historyQuiz->id)->where('user_id', Auth::id())->where('status', 'completed')->latest()->get()
+            ? QuizAttempt::query()->where('quiz_id', $historyQuiz->id)->where('user_id', Auth::id())->whereNull('quiz_room_id')->where('status', 'completed')->latest()->get()
             : collect();
         $historyAttempt = $this->historyAttemptId !== null
-            ? QuizAttempt::query()->whereKey($this->historyAttemptId)->where('quiz_id', $this->historyQuizId)->where('user_id', Auth::id())->where('status', 'completed')->firstOrFail()
+            ? QuizAttempt::query()->whereKey($this->historyAttemptId)->where('quiz_id', $this->historyQuizId)->where('user_id', Auth::id())->whereNull('quiz_room_id')->where('status', 'completed')->firstOrFail()
             : null;
         $quizLeaderboard = collect();
         $playerRank = null;
@@ -1800,6 +1999,7 @@ class Quiz extends Component
             $quizLeaderboard = DB::table('quiz_attempts')
                 ->join('users', 'users.id', '=', 'quiz_attempts.user_id')
                 ->where('quiz_attempts.quiz_id', $rankingQuiz->id)
+                ->whereNull('quiz_attempts.quiz_room_id')
                 ->where('quiz_attempts.status', 'completed')
                 ->select('users.id as user_id', 'users.name')
                 ->selectRaw('MAX(quiz_attempts.score) as best_score')
@@ -1816,6 +2016,7 @@ class Quiz extends Component
             $attempts = DB::table('quiz_attempts')
                 ->join('quizzes', 'quizzes.id', '=', 'quiz_attempts.quiz_id')
                 ->join('users', 'users.id', '=', 'quiz_attempts.user_id')
+                ->whereNull('quiz_attempts.quiz_room_id')
                 ->where('quiz_attempts.status', 'completed')
                 ->select('quiz_attempts.user_id', 'quiz_attempts.quiz_id', 'quiz_attempts.score', 'quiz_attempts.total_questions', 'users.name')
                 ->get();
@@ -1871,7 +2072,7 @@ class Quiz extends Component
             $globalPlayerRank = $globalLeaderboard->search(fn (object $player): bool => (int) $player->user_id === (int) Auth::id());
         }
 
-        return view('livewire.quiz', compact('ownQuizzes', 'searchResults', 'popularQuizzes', 'allQuizzes', 'playingQuiz', 'playingQuestion', 'attemptQuestionCount', 'questionNavigationEnabled', 'questionNavigationAnswered', 'questionNavigationDoubtful', 'pendingQuiz', 'pendingQuestionCount', 'historyQuiz', 'historyAttempts', 'historyAttempt', 'rankingQuiz', 'quizLeaderboard', 'playerRank', 'globalLeaderboard', 'globalPlayerRank', 'pendingTeamInvitationCount', 'activeTeam'));
+        return view('livewire.quiz', compact('ownQuizzes', 'searchResults', 'popularQuizzes', 'allQuizzes', 'playingQuiz', 'playingQuestion', 'attemptQuestionCount', 'questionNavigationEnabled', 'questionNavigationAnswered', 'questionNavigationDoubtful', 'pendingQuiz', 'pendingQuestionCount', 'historyQuiz', 'historyAttempts', 'historyAttempt', 'rankingQuiz', 'quizLeaderboard', 'playerRank', 'globalLeaderboard', 'globalPlayerRank', 'pendingTeamInvitationCount', 'activeTeam', 'unfinishedActiveRoomCount'));
     }
 
     private function selectedQuestionCount(QuizModel $quiz): int

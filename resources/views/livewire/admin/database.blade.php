@@ -53,7 +53,8 @@
                     <table class="w-full min-w-max text-left text-xs">
                         <thead class="bg-light text-dark/70"><tr>
                             @foreach ($visibleColumns as $column)
-                                <th class="whitespace-nowrap px-3 py-2 font-semibold">{{ $column['name'] }}</th>
+                                <th class="whitespace-nowrap px-3 py-2 font-semibold {{ $selectedTable === 'users' && $column['name'] === 'id' ? 'sticky left-0 z-10 bg-light' : '' }}">{{ $selectedTable === 'users' && $column['name'] === 'id' ? 'ID' : $column['name'] }}</th>
+                                @if ($selectedTable === 'users' && $column['name'] === 'id')<th class="whitespace-nowrap px-3 py-2 font-semibold">{{ __('ui.admin_db_account_id') }}</th>@endif
                             @endforeach
                             @if ($primaryKey)<th class="sticky right-0 bg-light px-3 py-2">{{ __('ui.admin_db_actions') }}</th>@endif
                         </tr></thead>
@@ -62,7 +63,8 @@
                                 <tr wire:key="db-row-{{ $selectedTable }}-{{ $loop->index }}">
                                     @foreach ($visibleColumns as $column)
                                         @php($columnName = $column['name'])
-                                        <td class="max-w-48 truncate whitespace-nowrap px-3 py-2" title="{{ $displayValues[spl_object_id($row)][$columnName] ?? '' }}">{{ $displayValues[spl_object_id($row)][$columnName] ?? '' }}</td>
+                                        <td @if ($selectedTable === 'users' && $columnName === 'id') data-user-id="{{ $row->id }}" @endif class="max-w-48 truncate whitespace-nowrap px-3 py-2 {{ $selectedTable === 'users' && $columnName === 'id' ? 'sticky left-0 z-10 bg-white font-semibold' : '' }}" title="{{ $displayValues[spl_object_id($row)][$columnName] ?? '' }}">{{ $displayValues[spl_object_id($row)][$columnName] ?? '' }}</td>
+                                        @if ($selectedTable === 'users' && $columnName === 'id')<td data-user-account-id="{{ $accountIds[(int) $row->id] ?? 'N/A' }}" class="whitespace-nowrap px-3 py-2"><p class="text-[13px] font-semibold text-ink">{{ __('ui.admin_db_account_id') }}: {{ $accountIds[(int) $row->id] ?? 'N/A' }}</p></td>@endif
                                     @endforeach
                                     @if ($primaryKey)
                                         <td class="sticky right-0 whitespace-nowrap bg-white px-2 py-2">

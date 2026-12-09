@@ -4,6 +4,7 @@ namespace App\Livewire;
 
 use App\Models\AppRelease;
 use App\Models\ChatConnection;
+use App\Models\DatabaseNotification as AppDatabaseNotification;
 use App\Models\QuizTeam;
 use App\Models\QuizTeamSession;
 use App\Models\User;
@@ -11,8 +12,11 @@ use App\Notifications\ChatActivityNotification;
 use App\Notifications\QuizTeamNotification;
 use App\Notifications\ReleaseLogNotification;
 use App\Support\ReleaseLogRepository;
+use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Notifications\DatabaseNotification;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -30,6 +34,9 @@ class NotificationsMenu extends Component
     #[Locked]
     public ?int $currentTeamGameSessionId = null;
 
+    #[Locked]
+    public ?string $latestReleaseVersion = null;
+
     public function mount(ReleaseLogRepository $releaseLog): void
     {
         if (request()->routeIs('quiz.team-games.show')) {
@@ -39,6 +46,7 @@ class NotificationsMenu extends Component
 
         $user = auth()->user();
         $latestRelease = $releaseLog->all()[0] ?? null;
+        $this->latestReleaseVersion = $latestRelease === null ? null : $latestRelease['version'];
         $releaseNotification = null;
 
         if ($latestRelease !== null) {
@@ -59,13 +67,13 @@ class NotificationsMenu extends Component
         $ringKey = 'release-notification-rung.'.$user->getKey();
         $shouldRingRelease = $releaseNotification !== null
             && $releaseNotification->read_at === null
-            && session()->get($ringKey) !== ($latestRelease['version'] ?? null);
+            && session()->get($ringKey) !== $this->latestReleaseVersion;
 
         if ($shouldRingRelease) {
             $releaseNotification->forceFill(['created_at' => now()])->save();
         }
 
-        $latestNotificationIds = $user->notifications()->latest()->limit(8)->pluck('id')->all();
+        $latestNotificationIds = $this->notificationsForMenu($releaseNotification)->pluck('id')->all();
 
         if ($shouldRingRelease) {
             $this->seenNotificationIds = array_values(array_diff($latestNotificationIds, [$releaseNotification->id]));
@@ -79,7 +87,8 @@ class NotificationsMenu extends Component
 
     public function pollNotifications(): void
     {
-        $latestNotificationIds = auth()->user()->notifications()->latest()->limit(8)->pluck('id')->all();
+        $releaseNotification = $this->latestReleaseNotification();
+        $latestNotificationIds = $this->notificationsForMenu($releaseNotification)->pluck('id')->all();
         $newNotificationIds = array_values(array_diff($latestNotificationIds, $this->seenNotificationIds));
         $this->seenNotificationIds = $latestNotificationIds;
 
@@ -94,7 +103,7 @@ class NotificationsMenu extends Component
         $userId = (int) Auth::id();
         $session = QuizTeamSession::query()->where('status', 'active')->latest('id')->get()
             ->first(fn (QuizTeamSession $candidate): bool => collect($candidate->roster_snapshot)
-                ->contains(fn (array $member): bool => (int) ($member['id'] ?? 0) === $userId));
+                ->contains(fn (array $member): bool => (int) $member['id'] === $userId));
 
         if ($session && $this->currentTeamGameSessionId !== (int) $session->id) {
             $this->redirectRoute('quiz.team-games.show', ['session' => $session->id], navigate: true);
@@ -273,15 +282,16 @@ class NotificationsMenu extends Component
         return auth()->user()->notifications()->whereKey($id)->first();
     }
 
-    public function render()
+    public function render(): View
     {
-        $notifications = auth()->user()->notifications()->latest()->limit(8)->get();
+        $releaseNotification = $this->latestReleaseNotification();
+        $notifications = $this->notificationsForMenu($releaseNotification);
         $this->prepareLegacyChatConnectionNotifications($notifications);
         $timezone = config('app.display_timezone', 'Asia/Jakarta');
 
         foreach ($notifications as $notification) {
-            $localCreatedAt = $notification->created_at
-                ->copy()
+            $localCreatedAt = new Carbon((string) $notification->created_at);
+            $localCreatedAt
                 ->timezone($timezone)
                 ->locale(app()->getLocale());
 
@@ -320,12 +330,50 @@ class NotificationsMenu extends Component
         }
 
         return view('livewire.notifications-menu', [
-            'unreadCount' => auth()->user()->unreadNotifications()->count(),
+            'unreadCount' => $this->nonReleaseNotificationsQuery()->whereNull('read_at')->count()
+                + (int) ($releaseNotification !== null && $releaseNotification->read_at === null),
             'notifications' => $notifications,
         ]);
     }
 
-    /** @param Collection<int, DatabaseNotification> $notifications */
+    /** @return MorphMany<AppDatabaseNotification, User> */
+    private function nonReleaseNotificationsQuery(): MorphMany
+    {
+        return auth()->user()->notifications()->where(fn ($query) => $query
+            ->whereNull('data->type')
+            ->orWhere('data->type', '!=', 'app_release'));
+    }
+
+    private function latestReleaseNotification(): ?AppDatabaseNotification
+    {
+        if ($this->latestReleaseVersion === null) {
+            return null;
+        }
+
+        return auth()->user()->notifications()
+            ->where('data->type', 'app_release')
+            ->where(fn ($query) => $query
+                ->where('data->release_version', $this->latestReleaseVersion)
+                ->orWhere('data->message_params->version', $this->latestReleaseVersion))
+            ->latest()
+            ->first();
+    }
+
+    /**
+     * @return Collection<int, AppDatabaseNotification>
+     */
+    private function notificationsForMenu(?AppDatabaseNotification $releaseNotification): Collection
+    {
+        $notifications = $this->nonReleaseNotificationsQuery()->latest()->limit(8)->get();
+
+        if ($releaseNotification !== null) {
+            $notifications->push($releaseNotification);
+        }
+
+        return $notifications->unique('id')->sortByDesc(fn (AppDatabaseNotification $notification) => $notification->created_at)->values();
+    }
+
+    /** @param Collection<int, AppDatabaseNotification> $notifications */
     private function prepareLegacyChatConnectionNotifications(Collection $notifications): void
     {
         foreach ($notifications as $notification) {

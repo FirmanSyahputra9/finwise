@@ -35,17 +35,25 @@
                 <article wire:key="notification-{{ $notification->id }}" class="rounded-xl p-3 {{ $notification->read_at ? 'bg-slate-50' : 'bg-light/70' }}">
                     @php($messageParams = $notification->data['message_params'] ?? [])
                     @if (isset($messageParams['type'])) @php($messageParams['type'] = __('ui.'.$messageParams['type'])) @endif
-                    <div class="flex items-start justify-between gap-2">
-                        <div>
+                    @if (($notification->data['type'] ?? null) === 'app_release')
+                        <div class="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 gap-y-1">
+                            <p class="text-sm font-semibold text-dark">{{ isset($notification->data['title_key']) ? __('ui.'.$notification->data['title_key']) : ($notification->data['title'] ?? __('ui.financial_activity')) }}</p>
+                            <div class="flex shrink-0 gap-2">
+                                <button type="button" wire:click="openAppRelease('{{ $notification->id }}')" wire:loading.attr="disabled" wire:target="openAppRelease" class="app-release-action rounded-lg px-2.5 py-1.5 text-xs font-semibold">{{ __('ui.app_release_open') }}</button>
+                                <button type="button" wire:click="delete('{{ $notification->id }}')" wire:loading.attr="disabled" wire:target="delete" aria-label="{{ __('ui.delete_notification') }}" class="text-sm text-red-500 disabled:opacity-50">&times;</button>
+                            </div>
+                            <p class="col-span-2 mt-0 text-xs leading-relaxed text-dark/75">{{ isset($notification->data['message_key']) ? __('ui.'.$notification->data['message_key'], $messageParams) : ($notification->data['message'] ?? '') }}</p>
+                            <p class="col-span-2 mt-0 text-[10px] text-dark/50"><time datetime="{{ $notification->created_at->toIso8601String() }}" title="{{ $notification->display_datetime }}">{{ $notification->display_time }}</time></p>
+                        </div>
+                    @else
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
                             <p class="text-sm font-semibold text-dark">{{ isset($notification->data['title_key']) ? __('ui.'.$notification->data['title_key']) : ($notification->data['title'] ?? __('ui.financial_activity')) }}</p>
                             <p class="mt-1 text-xs leading-relaxed text-dark/75">{{ isset($notification->data['message_key']) ? __('ui.'.$notification->data['message_key'], $messageParams) : ($notification->data['message'] ?? '') }}</p>
                             <p class="mt-1 text-[10px] text-dark/50"><time datetime="{{ $notification->created_at->toIso8601String() }}" title="{{ $notification->display_datetime }}">{{ $notification->display_time }}</time></p>
-                        </div>
-                        <div class="flex shrink-0 gap-2">
-                            @if (($notification->data['type'] ?? null) === 'app_release')
-                                <button type="button" wire:click="openAppRelease('{{ $notification->id }}')" wire:loading.attr="disabled" wire:target="openAppRelease" class="app-release-action rounded-lg px-2.5 py-1.5 text-xs font-semibold">{{ __('ui.app_release_open') }}</button>
-                                <button type="button" wire:click="delete('{{ $notification->id }}')" wire:loading.attr="disabled" wire:target="delete" aria-label="{{ __('ui.delete_notification') }}" class="text-sm text-red-500 disabled:opacity-50">&times;</button>
-                            @elseif (($notification->data['type'] ?? null) === 'quiz_team_invitation')
+                            </div>
+                            <div class="flex shrink-0 gap-2">
+                            @if (($notification->data['type'] ?? null) === 'quiz_team_invitation')
                                 @if (! $notification->read_at)
                                     <button type="button" wire:click="acceptTeamInvitation('{{ $notification->id }}')" wire:loading.attr="disabled" class="rounded-lg bg-nav px-2.5 py-1.5 text-xs font-semibold text-on-nav disabled:opacity-50">{{ __('ui.quiz_team_accept') }}</button>
                                     <button type="button" wire:click="declineTeamInvitation('{{ $notification->id }}')" wire:loading.attr="disabled" class="rounded-lg bg-light px-2.5 py-1.5 text-xs font-semibold text-dark disabled:opacity-50">{{ __('ui.quiz_team_decline') }}</button>
@@ -63,8 +71,9 @@
                             @else
                                 <button type="button" wire:click="delete('{{ $notification->id }}')" wire:loading.attr="disabled" wire:target="delete" aria-label="{{ __('ui.delete_notification') }}" class="text-sm text-red-500 disabled:opacity-50">&times;</button>
                             @endif
+                            </div>
                         </div>
-                    </div>
+                    @endif
                 </article>
             @empty
                 <p class="py-6 text-center text-sm text-dark/60">{{ __('ui.no_notifications') }}</p>

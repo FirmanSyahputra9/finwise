@@ -16,6 +16,7 @@ it('restricts the database manager to user id one', function () {
 
 it('lists SQLite tables and does not reveal credentials', function () {
     $admin = User::factory()->create(['id' => 1]);
+    $otherUser = User::factory()->create(['id' => 2]);
 
     Livewire::actingAs($admin)
         ->test(AdminDatabase::class)
@@ -23,6 +24,13 @@ it('lists SQLite tables and does not reveal credentials', function () {
         ->assertSee('users')
         ->assertDontSee('migrations')
         ->call('selectTable', 'users')
+        ->assertSee('ID')
+        ->assertSee(__('ui.admin_db_account_id').': '.$admin->profileId())
+        ->assertSeeHtml('data-user-account-id="'.$admin->profileId().'"')
+        ->assertSeeHtml('data-user-account-id="'.$otherUser->profileId().'"')
+        ->assertSeeHtml('data-user-id="1"')
+        ->assertSeeHtml('data-user-id="2"')
+        ->assertSee($otherUser->email)
         ->assertSee($admin->email)
         ->assertDontSeeHtml('wire:click="deleteRow(')
         ->assertDontSee('password')
@@ -51,6 +59,7 @@ it('browses and manages rows by their primary key', function () {
     $component = Livewire::actingAs($admin)
         ->test(AdminDatabase::class)
         ->call('selectTable', 'admin_db_test_rows')
+        ->assertDontSeeHtml('data-user-account-id=')
         ->assertSee('Saldo')
         ->call('editRow', '1')
         ->set('values.label', 'Saldo baru')
