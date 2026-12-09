@@ -104,6 +104,7 @@ class QuizTextParser
                 'same_choice_label' => $header['same_choice_label'],
                 'immediate_correction' => $header['immediate_correction'],
                 'final_correction' => $header['final_correction'],
+                'question_number_navigation' => $header['question_number_navigation'],
                 'categorized' => true,
             ],
             'categories' => $categories,
@@ -121,7 +122,7 @@ class QuizTextParser
             'title' => '', 'description' => '', 'duration_minutes' => 30,
             'randomize_questions' => false, 'randomize_choices' => false,
             'choice_label' => 'ABC', 'same_choice_label' => true, 'immediate_correction' => false,
-            'final_correction' => false, 'show' => null, 'points' => null,
+            'final_correction' => false, 'question_number_navigation' => false, 'show' => null, 'points' => null,
         ];
 
         foreach ($lines as $line) {
@@ -157,6 +158,9 @@ class QuizTextParser
                     break;
                 case 'koreksi akhir':
                     $header['final_correction'] = $this->parseBoolean($key, $value);
+                    break;
+                case 'navigasi nomor soal':
+                    $header['question_number_navigation'] = $this->parseBoolean($key, $value);
                     break;
                 case 'label pilihan':
                     $header['choice_label'] = $this->parseChoiceLabel('Label pilihan', $value);

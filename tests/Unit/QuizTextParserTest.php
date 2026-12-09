@@ -12,6 +12,7 @@ Acak pilihan: true
 Label pilihan: abc
 Koreksi langsung: aktif
 Koreksi akhir: 1
+Navigasi nomor soal: Ya
 Tampil: TWK=1; TIU=0; TKP=1
 Nilai: TWK=5; TIU=5; TKP=set
 
@@ -55,6 +56,7 @@ QUIZ;
             'choice_label' => 'abc',
             'immediate_correction' => true,
             'final_correction' => true,
+            'question_number_navigation' => true,
         ])
         ->and($quiz['categories'])->toHaveCount(3)
         ->and($quiz['categories'][0]['questions'][0]['prompt'])->toBe("Bacalah teks berikut.\nTeks baris kedua.\n\nApa jawabannya?")

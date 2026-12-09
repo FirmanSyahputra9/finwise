@@ -28,6 +28,8 @@ class Quiz extends Component
 
     public int $durationMinutes = 30;
 
+    public bool $questionNumberNavigation = false;
+
     public string $quizSearch = '';
 
     public bool $showingAllQuizzes = false;
@@ -156,6 +158,14 @@ class Quiz extends Component
     #[Locked]
     public int $score = 0;
 
+    /** @var array<int, array{selected_answers:list<string>, answer_checked:bool, is_correct:bool}> */
+    #[Locked]
+    public array $questionNavigationState = [];
+
+    /** @var array<int, bool> */
+    #[Locked]
+    public array $questionNavigationDoubts = [];
+
     #[Locked]
     public ?int $quizStartedAt = null;
 
@@ -191,9 +201,10 @@ class Quiz extends Component
 
     public string $selectedAnswer = '';
 
-    /** @var array<int, string> */
+    /** @var list<string>|string|null */
     public array|string|null $selectedAnswers = [];
 
+    /** @param list<string>|string|null $value */
     public function updatedSelectedAnswers(array|string|null $value): void
     {
         $values = is_array($value) ? $value : ($value === null || $value === '' ? [] : [$value]);
@@ -301,6 +312,8 @@ class Quiz extends Component
             'finalSnapshot', 'categorizedAttempt', 'lastAnswerPointsHundredths', 'revealedCorrectAnswers',
             'revealedExplanation', 'scorePointsHundredths', 'maxScorePointsHundredths', 'categoryScores',
             'attemptSettings', 'lastAnswerCorrect',
+            'questionNavigationState',
+            'questionNavigationDoubts',
         ];
     }
 
@@ -321,6 +334,7 @@ class Quiz extends Component
 
         $this->advancedQuizImport = false;
         $this->manualCategorizedQuiz = false;
+        $this->questionNumberNavigation = false;
         $this->advancedCategories = [];
         $this->advancedSettings = [];
         $this->advancedWarnings = [];
@@ -366,6 +380,7 @@ class Quiz extends Component
         if ($parsedQuiz['duration_minutes'] !== null) {
             $this->durationMinutes = $parsedQuiz['duration_minutes'];
         }
+        $this->questionNumberNavigation = $parsedQuiz['question_number_navigation'];
         $this->openQuestionIndex = $this->questions === [] ? null : 0;
 
         if ($this->questions === []) {
@@ -536,6 +551,7 @@ class Quiz extends Component
             'Samakan label pilihan: '.(($this->advancedSettings['same_choice_label'] ?? true) ? 'Ya' : 'Tidak'),
             'Koreksi langsung: '.(($this->advancedSettings['immediate_correction'] ?? false) ? 'Ya' : 'Tidak'),
             'Koreksi akhir: '.(($this->advancedSettings['final_correction'] ?? false) ? 'Ya' : 'Tidak'),
+            'Navigasi nomor soal: '.(($this->advancedSettings['question_number_navigation'] ?? false) ? 'Ya' : 'Tidak'),
             'Tampil: '.implode(';', array_map(static function (array $category): string {
                 $showCount = $category['show_count'] ?? null;
 
@@ -620,6 +636,7 @@ class Quiz extends Component
         $this->manualCategorizedQuiz = true;
         $this->advancedSettings = [
             'categorized' => true,
+            'question_number_navigation' => false,
             'randomize_questions' => false,
             'randomize_choices' => false,
             'choice_label' => 'ABC',
@@ -667,10 +684,12 @@ class Quiz extends Component
         $this->description = $quiz->description ?? '';
         $this->durationMinutes = $quiz->duration_minutes;
         $this->advancedQuizImport = is_array($quiz->settings) && ($quiz->settings['categorized'] ?? false);
+        $this->questionNumberNavigation = (bool) ($quiz->settings['question_number_navigation'] ?? false);
         $this->manualCategorizedQuiz = false;
         $this->advancedCategories = $this->advancedQuizImport ? ($quiz->question_bank ?? []) : [];
         $this->advancedSettings = $this->advancedQuizImport ? ($quiz->settings ?? []) : [];
         $this->advancedSettings['same_choice_label'] ??= true;
+        $this->advancedSettings['question_number_navigation'] ??= $this->questionNumberNavigation;
         foreach ($this->advancedCategories as &$category) {
             $category['choice_label'] ??= 'inherit';
             foreach ($category['questions'] as &$question) {
@@ -721,6 +740,7 @@ class Quiz extends Component
         $this->manualCategorizedQuiz = true;
         $this->advancedSettings = [
             'categorized' => true,
+            'question_number_navigation' => $this->questionNumberNavigation,
             'randomize_questions' => false,
             'randomize_choices' => false,
             'choice_label' => 'ABC',
@@ -747,6 +767,7 @@ class Quiz extends Component
                 'title' => ['required', 'string', 'max:120'],
                 'description' => ['nullable', 'string', 'max:1000'],
                 'durationMinutes' => ['required', 'integer', 'min:1', 'max:180'],
+                'questionNumberNavigation' => ['required', 'boolean'],
                 'questions' => ['required', 'array', 'min:1', 'max:100'],
                 'questions.*.prompt' => ['required', 'string', 'max:3000'],
                 'questions.*.choices' => ['required', 'array', 'min:1', 'max:5'],
@@ -816,7 +837,7 @@ class Quiz extends Component
         $quiz->description = trim((string) ($validated['description'] ?? '')) ?: null;
         $quiz->duration_minutes = $validated['durationMinutes'];
         $quiz->questions = $normalizedQuestions;
-        $quiz->settings = null;
+        $quiz->settings = $validated['questionNumberNavigation'] ? ['question_number_navigation' => true] : null;
         $quiz->categories = null;
         $quiz->question_bank = null;
         $quiz->user_id = (int) $userId;
@@ -828,6 +849,7 @@ class Quiz extends Component
 
     private function saveAdvancedQuiz(): void
     {
+        $this->advancedSettings['question_number_navigation'] ??= false;
         foreach ($this->advancedCategories as &$category) {
             if (($category['show_count'] ?? null) === '') {
                 $category['show_count'] = null;
@@ -861,6 +883,7 @@ class Quiz extends Component
             'advancedSettings.same_choice_label' => ['required', 'boolean'],
             'advancedSettings.immediate_correction' => ['required', 'boolean'],
             'advancedSettings.final_correction' => ['required', 'boolean'],
+            'advancedSettings.question_number_navigation' => ['required', 'boolean'],
         ], [
             'title.required' => __('ui.quiz_name_required'),
         ]);
@@ -869,6 +892,7 @@ class Quiz extends Component
         $categoryNames = [];
         $selectedQuestionCount = 0;
         foreach ($bank as $categoryIndex => &$category) {
+            $category['show_count'] = $category['show_count'] === null ? null : (int) $category['show_count'];
             $category['name'] = trim($category['name']);
             $category['choice_label'] ??= 'inherit';
             if ($category['name'] === '') {
@@ -1077,6 +1101,8 @@ class Quiz extends Component
         $this->activeQuizId = $quiz->id;
         $this->activeQuestionIndex = 0;
         $this->score = 0;
+        $this->questionNavigationState = [];
+        $this->questionNavigationDoubts = [];
         $this->answerChecked = false;
         $this->quizFinished = false;
         $this->showingRanking = false;
@@ -1093,7 +1119,7 @@ class Quiz extends Component
 
         $this->categorizedAttempt = is_array($quiz->settings) && ($quiz->settings['categorized'] ?? false);
         $this->attemptQuestions = [];
-        $this->attemptSettings = [];
+        $this->attemptSettings = $quiz->settings ?? [];
         $this->activeAttemptId = null;
         $this->finalSnapshot = [];
         $this->categoryScores = [];
@@ -1108,6 +1134,8 @@ class Quiz extends Component
         if ($this->categorizedAttempt) {
             $this->startCategorizedAttempt($quiz, (int) $userId);
         }
+
+        $this->dispatch('quiz-game-started');
     }
 
     public function expireQuiz(): void
@@ -1147,10 +1175,7 @@ class Quiz extends Component
             return;
         }
         $question = $quiz->questions[$this->activeQuestionIndex] ?? abort(404);
-        $selected = array_values(array_unique($this->selectedAnswers));
-        if ($selected === [] && $this->selectedAnswer !== '') {
-            $selected = [$this->selectedAnswer];
-        }
+        $selected = $this->currentSelectedIds();
         if ($selected === []) {
             $this->addError('selectedAnswer', __('ui.quiz_answer_required'));
 
@@ -1159,7 +1184,7 @@ class Quiz extends Component
         abort_unless(array_diff($selected, array_keys($question['choices'])) === [], 422);
         $this->resetValidation('selectedAnswer');
 
-        $correctAnswers = $question['answers'] ?? (isset($question['answer']) ? [$question['answer']] : []);
+        $correctAnswers = array_values(array_map('strval', (array) ($question['answers'] ?? (isset($question['answer']) ? [$question['answer']] : []))));
         sort($selected);
         sort($correctAnswers);
         $this->lastAnswerCorrect = $selected === $correctAnswers;
@@ -1168,6 +1193,84 @@ class Quiz extends Component
         }
 
         $this->answerChecked = true;
+        $this->storeLegacyQuestionNavigationState($this->activeQuestionIndex);
+    }
+
+    public function navigateToQuestion(int $index): void
+    {
+        abort_unless($this->activeQuizId !== null && ! $this->quizFinished, 403);
+        $quiz = QuizModel::query()->findOrFail($this->activeQuizId);
+        abort_unless(($quiz->settings['question_number_navigation'] ?? false) === true, 403);
+        $questionCount = $this->categorizedAttempt ? count($this->attemptQuestions) : count($quiz->questions ?? []);
+        abort_unless($index >= 0 && $index < $questionCount, 404);
+
+        if ($this->quizHasExpired()) {
+            $this->expireQuiz();
+
+            return;
+        }
+        if ($index === $this->activeQuestionIndex) {
+            return;
+        }
+
+        if ($this->categorizedAttempt) {
+            $this->storeCategorizedSelection($this->activeQuestionIndex, $this->currentSelectedIds(), $this->answerChecked);
+            $this->activeQuestionIndex = $index;
+            $this->loadCategorizedSelection($index);
+
+            return;
+        }
+
+        $this->storeLegacyQuestionNavigationState($this->activeQuestionIndex);
+        $this->activeQuestionIndex = $index;
+        $this->loadLegacyQuestionNavigationState($index, $quiz->questions[$index]);
+    }
+
+    public function toggleQuestionDoubt(int $index): void
+    {
+        abort_unless($this->activeQuizId !== null && ! $this->quizFinished, 403);
+        $quiz = QuizModel::query()->findOrFail($this->activeQuizId);
+        abort_unless(($quiz->settings['question_number_navigation'] ?? false) === true, 403);
+        $questionCount = $this->categorizedAttempt ? count($this->attemptQuestions) : count($quiz->questions ?? []);
+        abort_unless($index >= 0 && $index < $questionCount, 404);
+
+        if ($this->quizHasExpired()) {
+            $this->expireQuiz();
+
+            return;
+        }
+
+        $this->questionNavigationDoubts[$index] = ! ($this->questionNavigationDoubts[$index] ?? false);
+    }
+
+    /** @param array<string, mixed> $question */
+    private function loadLegacyQuestionNavigationState(int $index, array $question): void
+    {
+        $state = $this->questionNavigationState[$index] ?? [
+            'selected_answers' => [],
+            'answer_checked' => false,
+            'is_correct' => false,
+        ];
+        $selected = $state['selected_answers'];
+        $correctAnswers = $question['answers'] ?? (isset($question['answer']) ? [$question['answer']] : []);
+        $this->selectedAnswers = count($correctAnswers) > 1 ? $selected : [];
+        $this->selectedAnswer = count($correctAnswers) === 1 && count($selected) === 1 ? $selected[0] : '';
+        $this->answerChecked = $state['answer_checked'];
+        $this->lastAnswerCorrect = $state['is_correct'];
+        $this->resetValidation('selectedAnswer');
+    }
+
+    private function storeLegacyQuestionNavigationState(int $index): void
+    {
+        if (($this->attemptSettings['question_number_navigation'] ?? false) !== true) {
+            return;
+        }
+
+        $this->questionNavigationState[$index] = [
+            'selected_answers' => $this->currentSelectedIds(),
+            'answer_checked' => $this->answerChecked,
+            'is_correct' => $this->lastAnswerCorrect,
+        ];
     }
 
     public function nextQuestion(): void
@@ -1194,9 +1297,13 @@ class Quiz extends Component
         }
 
         $this->activeQuestionIndex++;
-        $this->answerChecked = false;
-        $this->selectedAnswer = '';
-        $this->selectedAnswers = [];
+        if (($this->attemptSettings['question_number_navigation'] ?? false) === true) {
+            $this->loadLegacyQuestionNavigationState($this->activeQuestionIndex, $quiz->questions[$this->activeQuestionIndex]);
+        } else {
+            $this->answerChecked = false;
+            $this->selectedAnswer = '';
+            $this->selectedAnswers = [];
+        }
     }
 
     public function backToLibrary(): void
@@ -1212,6 +1319,8 @@ class Quiz extends Component
         $this->quizElapsedSeconds = null;
         $this->activeQuestionIndex = 0;
         $this->score = 0;
+        $this->questionNavigationState = [];
+        $this->questionNavigationDoubts = [];
         $this->answerChecked = false;
         $this->quizFinished = false;
         $this->showingRanking = false;
@@ -1236,7 +1345,7 @@ class Quiz extends Component
 
     public function resetEditor(): void
     {
-        $this->reset(['title', 'description', 'durationMinutes', 'extractedText', 'questions', 'editingId', 'openQuestionIndex', 'pastingText', 'advancedQuizImport', 'manualCategorizedQuiz', 'advancedCategories', 'advancedSettings', 'advancedWarnings']);
+        $this->reset(['title', 'description', 'durationMinutes', 'questionNumberNavigation', 'extractedText', 'questions', 'editingId', 'openQuestionIndex', 'pastingText', 'advancedQuizImport', 'manualCategorizedQuiz', 'advancedCategories', 'advancedSettings', 'advancedWarnings']);
         $this->resetValidation();
     }
 
@@ -1254,7 +1363,7 @@ class Quiz extends Component
         $attemptQuestions = [];
         foreach ($bank as $categoryIndex => $category) {
             $categoryQuestions = array_values($category['questions'] ?? []);
-            $showCount = $category['show_count'] ?? null;
+            $showCount = isset($category['show_count']) ? (int) $category['show_count'] : null;
             if ($showCount === 0) {
                 continue;
             }
@@ -1350,10 +1459,13 @@ class Quiz extends Component
         return $label;
     }
 
-    /** @return array<int, string> */
+    /** @return list<string> */
     private function currentSelectedIds(): array
     {
-        $selected = array_values(array_unique(array_map('strval', $this->selectedAnswers)));
+        $values = is_array($this->selectedAnswers)
+            ? $this->selectedAnswers
+            : ($this->selectedAnswers === null || $this->selectedAnswers === '' ? [] : [$this->selectedAnswers]);
+        $selected = array_values(array_unique(array_map('strval', $values)));
         if ($selected === [] && $this->selectedAnswer !== '') {
             $selected = [(string) $this->selectedAnswer];
         }
@@ -1653,6 +1765,24 @@ class Quiz extends Component
             ? ($this->attemptQuestions[$this->activeQuestionIndex] ?? null)
             : ($playingQuiz === null ? null : ($playingQuiz->questions[$this->activeQuestionIndex] ?? null));
         $attemptQuestionCount = $this->categorizedAttempt ? count($this->attemptQuestions) : ($playingQuiz === null ? 0 : count($playingQuiz->questions));
+        $questionNavigationEnabled = (bool) ($playingQuiz?->settings['question_number_navigation'] ?? false);
+        $questionNavigationAnswered = [];
+        $questionNavigationDoubtful = $this->questionNavigationDoubts;
+        if ($questionNavigationEnabled) {
+            if ($this->categorizedAttempt && $this->activeAttemptId !== null) {
+                $snapshotQuestions = QuizAttempt::query()->whereKey($this->activeAttemptId)->value('result_snapshot')['questions'] ?? [];
+                foreach ($snapshotQuestions as $index => $question) {
+                    $questionNavigationAnswered[$index] = ($question['selected_answers'] ?? []) !== [];
+                }
+            } else {
+                foreach ($this->questionNavigationState as $index => $state) {
+                    $questionNavigationAnswered[$index] = $state['selected_answers'] !== [];
+                }
+            }
+            if ($this->currentSelectedIds() !== []) {
+                $questionNavigationAnswered[$this->activeQuestionIndex] = true;
+            }
+        }
         $pendingQuiz = $this->pendingQuizId ? QuizModel::query()->findOrFail($this->pendingQuizId) : null;
         $pendingQuestionCount = $pendingQuiz ? $this->selectedQuestionCount($pendingQuiz) : 0;
         $historyQuiz = $this->showingHistory && $this->historyQuizId ? QuizModel::query()->findOrFail($this->historyQuizId) : null;
@@ -1741,7 +1871,7 @@ class Quiz extends Component
             $globalPlayerRank = $globalLeaderboard->search(fn (object $player): bool => (int) $player->user_id === (int) Auth::id());
         }
 
-        return view('livewire.quiz', compact('ownQuizzes', 'searchResults', 'popularQuizzes', 'allQuizzes', 'playingQuiz', 'playingQuestion', 'attemptQuestionCount', 'pendingQuiz', 'pendingQuestionCount', 'historyQuiz', 'historyAttempts', 'historyAttempt', 'rankingQuiz', 'quizLeaderboard', 'playerRank', 'globalLeaderboard', 'globalPlayerRank', 'pendingTeamInvitationCount', 'activeTeam'));
+        return view('livewire.quiz', compact('ownQuizzes', 'searchResults', 'popularQuizzes', 'allQuizzes', 'playingQuiz', 'playingQuestion', 'attemptQuestionCount', 'questionNavigationEnabled', 'questionNavigationAnswered', 'questionNavigationDoubtful', 'pendingQuiz', 'pendingQuestionCount', 'historyQuiz', 'historyAttempts', 'historyAttempt', 'rankingQuiz', 'quizLeaderboard', 'playerRank', 'globalLeaderboard', 'globalPlayerRank', 'pendingTeamInvitationCount', 'activeTeam'));
     }
 
     private function selectedQuestionCount(QuizModel $quiz): int

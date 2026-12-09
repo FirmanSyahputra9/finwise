@@ -107,12 +107,13 @@ class QuizTextImporter
         return array_slice($questions, 0, 100);
     }
 
-    /** @return array{title: string, description: string, duration_minutes: int|null, questions: array<int, array{prompt: string, choices: array<string, string>, answers: array<int, string>, explanation: string}>} */
+    /** @return array{title: string, description: string, duration_minutes: int|null, question_number_navigation: bool, questions: array<int, array{prompt: string, choices: array<string, string>, answers: array<int, string>, explanation: string}>} */
     public function parseQuizText(string $text): array
     {
         $title = '';
         $description = '';
         $durationMinutes = null;
+        $questionNumberNavigation = false;
         $questionLines = [];
 
         foreach (preg_split('/\R/u', $text) ?: [] as $line) {
@@ -140,6 +141,12 @@ class QuizTextImporter
                 continue;
             }
 
+            if (preg_match('/^navigasi\s+nomor\s+soal\s*:\s*(.*?)$/iu', $line, $match) === 1) {
+                $questionNumberNavigation = in_array(mb_strtolower(trim($match[1])), ['ya', 'aktif', 'true', '1'], true);
+
+                continue;
+            }
+
             $questionLines[] = $sourceLine;
         }
 
@@ -147,6 +154,7 @@ class QuizTextImporter
             'title' => $title,
             'description' => $description,
             'duration_minutes' => $durationMinutes,
+            'question_number_navigation' => $questionNumberNavigation,
             'questions' => $this->parseQuestions(implode("\n", $questionLines)),
         ];
     }

@@ -1,6 +1,19 @@
 # finWise Release Log
 
-## [1.0.4] - 2026-12-08
+## [1.0.4.1] - 2026-12-09
+### Loader, Quiz, and PWA Improvements
+
+#### New
+- Choose whether game loader animations appear while a page loads. This setting is off by default.
+- Review quiz settings, including question and choice shuffling and answer corrections, before starting.
+- Open an explanation of the spending ratio calculation from the summary help button.
+
+#### Changed
+- finWise icons are now used for the favicon and iPhone Home Screen installation; PWA icon sizes are also available offline.
+- The button that returns to More stays visible on feature home screens after Livewire updates.
+- The summary compares expenses with income for the current month. When there is no income, the percentage is shown as unavailable.
+
+## [1.0.4.0] - 2026-12-08
 ### Quiz and Navigation Improvements
 
 #### Features

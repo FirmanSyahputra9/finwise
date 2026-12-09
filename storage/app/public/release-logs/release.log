@@ -1,6 +1,19 @@
 # finWise Release Log
 
-## [1.0.4] - 2026-12-08
+## [1.0.4.1] - 2026-12-09
+### Peningkatan Loader, Kuis, dan PWA
+
+#### Fitur Baru
+- Atur apakah animasi loader game ditampilkan saat halaman dimuat; pengaturan ini nonaktif secara default.
+- Lihat pengaturan kuis, termasuk pengacakan soal dan pilihan serta koreksi jawaban, sebelum memulai.
+- Buka penjelasan perhitungan rasio pengeluaran dari tombol bantuan pada ringkasan.
+
+#### Diperbarui
+- Ikon finWise kini digunakan untuk favicon dan pemasangan ke Layar Utama iPhone; ukuran ikon PWA juga tersedia saat offline.
+- Tombol kembali ke Lainnya tetap tampil di beranda fitur setelah pembaruan tampilan Livewire.
+- Ringkasan membandingkan pengeluaran dengan pemasukan bulan berjalan. Jika belum ada pemasukan, persentase ditampilkan sebagai tidak tersedia.
+
+## [1.0.4.0] - 2026-12-08
 ### Peningkatan Kuis dan Navigasi
 
 #### Fitur Baru
