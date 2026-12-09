@@ -1,5 +1,5 @@
 <div x-data="{ open: false }" x-on:saved.window="open = false">
-    <x-screen :title="__('ui.categories')">
+    <x-screen :title="__('ui.categories')" :exit-to-more="true">
         <x-slot:top>
             <x-summary :balance="$balance" :income="$income" :expense="$expense" />
         </x-slot:top>

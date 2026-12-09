@@ -63,6 +63,8 @@ it('shows the launch loader for the quiz page while keeping launch selection in 
     $this->get(route('quiz', ['game_launch' => '1', 'game_icon' => 'quiz', 'game_loader_style' => '2']))
         ->assertOk()
         ->assertSee('data-game-launch="true"', false)
+        ->assertSee('appearance.gameLoaderAnimated !== true', false)
+        ->assertSee('const hideImmediately = () =>', false)
         ->assertSee('id="game-loading-screen" class="game-loading-screen" style="display:flex"', false)
         ->assertSee('data-game-launch-content', false)
         ->assertSee('class="game-loading-launch-icon"', false)
@@ -590,13 +592,65 @@ it('can cancel a quiz summary without starting the quiz', function () {
     ]);
 
     Livewire::actingAs($user)->test(QuizLibrary::class)
+        ->assertSee('href="'.route('more').'"', false)
         ->call('startQuiz', $quiz->id)
         ->assertSee(__('ui.quiz_intro_title'))
+        ->assertSee('href="'.route('more').'"', false)
         ->call('cancelQuizIntro')
         ->assertSet('pendingQuizId', null)
+        ->assertSee('href="'.route('more').'"', false)
         ->assertDontSee(__('ui.quiz_intro_title'));
 
     expect(DB::table('quiz_participants')->where('quiz_id', $quiz->id)->where('user_id', $user->id)->count())->toBe(0);
+});
+
+it('shows categorized quiz settings in the pre-start summary', function () {
+    $user = User::factory()->create();
+    $quiz = Quiz::query()->create([
+        'user_id' => $user->id,
+        'title' => 'Kuis berkategori dengan pengaturan',
+        'duration_minutes' => 45,
+        'questions' => [['prompt' => 'Question?', 'choices' => ['1' => 'Answer'], 'answers' => ['1']]],
+        'settings' => [
+            'categorized' => true,
+            'randomize_questions' => true,
+            'randomize_choices' => false,
+            'choice_label' => '123',
+            'same_choice_label' => false,
+            'immediate_correction' => true,
+            'final_correction' => false,
+        ],
+        'categories' => [[
+            'name' => 'TWK',
+            'show_count' => 1,
+            'points_mode' => 'fixed',
+            'points_value' => '2',
+            'choice_label' => 'inherit',
+        ]],
+        'question_bank' => [[
+            'name' => 'TWK',
+            'show_count' => 1,
+            'points_mode' => 'fixed',
+            'points_value' => '2',
+            'choice_label' => 'inherit',
+            'questions' => [['prompt' => 'Question?', 'choices' => ['1' => 'Answer'], 'answers' => ['1'], 'points' => '1']],
+        ]],
+    ]);
+
+    Livewire::actingAs($user)->test(QuizLibrary::class)
+        ->call('startQuiz', $quiz->id)
+        ->assertSee(__('ui.quiz_import_settings'))
+        ->assertSee(__('ui.quiz_randomize_questions'))
+        ->assertSee(__('ui.quiz_randomize_choices'))
+        ->assertSee(__('ui.quiz_immediate_correction'))
+        ->assertSee(__('ui.quiz_final_correction'))
+        ->assertDontSee(__('ui.quiz_choice_label'))
+        ->assertDontSee(__('ui.quiz_same_choice_label'))
+        ->assertSee('TWK')
+        ->assertSee(__('ui.quiz_show_per_category'))
+        ->assertSee(__('ui.quiz_point_rule_fixed'))
+        ->assertSee(__('ui.quiz_intro_fixed_points', ['points' => '2']))
+        ->assertSee('2');
 });
 
 it('centers both actions in the active team modal', function () {

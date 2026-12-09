@@ -1,4 +1,4 @@
-<x-screen :title="__('ui.app_releases_title')" :subtitle="__('ui.app_releases_subtitle')">
+<x-screen :title="__('ui.app_releases_title')" :subtitle="__('ui.app_releases_subtitle')" :exit-to-more="true">
     <div class="space-y-3">
         @if ($selectedReleaseData)
             <button type="button" wire:click="clearRelease" class="inline-flex items-center gap-2 rounded-xl bg-white px-3 py-2 text-sm font-medium text-dark"><x-icon name="back" class="size-4" />{{ __('ui.app_releases_back') }}</button>

@@ -1,4 +1,4 @@
-<x-screen :title="__('ui.admin_bloom_title')" :subtitle="__('ui.admin_bloom_subtitle')">
+<x-screen :title="__('ui.admin_bloom_title')" :subtitle="__('ui.admin_bloom_subtitle')" :exit-to-more="true">
     <div class="space-y-4">
         @if (session('status'))
             <p role="status" class="rounded-xl bg-white px-4 py-3 text-sm text-dark">{{ session('status') }}</p>

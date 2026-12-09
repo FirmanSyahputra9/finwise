@@ -11,6 +11,7 @@ it('shows the public landing page and registered user count', function () {
         ->assertOk()
         ->assertSee(__('ui.landing_headline'))
         ->assertSee(route('pwa.manifest'), false)
+        ->assertSee('rel="apple-touch-icon" sizes="180x180"', false)
         ->assertSee('data-landing-install', false)
         ->assertSee(__('ui.install_app'))
         ->assertSee('aria-label="'.__('ui.light').'"', false)

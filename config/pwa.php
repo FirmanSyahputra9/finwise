@@ -13,10 +13,15 @@ return [
         'background_color' => env('PWA_BACKGROUND_COLOR', '#F1FFF3'),
         'theme_color' => env('PWA_THEME_COLOR', '#00D09E'),
         'icons' => [[
-            'src' => env('PWA_ICON_SRC', '/icons/finwise.svg'),
-            'sizes' => env('PWA_ICON_SIZES', 'any'),
-            'type' => env('PWA_ICON_TYPE', 'image/svg+xml'),
-            'purpose' => env('PWA_ICON_PURPOSE', 'any maskable'),
+            'src' => env('PWA_ICON_SRC', '/app/icons/finwise-192.png'),
+            'sizes' => env('PWA_ICON_SIZES', '192x192'),
+            'type' => env('PWA_ICON_TYPE', 'image/png'),
+            'purpose' => env('PWA_ICON_PURPOSE', 'any'),
+        ], [
+            'src' => env('PWA_ICON_512_SRC', '/app/icons/finwise-512.png'),
+            'sizes' => '512x512',
+            'type' => 'image/png',
+            'purpose' => 'any',
         ]],
     ],
 ];

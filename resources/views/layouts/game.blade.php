@@ -5,9 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="theme-color" content="#071c22">
+    <link rel="icon" href="{{ asset('icons/finwise.svg') }}" type="image/svg+xml">
+    <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('app/icons/finwise-180.png') }}">
     <script>
         (() => {
-            const defaults = { theme: 'light', accent: 'green', textColor: 'default', font: 'poppins', size: '16', pattern: 'none', analysisChart: 'bar', disableZoom: true, gameLoaderSound: false, gameLoaderStyle: '1' };
+            const defaults = { theme: 'light', accent: 'green', textColor: 'default', font: 'poppins', size: '16', pattern: 'none', analysisChart: 'bar', disableZoom: true, gameLoaderAnimated: false, gameLoaderSound: false, gameLoaderStyle: '1' };
             const allowed = {
                 theme: ['light', 'dark'],
                 accent: ['green', 'blue', 'pink', 'purple', 'orange', 'red'],
@@ -17,6 +19,7 @@
                 pattern: ['none', 'fuzzy-duck-40', 'rare-snake-68'],
                 analysisChart: ['bar', 'line', 'pie'],
                 disableZoom: [true, false],
+                gameLoaderAnimated: [true, false],
                 gameLoaderSound: [true, false],
                 gameLoaderStyle: ['1', '2', '3'],
             };
@@ -41,6 +44,7 @@
                 root.dataset.fontSize = settings.size;
                 root.dataset.pattern = settings.pattern;
                 root.dataset.gameLoaderStyle = settings.gameLoaderStyle;
+                root.dataset.gameLoaderAnimated = String(settings.gameLoaderAnimated);
                 root.dataset.disableZoom = String(settings.disableZoom);
                 root.style.touchAction = settings.disableZoom ? 'pan-x pan-y' : '';
                 const viewport = document.querySelector('meta[name="viewport"]');
@@ -98,7 +102,7 @@
 <body class="min-h-dvh bg-slate-200 font-poppins">
     <div class="app-shell relative mx-auto min-h-dvh max-w-[430px] bg-main shadow-xl">
     <div id="game-loading-screen" class="game-loading-screen" style="display:{{ request()->query('game_launch') === '1' ? 'flex' : 'none' }}" role="status" aria-live="polite">
-        @if (request()->query('game_launch') === '1' && in_array(request()->query('game_icon'), ['mario', 'sudoku', 'quiz', 'bloom'], true))
+        @if (request()->query('game_launch') === '1')
         <div class="game-loading-launch-icon" aria-hidden="true">
             @if (request()->query('game_icon') === 'mario')
                 <div class="game-launch-icon-tile"><img src="{{ asset('games/super-mario/images/icon.png') }}" alt=""></div>
@@ -107,7 +111,11 @@
             @elseif (request()->query('game_icon') === 'bloom')
                 <div class="game-launch-icon-tile grid place-items-center"><x-icon name="bloom" /></div>
             @else
-                <div class="game-launch-icon-tile grid place-items-center"><x-icon name="quiz" data-game-launch-symbol="quiz" /></div>
+                @if (request()->query('game_icon') === 'quiz')
+                    <div class="game-launch-icon-tile grid place-items-center"><x-icon name="quiz" data-game-launch-symbol="quiz" /></div>
+                @else
+                    <div class="game-launch-icon-tile grid place-items-center"><x-icon name="gamepad" /></div>
+                @endif
             @endif
         </div>
         @endif
@@ -152,6 +160,15 @@
 
             const audio = document.getElementById('game-loading-audio');
             const appearance = window.finwiseAppearance?.read?.() ?? {};
+            if (appearance.gameLoaderAnimated !== true) {
+                const hideImmediately = () => {
+                    splash.remove();
+                    delete document.documentElement.dataset.gameLaunch;
+                };
+                if (document.readyState === 'complete') hideImmediately();
+                else window.addEventListener('load', hideImmediately, { once: true });
+                return;
+            }
             const soundEnabled = appearance.gameLoaderSound === true;
             const loaderStyle = appearance.gameLoaderStyle || '1';
             const cycleDurationMs = { '1': 3200, '2': 1200, '3': 3000 }[loaderStyle] || 3200;

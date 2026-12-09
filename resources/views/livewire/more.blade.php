@@ -59,7 +59,7 @@
                 @endif
             </div>
         </section>
-        <div x-cloak x-show="launchCard" x-transition.opacity.duration.150ms class="fixed inset-y-0 left-1/2 z-[100] w-full max-w-[430px] -translate-x-1/2 overflow-hidden bg-[#071c22] text-white" role="status" aria-live="polite">
+        <div x-cloak x-show="launchCard" x-transition.opacity.duration.150ms class="launch-game-overlay fixed inset-y-0 left-1/2 z-[100] w-full max-w-[430px] -translate-x-1/2 overflow-hidden" role="status" aria-live="polite">
             <div x-show="launchCard" x-bind:class="launchCard && launchCard.phase === 'exit' ? 'launch-game-icon-exit' : ''" class="launch-game-icon-flight">
                 <div x-show="launchCard && launchCard.icon === 'sudoku'" class="game-launch-icon-tile grid size-full place-items-center rounded-[1.75rem] bg-mint text-dark shadow-xl shadow-black/20"><x-icon name="sudoku" class="size-12" /></div>
                 <div x-show="launchCard && launchCard.icon === 'mario'" class="game-launch-icon-tile size-full overflow-hidden rounded-2xl bg-mint"><img src="{{ asset('games/super-mario/images/icon.png') }}" alt="" class="size-full object-cover"></div>

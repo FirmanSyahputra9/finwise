@@ -1,4 +1,4 @@
-<x-screen :title="__('ui.admin_users')" :subtitle="__('ui.admin_users_subtitle')">
+<x-screen :title="__('ui.admin_users')" :subtitle="__('ui.admin_users_subtitle')" :exit-to-more="true">
     <div wire:poll.15s class="space-y-4">
         @if (session('status'))
             <p class="flex items-center gap-2 rounded-xl bg-white px-4 py-3 text-sm text-dark"><x-icon name="check" class="size-4 shrink-0 text-nav" />{{ session('status') }}</p>

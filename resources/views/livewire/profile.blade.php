@@ -4,7 +4,7 @@
                 security: false,
                 help: false,
                 appearanceGroup: null,
-                appearance: { theme: 'light', accent: 'green', textColor: 'default', font: 'poppins', size: '16', pattern: 'none', analysisChart: 'bar', disableZoom: true, gameLoaderSound: false, gameLoaderStyle: '1' },
+                appearance: { theme: 'light', accent: 'green', textColor: 'default', font: 'poppins', size: '16', pattern: 'none', analysisChart: 'bar', disableZoom: true, gameLoaderAnimated: false, gameLoaderSound: false, gameLoaderStyle: '1' },
                 init() { this.appearance = window.finwiseAppearance.read() },
                 saveAppearance() {
                     this.appearance = window.finwiseAppearance.save(this.appearance);
@@ -316,6 +316,21 @@
                                             class="relative grid h-7 w-12 shrink-0 place-items-center rounded-full transition-colors">
                                             <span
                                                 x-bind:class="appearance.gameLoaderSound ? 'translate-x-5' : 'translate-x-0'"
+                                                class="absolute left-1 size-5 rounded-full bg-white shadow transition-transform"></span>
+                                        </button>
+                                    </div>
+                                    <div class="flex items-center justify-between gap-3 border-t border-dark/10 py-3">
+                                        <span class="min-w-0"><span
+                                                class="block text-sm font-medium text-dark">{{ __('ui.game_loader_animated') }}</span><span
+                                                class="mt-1 block text-xs text-dark/60">{{ __('ui.game_loader_animated_hint') }}</span></span>
+                                        <button type="button" role="switch"
+                                            aria-label="{{ __('ui.game_loader_animated') }}"
+                                            x-bind:aria-checked="appearance.gameLoaderAnimated.toString()"
+                                            x-bind:class="appearance.gameLoaderAnimated ? 'bg-blue' : 'bg-dark/20'"
+                                            x-on:click="appearance.gameLoaderAnimated = !appearance.gameLoaderAnimated; saveAppearance()"
+                                            class="relative grid h-7 w-12 shrink-0 place-items-center rounded-full transition-colors">
+                                            <span
+                                                x-bind:class="appearance.gameLoaderAnimated ? 'translate-x-5' : 'translate-x-0'"
                                                 class="absolute left-1 size-5 rounded-full bg-white shadow transition-transform"></span>
                                         </button>
                                     </div>

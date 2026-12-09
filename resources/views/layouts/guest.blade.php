@@ -7,6 +7,8 @@
     <meta name="theme-color" content="#00D09E">
     <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="any">
     <link rel="icon" href="{{ asset('icons/finwise.svg') }}" type="image/svg+xml">
+    <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('app/icons/finwise-180.png') }}">
+    <link rel="manifest" href="{{ route('pwa.manifest') }}">
     <title>@yield('title', 'finWise')</title>
     <script>
         (() => {

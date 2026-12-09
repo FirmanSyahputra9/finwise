@@ -1,5 +1,5 @@
 <div wire:poll.5s>
-    <x-screen :title="__('ui.chat')" :subtitle="__('ui.chat_text_only')">
+    <x-screen :title="__('ui.chat')" :subtitle="__('ui.chat_text_only')" :exit-to-more="true">
         <div class="space-y-3">
             <section class="card-3d rounded-2xl bg-white p-3">
                 <label class="sr-only" for="chat-contact-search">{{ __('ui.chat_search_contacts') }}</label>

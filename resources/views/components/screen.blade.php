@@ -1,19 +1,21 @@
-@props(['title' => null, 'subtitle' => null, 'left' => false, 'variant' => 'default'])
+@props(['title' => null, 'subtitle' => null, 'left' => false, 'variant' => 'default', 'exitToMore' => false])
 <div data-screen-scroll data-screen-variant="{{ $variant }}"
     class="flex min-w-0 flex-col {{ $variant === 'quiz-game' ? 'h-dvh min-h-dvh overflow-hidden' : 'min-h-dvh' }}">
     <header data-screen-header
         class="{{ $variant === 'quiz-game' ? 'hidden' : 'app-screen-header sticky top-0 z-30 bg-contrast-surface px-5 pt-12 sm:px-9 sm:pt-14' }}">
         @if (isset($header))
             {{ $header }}
-        @elseif ($title)
+        @elseif ($title || $exitToMore)
             <div data-screen-title class="relative flex min-h-8  items-center justify-between gap-3">
                 <div class="flex min-w-0 items-center gap-3 text-left">
-                    @if (request()->routeIs('categories', 'quiz', 'chat', 'updates', 'admin.users', 'admin.bloom', 'admin.database'))
+                    @if ($exitToMore)
                         <x-exit-to-more />
                     @endif
                     <div class="min-w-0 ">
-                        <h1 class="truncate user-text-color-control text-lg font-semibold leading-tight text-on-main">
-                            {{ $title }}</h1>
+                        @if ($title)
+                            <h1 class="truncate user-text-color-control text-lg font-semibold leading-tight text-on-main">
+                                {{ $title }}</h1>
+                        @endif
                         @if ($subtitle)
                             <p class="truncate font-spartan text-sm text-on-main">{{ $subtitle }}</p>
                         @endif
