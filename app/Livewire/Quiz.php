@@ -252,6 +252,12 @@ class Quiz extends Component
     public array $questionNavigationDoubts = [];
 
     #[Locked]
+    public bool $showQuestionReviewPrompt = false;
+
+    #[Locked]
+    public ?int $questionReviewTargetIndex = null;
+
+    #[Locked]
     public ?int $quizStartedAt = null;
 
     #[Locked]
@@ -1286,6 +1292,8 @@ class Quiz extends Component
         $this->score = 0;
         $this->questionNavigationState = [];
         $this->questionNavigationDoubts = [];
+        $this->showQuestionReviewPrompt = false;
+        $this->questionReviewTargetIndex = null;
         $this->answerChecked = false;
         $this->quizFinished = false;
         $this->showingRanking = false;
@@ -1374,6 +1382,8 @@ class Quiz extends Component
         $this->captureQuizElapsedSeconds();
         $this->quizFinished = true;
         $this->answerChecked = false;
+        $this->showQuestionReviewPrompt = false;
+        $this->questionReviewTargetIndex = null;
     }
 
     public function submitAnswer(): void
@@ -1493,6 +1503,7 @@ class Quiz extends Component
 
     public function nextQuestion(): void
     {
+        abort_unless(! $this->showQuestionReviewPrompt, 403);
         if ($this->categorizedAttempt) {
             $this->advanceCategorizedQuestion();
 
@@ -1529,6 +1540,50 @@ class Quiz extends Component
 
     private function redirectToFirstQuestionNeedingReview(): bool
     {
+        $questionToReview = $this->firstQuestionNeedingReview();
+        if ($questionToReview === null) {
+            return false;
+        }
+
+        $this->questionReviewTargetIndex = $questionToReview;
+        $this->showQuestionReviewPrompt = true;
+
+        return true;
+    }
+
+    public function continueQuestionReview(): void
+    {
+        abort_unless($this->activeQuizId && $this->showQuestionReviewPrompt && $this->questionReviewTargetIndex !== null, 403);
+        if ($this->quizHasExpired()) {
+            $this->showQuestionReviewPrompt = false;
+            $this->questionReviewTargetIndex = null;
+            $this->expireQuiz();
+
+            return;
+        }
+
+        $questionToReview = $this->firstQuestionNeedingReview();
+        $this->showQuestionReviewPrompt = false;
+        $this->questionReviewTargetIndex = null;
+        if ($questionToReview === null) {
+            return;
+        }
+
+        $this->loadQuestionForReview($questionToReview);
+        if (($this->attemptSettings['question_number_navigation'] ?? false) === true) {
+            $this->dispatch('open-question-navigation');
+        }
+    }
+
+    public function closeQuestionReviewPrompt(): void
+    {
+        abort_unless($this->showQuestionReviewPrompt, 403);
+        $this->showQuestionReviewPrompt = false;
+        $this->questionReviewTargetIndex = null;
+    }
+
+    private function firstQuestionNeedingReview(): ?int
+    {
         if ($this->categorizedAttempt) {
             $this->storeCategorizedSelection($this->activeQuestionIndex, $this->currentSelectedIds(), $this->answerChecked);
             $attempt = QuizAttempt::query()->whereKey($this->activeAttemptId)->where('user_id', Auth::id())->firstOrFail();
@@ -1536,7 +1591,13 @@ class Quiz extends Component
             $questionCount = count($this->attemptQuestions);
         } else {
             $this->storeLegacyQuestionNavigationState($this->activeQuestionIndex);
-            $savedQuestions = $this->questionNavigationState;
+            $attempt = $this->activeAttemptId === null
+                ? null
+                : QuizAttempt::query()->whereKey($this->activeAttemptId)->where('user_id', Auth::id())->first();
+            $savedQuestions = $attempt?->result_snapshot['questions'] ?? [];
+            foreach ($this->questionNavigationState as $index => $state) {
+                $savedQuestions[$index]['selected_answers'] = $state['selected_answers'];
+            }
             $questionCount = count(QuizModel::query()->findOrFail($this->activeQuizId)->questions ?? []);
         }
 
@@ -1553,25 +1614,28 @@ class Quiz extends Component
         }
 
         if ($questionToReview === null) {
-            return false;
+            return null;
         }
 
-        if ($questionToReview !== $this->activeQuestionIndex) {
-            if ($this->categorizedAttempt) {
-                $this->activeQuestionIndex = $questionToReview;
-                $this->loadCategorizedSelection($questionToReview);
-            } else {
-                $quiz = QuizModel::query()->findOrFail($this->activeQuizId);
-                $this->activeQuestionIndex = $questionToReview;
-                $this->loadLegacyQuestionNavigationState($questionToReview, $quiz->questions[$questionToReview]);
-            }
+        return $questionToReview;
+    }
+
+    private function loadQuestionForReview(int $index): void
+    {
+        if ($index === $this->activeQuestionIndex) {
+            return;
         }
 
-        if (($this->attemptSettings['question_number_navigation'] ?? false) === true) {
-            $this->dispatch('open-question-navigation');
+        if ($this->categorizedAttempt) {
+            $this->activeQuestionIndex = $index;
+            $this->loadCategorizedSelection($index);
+
+            return;
         }
 
-        return true;
+        $quiz = QuizModel::query()->findOrFail($this->activeQuizId);
+        $this->activeQuestionIndex = $index;
+        $this->loadLegacyQuestionNavigationState($index, $quiz->questions[$index]);
     }
 
     public function backToLibrary(): void

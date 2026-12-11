@@ -378,8 +378,14 @@ it('redirects to the first unanswered question and opens navigation before finis
         ->set('selectedAnswer', 'A')
         ->call('submitAnswer')
         ->call('nextQuestion')
-        ->assertSet('activeQuestionIndex', 1)
+        ->assertSet('activeQuestionIndex', 2)
         ->assertSet('quizFinished', false)
+        ->assertSet('showQuestionReviewPrompt', true)
+        ->assertSee(__('ui.quiz_review_prompt_message'))
+        ->assertSee(__('ui.quiz_review_prompt_continue'))
+        ->call('continueQuestionReview')
+        ->assertSet('activeQuestionIndex', 1)
+        ->assertSet('showQuestionReviewPrompt', false)
         ->assertDispatched('open-question-navigation');
 });
 
@@ -415,8 +421,13 @@ QUIZ);
         ->call('nextQuestion')
         ->set('selectedAnswer', '1')
         ->call('nextQuestion')
-        ->assertSet('activeQuestionIndex', 0)
+        ->assertSet('activeQuestionIndex', 1)
         ->assertSet('quizFinished', false)
+        ->assertSet('showQuestionReviewPrompt', true)
+        ->assertSee(__('ui.quiz_review_prompt_message'))
+        ->call('continueQuestionReview')
+        ->assertSet('activeQuestionIndex', 0)
+        ->assertSet('showQuestionReviewPrompt', false)
         ->assertDispatched('open-question-navigation');
 });
 
@@ -1745,6 +1756,8 @@ QUIZ);
         ->call('nextQuestion')
         ->assertSet('quizFinished', false)
         ->assertSet('activeQuestionIndex', 2)
+        ->assertSet('showQuestionReviewPrompt', true)
+        ->call('continueQuestionReview')
         ->set('selectedAnswer', '1')
         ->call('nextQuestion')
         ->assertSet('quizFinished', true)
