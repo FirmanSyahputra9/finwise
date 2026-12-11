@@ -1,5 +1,20 @@
 # finWise Release Log
 
+## [1.0.5.1] - 2026-12-11
+### Quiz Setup and Taking Improvements
+
+#### New features
+- Set a separate time limit for each quiz category. Enable Equal duration for all categories to use one shared duration, or disable it to configure each category individually.
+- View each category's time limit in the quiz settings summary.
+- While taking a quiz, question navigation displays the selected answer and updates it immediately when the answer changes.
+- Question navigation indicates whether a question is unanswered, answered, or marked as unsure.
+- Before submission, show a review dialog when any questions are unanswered or marked as unsure. Participants can continue to a question that needs review or stay on the current question.
+
+#### Changed
+- Removed the unsure toggle from question navigation. Participants can mark a question as unsure using the control on the question itself.
+- Quiz submission is paused while unanswered or unsure questions remain. After choosing Continue, participants are taken to the first question that needs review.
+
+
 ## [1.0.5.0] - 2026-12-10
 ### Private Quiz Rooms and Sharing
 

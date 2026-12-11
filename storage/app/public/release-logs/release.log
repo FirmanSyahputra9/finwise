@@ -1,5 +1,19 @@
 # finWise Release Log
 
+## [1.0.5.1] - 2026-12-11
+### Peningkatan Pengaturan dan Pengerjaan Kuis
+
+#### Fitur Baru
+- Atur durasi pengerjaan secara terpisah untuk setiap kategori kuis. Aktifkan Samakan durasi semua kategori untuk menggunakan satu durasi bersama; nonaktifkan untuk mengatur durasi tiap kategori secara mandiri.
+- Lihat rincian durasi setiap kategori pada ringkasan pengaturan kuis.
+- Saat mengerjakan kuis, navigasi nomor soal menampilkan pilihan jawaban yang sudah dipilih dan memperbaruinya secara langsung.
+- Tampilkan status soal pada tombol navigasi: belum dijawab, sudah dijawab, atau ditandai ragu-ragu.
+- Sebelum kuis dikirim, tampilkan dialog pemeriksaan jika masih ada soal yang belum dijawab atau ditandai ragu-ragu. Peserta dapat melanjutkan ke soal yang perlu diperiksa atau tetap berada di soal saat ini.
+
+#### Diperbarui
+- Tombol penanda ragu-ragu di navigasi nomor soal dihapus. Penandaan ragu-ragu dilakukan dari kontrol pada soal.
+- Pengiriman kuis ditahan selama masih ada soal yang belum dijawab atau ditandai ragu-ragu; peserta diarahkan ke soal pertama yang perlu ditinjau setelah memilih Lanjutkan.
+
 ## [1.0.5.0] - 2026-12-10
 ### Room Quiz Privat dan Berbagi
 
