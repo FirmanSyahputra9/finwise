@@ -101,6 +101,56 @@ QUIZ;
         ->and($quiz['categories'][1]['questions'][0]['choice_label'])->toBe('inherit');
 });
 
+it('parses custom durations for each category', function () {
+    $text = <<<'QUIZ'
+Nama kuis: Durasi kategori
+Waktu pengerjaan (menit): 60
+Samakan durasi: Tidak
+Waktu kategori: 40;20
+Kategori: TWK
+1.
+Pertanyaan: Soal TWK?
+Pilihan 1. Benar
+Jawaban: 1
+Kategori: TIU
+1.
+Pertanyaan: Soal TIU?
+Pilihan 1. Benar
+Jawaban: 1
+QUIZ;
+
+    $quiz = (new QuizTextParser)->parseCategorized($text);
+
+    expect($quiz['settings']['custom_category_duration'])->toBeTrue()
+        ->and($quiz['settings']['same_category_duration'])->toBeFalse()
+        ->and(array_column($quiz['categories'], 'duration_minutes'))->toBe([40, 20]);
+});
+
+it('keeps the overall duration unchanged when all categories share it', function () {
+    $text = <<<'QUIZ'
+Nama kuis: Durasi sama
+Waktu pengerjaan (menit): 30
+Samakan durasi: Ya
+Waktu kategori: 30;30
+Kategori: TWK
+1.
+Pertanyaan: TWK?
+Pilihan 1. Benar
+Jawaban: 1
+Kategori: TIU
+1.
+Pertanyaan: TIU?
+Pilihan 1. Benar
+Jawaban: 1
+QUIZ;
+
+    $quiz = (new QuizTextParser)->parseCategorized($text);
+
+    expect($quiz['duration_minutes'])->toBe(30)
+        ->and($quiz['settings']['same_category_duration'])->toBeTrue()
+        ->and(array_column($quiz['categories'], 'duration_minutes'))->toBe([30, 30]);
+});
+
 it('defaults omitted settings and point rules while keeping every bank category', function () {
     $text = <<<'QUIZ'
 Nama kuis: Kuis dasar

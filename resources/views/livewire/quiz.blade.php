@@ -152,13 +152,15 @@
                     </div>
                 </section>
             @elseif ($playingQuestion)
-                <section class="card-3d flex min-h-0 flex-1 flex-col space-y-4 overflow-y-auto overscroll-contain rounded-2xl bg-white p-5" x-data="{ remaining: 0, expired: false, navigationOpen: false, updateTimer() { const end = {{ ($quizStartedAt ?? now()->timestamp) + (($quizDurationMinutes ?? $playingQuiz->duration_minutes) * 60) }}; this.remaining = Math.max(0, end - Math.floor(Date.now() / 1000)); if (this.remaining === 0 && !this.expired) { this.expired = true; this.$wire.expireQuiz(); } } }" x-init="updateTimer(); setInterval(() => updateTimer(), 1000)">
+                <section class="card-3d flex min-h-0 flex-1 flex-col space-y-4 overflow-y-auto overscroll-contain rounded-2xl bg-white p-5" x-data="{ remaining: 0, expired: false, navigationOpen: false, updateTimer() { const end = {{ ($quizStartedAt ?? now()->timestamp) + (($quizDurationMinutes ?? $playingQuiz->duration_minutes) * 60) }}; this.remaining = Math.max(0, end - Math.floor(Date.now() / 1000)); if (this.remaining === 0 && !this.expired) { this.expired = true; this.$wire.expireQuiz(); } } }" x-on:open-question-navigation.window="navigationOpen = true" x-init="updateTimer(); setInterval(() => updateTimer(), 1000)">
                     <div class="flex items-center justify-between gap-3 text-sm text-nav/70">
                         <button type="button" wire:click="backToLibrary" title="{{ __('ui.quiz_back') }}" aria-label="{{ __('ui.quiz_back') }}" class="grid size-10 shrink-0 place-items-center rounded-xl bg-light text-dark transition hover:bg-dark/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nav"><x-icon name="back" class="size-5" /></button>
                         <div class="flex items-center gap-2 text-right">
                             <span><span>{{ __('ui.quiz_progress', ['current' => $activeQuestionIndex + 1, 'total' => $attemptQuestionCount]) }}</span><span class="ml-2 tabular-nums" x-text="Math.floor(remaining / 60) + ':' + String(remaining % 60).padStart(2, '0')"></span></span>
                             @if ($questionNavigationEnabled)
-                                <button type="button" x-on:click="navigationOpen = true" aria-haspopup="dialog" aria-label="{{ __('ui.quiz_question_navigation') }}" title="{{ __('ui.quiz_question_navigation') }}" class="grid size-10 shrink-0 place-items-center rounded-xl bg-light text-base font-bold tabular-nums text-dark transition hover:bg-dark/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nav"><span data-current-question-number>{{ $activeQuestionIndex + 1 }}</span></button>
+                                @php($currentQuestionIsDoubtful = $questionNavigationDoubtful[$activeQuestionIndex] ?? false)
+                                @php($currentQuestionIsAnswered = $questionNavigationAnswered[$activeQuestionIndex] ?? false)
+                                <button type="button" x-on:click="navigationOpen = true" aria-haspopup="dialog" aria-label="{{ __('ui.quiz_question_navigation') }}" title="{{ __('ui.quiz_question_navigation') }}" data-question-status="{{ $currentQuestionIsDoubtful ? 'doubtful' : ($currentQuestionIsAnswered ? 'answered' : 'unanswered') }}" class="grid size-10 shrink-0 place-items-center rounded-xl text-base font-bold tabular-nums transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nav {{ $currentQuestionIsDoubtful ? 'bg-amber-100 text-amber-900 hover:bg-amber-200' : ($currentQuestionIsAnswered ? 'bg-blue-100 text-blue-800 hover:bg-blue-200' : 'bg-light text-dark hover:bg-dark/10') }} ring-2 ring-main ring-offset-1"><span data-current-question-number>{{ $activeQuestionIndex + 1 }}</span></button>
                             @endif
                         </div>
                     </div>
@@ -178,11 +180,14 @@
                                     @for ($navigationIndex = 0; $navigationIndex < $attemptQuestionCount; $navigationIndex++)
                                         @php($navigationIsDoubtful = $questionNavigationDoubtful[$navigationIndex] ?? false)
                                         @php($navigationIsAnswered = $questionNavigationAnswered[$navigationIndex] ?? false)
+                                        @php($navigationAnswerLabel = $questionNavigationAnswers[$navigationIndex] ?? '')
                                         <div wire:key="quiz-question-nav-{{ $navigationIndex }}" class="relative w-fit">
                                             <button type="button" wire:click="navigateToQuestion({{ $navigationIndex }})" x-on:click="navigationOpen = false" aria-label="{{ __('ui.quiz_navigate_question', ['number' => $navigationIndex + 1]) }}" @if ($navigationIndex === $activeQuestionIndex) aria-current="step" @endif class="grid size-10 place-items-center rounded-xl text-sm font-semibold tabular-nums transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nav {{ $navigationIsDoubtful ? 'bg-amber-100 text-amber-900 hover:bg-amber-200' : ($navigationIsAnswered ? 'bg-blue-100 text-blue-800 hover:bg-blue-200' : 'bg-transparent text-dark hover:bg-light') }} {{ $navigationIndex === $activeQuestionIndex ? 'ring-2 ring-main ring-offset-1' : '' }}">
                                                 {{ $navigationIndex + 1 }}
                                             </button>
-                                            <button type="button" wire:click="toggleQuestionDoubt({{ $navigationIndex }})" x-on:click.stop aria-label="{{ $navigationIsDoubtful ? __('ui.quiz_unmark_question_doubtful', ['number' => $navigationIndex + 1]) : __('ui.quiz_mark_question_doubtful', ['number' => $navigationIndex + 1]) }}" title="{{ $navigationIsDoubtful ? __('ui.quiz_unmark_question_doubtful', ['number' => $navigationIndex + 1]) : __('ui.quiz_mark_question_doubtful', ['number' => $navigationIndex + 1]) }}" class="absolute -right-1 -top-1 z-10 grid size-5 place-items-center rounded-full border border-white {{ $navigationIsDoubtful ? 'bg-amber-500 text-white' : 'bg-light text-dark' }}"><x-icon name="help" class="size-3" /></button>
+                                            @if ($navigationAnswerLabel !== '')
+                                                <span data-question-answer="{{ $navigationAnswerLabel }}" aria-hidden="true" class="absolute -right-2 -top-2 z-10 grid min-h-5 min-w-5 max-w-10 place-items-center truncate rounded-full border border-white bg-white px-1 text-[9px] font-bold leading-none text-dark shadow-sm">{{ $navigationAnswerLabel }}</span>
+                                            @endif
                                         </div>
                                     @endfor
                                 </nav>
@@ -199,9 +204,9 @@
                                 @php($isSelectedOption = $playingQuestion['multiple'] ? in_array($choice['id'], $selectedAnswers, true) : $selectedAnswer === $choice['id'])
                                 <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-dark/10 p-3 {{ $answerChecked && $isCorrectOption ? 'quiz-choice-correct' : '' }} {{ $answerChecked && $isSelectedOption && ! $isCorrectOption ? 'quiz-choice-incorrect' : '' }}">
                                     @if ($playingQuestion['multiple'])
-                                        <input name="categorized_answers[]" type="checkbox" wire:model="selectedAnswers" value="{{ $choice['id'] }}" @disabled($answerChecked) class="mt-1 accent-emerald-600">
+                                        <input name="categorized_answers[]" type="checkbox" wire:model.live="selectedAnswers" value="{{ $choice['id'] }}" @disabled($answerChecked) class="mt-1 accent-emerald-600">
                                     @else
-                                        <input name="categorized_answer" type="radio" wire:model="selectedAnswer" value="{{ $choice['id'] }}" @disabled($answerChecked) class="mt-1 accent-emerald-600">
+                                        <input name="categorized_answer" type="radio" wire:model.live="selectedAnswer" value="{{ $choice['id'] }}" @disabled($answerChecked) class="mt-1 accent-emerald-600">
                                     @endif
                                     <span><strong>{{ $choice['label'] }}.</strong> <span class="whitespace-pre-wrap">{{ $choice['text'] }}</span></span>
                                     @if ($answerChecked && $isCorrectOption)
@@ -217,9 +222,9 @@
                             @php($isSelectedOption = count($correctAnswers) > 1 ? in_array($letter, $selectedAnswers, true) : $selectedAnswer === $letter)
                             <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-dark/10 p-3 {{ $answerChecked && $isCorrectOption ? 'quiz-choice-correct' : '' }} {{ $answerChecked && $isSelectedOption && ! $isCorrectOption ? 'quiz-choice-incorrect' : '' }}">
                                 @if (count($correctAnswers) > 1)
-                                    <input name="selected_answers[]" type="checkbox" wire:model="selectedAnswers" value="{{ $letter }}" @disabled($answerChecked) class="mt-1 accent-emerald-600">
+                                    <input name="selected_answers[]" type="checkbox" wire:model.live="selectedAnswers" value="{{ $letter }}" @disabled($answerChecked) class="mt-1 accent-emerald-600">
                                 @else
-                                    <input name="selected_answer" type="radio" wire:model="selectedAnswer" value="{{ $letter }}" @disabled($answerChecked) class="mt-1 accent-emerald-600">
+                                    <input name="selected_answer" type="radio" wire:model.live="selectedAnswer" value="{{ $letter }}" @disabled($answerChecked) class="mt-1 accent-emerald-600">
                                 @endif
                                 <span><strong>{{ $letter }}.</strong> {{ $choice }}</span>
                                 @if ($answerChecked && $isCorrectOption)
@@ -233,11 +238,17 @@
                     </div>
                     @if ($answerChecked)
                         @php($nextActionLabel = $activeQuestionIndex + 1 === $attemptQuestionCount ? __('ui.quiz_show_result') : __('ui.quiz_next'))
-                        @if ($activeQuestionIndex + 1 === $attemptQuestionCount)
-                            <button type="button" wire:click="nextQuestion" class="btn h-12 w-full px-8 py-3 text-base">{{ $nextActionLabel }}</button>
-                        @else
-                            <button type="button" wire:click="nextQuestion" aria-label="{{ $nextActionLabel }}" title="{{ $nextActionLabel }}" class="btn ml-auto grid size-12 shrink-0 place-items-center"><x-icon name="arrow-right" class="size-5" /></button>
-                        @endif
+                        <div class="flex items-center gap-2">
+                            @if ($questionNavigationEnabled)
+                                @php($currentQuestionDoubtful = $questionNavigationDoubtful[$activeQuestionIndex] ?? false)
+                                <button type="button" wire:click="toggleQuestionDoubt({{ $activeQuestionIndex }})" aria-label="{{ $currentQuestionDoubtful ? __('ui.quiz_unmark_question_doubtful', ['number' => $activeQuestionIndex + 1]) : __('ui.quiz_mark_question_doubtful', ['number' => $activeQuestionIndex + 1]) }}" title="{{ $currentQuestionDoubtful ? __('ui.quiz_unmark_question_doubtful', ['number' => $activeQuestionIndex + 1]) : __('ui.quiz_mark_question_doubtful', ['number' => $activeQuestionIndex + 1]) }}" aria-pressed="{{ $currentQuestionDoubtful ? 'true' : 'false' }}" class="grid size-12 shrink-0 place-items-center rounded-xl transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nav {{ $currentQuestionDoubtful ? 'bg-amber-100 text-amber-900' : 'bg-light text-dark hover:bg-dark/10' }}"><x-icon name="help" class="size-5" /></button>
+                            @endif
+                            @if ($activeQuestionIndex + 1 === $attemptQuestionCount)
+                                <button type="button" wire:click="nextQuestion" class="btn h-12 {{ $questionNavigationEnabled ? 'flex-1' : 'w-full' }} px-8 py-3 text-base">{{ $nextActionLabel }}</button>
+                            @else
+                                <button type="button" wire:click="nextQuestion" aria-label="{{ $nextActionLabel }}" title="{{ $nextActionLabel }}" class="btn ml-auto grid size-12 shrink-0 place-items-center"><x-icon name="arrow-right" class="size-5" /></button>
+                            @endif
+                        </div>
                     @elseif ($categorizedAttempt && ! ($attemptSettings['immediate_correction'] ?? false))
                         <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
                             @if ($activeQuestionIndex > 0)<button type="button" wire:click="previousQuestion" aria-label="{{ __('ui.quiz_previous') }}" title="{{ __('ui.quiz_previous') }}" class="btn-soft grid size-12 shrink-0 place-items-center"><x-icon name="back" class="size-5" /></button>@endif
@@ -253,7 +264,13 @@
                         </div>
                     @else
                         @error('selectedAnswer') <p class="text-sm text-red-600">{{ $message }}</p> @enderror
-                        <button type="button" wire:click="submitAnswer" class="btn h-12 w-full px-8 py-3 text-base">{{ __('ui.quiz_check') }}</button>
+                        <div class="flex items-center gap-2">
+                            @if ($questionNavigationEnabled)
+                                @php($currentQuestionDoubtful = $questionNavigationDoubtful[$activeQuestionIndex] ?? false)
+                                <button type="button" wire:click="toggleQuestionDoubt({{ $activeQuestionIndex }})" aria-label="{{ $currentQuestionDoubtful ? __('ui.quiz_unmark_question_doubtful', ['number' => $activeQuestionIndex + 1]) : __('ui.quiz_mark_question_doubtful', ['number' => $activeQuestionIndex + 1]) }}" title="{{ $currentQuestionDoubtful ? __('ui.quiz_unmark_question_doubtful', ['number' => $activeQuestionIndex + 1]) : __('ui.quiz_mark_question_doubtful', ['number' => $activeQuestionIndex + 1]) }}" aria-pressed="{{ $currentQuestionDoubtful ? 'true' : 'false' }}" class="grid size-12 shrink-0 place-items-center rounded-xl transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nav {{ $currentQuestionDoubtful ? 'bg-amber-100 text-amber-900' : 'bg-light text-dark hover:bg-dark/10' }}"><x-icon name="help" class="size-5" /></button>
+                            @endif
+                            <button type="button" wire:click="submitAnswer" class="btn h-12 {{ $questionNavigationEnabled ? 'flex-1' : 'w-full' }} px-8 py-3 text-base">{{ __('ui.quiz_check') }}</button>
+                        </div>
                     @endif
                     @if ($answerChecked && (! $categorizedAttempt || ($attemptSettings['immediate_correction'] ?? false)))
                         <p role="status" class="text-sm font-medium {{ $lastAnswerCorrect ? 'text-emerald-700' : 'text-red-600' }}">
@@ -308,8 +325,10 @@
                                 <textarea id="quiz-advanced-description" name="description" wire:model.live.debounce.500ms="description" rows="3" maxlength="1000" class="mt-1 w-full rounded-xl border border-dark/15 bg-white p-3 text-sm"></textarea>
                             </label>
                             <label class="block text-sm font-medium">{{ __('ui.quiz_duration') }}
-                                <input id="quiz-advanced-duration" name="duration_minutes" wire:model.live.debounce.500ms="durationMinutes" type="number" min="1" max="180" required class="mt-1 w-full rounded-xl border border-dark/15 bg-white px-3 py-3 text-sm">
+                                <input id="quiz-advanced-duration" name="duration_minutes" wire:model.live.debounce.500ms="durationMinutes" type="number" min="1" max="180" required @disabled(($advancedSettings['custom_category_duration'] ?? false) && ! ($advancedSettings['same_category_duration'] ?? false)) class="mt-1 w-full rounded-xl border border-dark/15 bg-white px-3 py-3 text-sm disabled:opacity-60">
+                                @error('durationMinutes') <span class="mt-1 block text-red-600">{{ $message }}</span> @enderror
                             </label>
+                            <label class="flex items-center gap-2 text-sm"><input id="quiz-same-category-duration" name="same_category_duration" type="checkbox" wire:model.live="advancedSettings.same_category_duration" class="accent-emerald-600">{{ __('ui.quiz_same_category_duration') }}</label>
                             <div class="space-y-3 border-t border-dark/10 pt-3 text-sm">
                                 <h4 class="font-semibold">{{ __('ui.quiz_import_settings') }}</h4>
                                 <div class="grid gap-2 sm:grid-cols-2">
@@ -371,6 +390,12 @@
                                     <input id="quiz-category-{{ $categoryIndex }}-show-count" name="categories[{{ $categoryIndex }}][show_count]" type="number" min="0" max="{{ count($category['questions']) }}" wire:model.live.debounce.500ms="advancedCategories.{{ $categoryIndex }}.show_count" class="mt-1 w-full rounded-xl border border-dark/15 bg-white px-3 py-2">
                                     @error("advancedCategories.$categoryIndex.show_count") <span class="mt-1 block text-red-600">{{ $message }}</span> @enderror
                                 </label>
+                                @if (($advancedSettings['custom_category_duration'] ?? false) && ! ($advancedSettings['same_category_duration'] ?? false))
+                                    <label class="block text-sm font-medium">{{ __('ui.quiz_category_duration') }}
+                                        <input id="quiz-category-{{ $categoryIndex }}-duration" name="categories[{{ $categoryIndex }}][duration_minutes]" type="number" min="1" max="180" required wire:model.live.debounce.500ms="advancedCategories.{{ $categoryIndex }}.duration_minutes" class="mt-1 w-full rounded-xl border border-dark/15 bg-white px-3 py-2">
+                                        @error("advancedCategories.$categoryIndex.duration_minutes") <span class="mt-1 block text-red-600">{{ $message }}</span> @enderror
+                                    </label>
+                                @endif
                                 <label class="block text-sm font-medium">{{ __('ui.quiz_point_rule') }}
                                     <select id="quiz-category-{{ $categoryIndex }}-point-mode" name="categories[{{ $categoryIndex }}][points_mode]" wire:model.live.debounce.500ms="advancedCategories.{{ $categoryIndex }}.points_mode" class="mt-1 w-full rounded-xl border border-dark/15 bg-white px-3 py-2">
                                         <option value="fixed">{{ __('ui.quiz_point_rule_fixed') }}</option>
@@ -792,6 +817,9 @@
                                 <div class="rounded-lg bg-white/70 p-2 text-xs">
                                     <p class="font-semibold">{{ $pendingCategory['name'] }}</p>
                                     <p class="mt-1 text-dark/70">{{ __('ui.quiz_show_per_category') }}: {{ $pendingCategory['show_count'] ?? count($pendingQuiz->question_bank[$loop->index]['questions'] ?? []) }}</p>
+                                    @if (isset($pendingCategory['duration_minutes']))
+                                        <p class="text-dark/70">{{ __('ui.quiz_category_duration') }}: {{ __('ui.quiz_intro_duration', ['minutes' => $pendingCategory['duration_minutes']]) }}</p>
+                                    @endif
                                     <p class="text-dark/70">{{ __('ui.quiz_point_rule') }}: {{ ($pendingCategory['points_mode'] ?? 'fixed') === 'set' ? __('ui.quiz_point_rule_set') : __('ui.quiz_intro_fixed_points', ['points' => $pendingCategory['points_value'] ?? 1]) }}</p>
                                 </div>
                             @endforeach

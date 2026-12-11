@@ -58,9 +58,20 @@ class QuizTextParser
 
         $this->applyShowCounts($header['show'], $categories);
         $this->applyPointRules($header['points'], $categories);
+        $this->applyCategoryDurations($header['category_durations'], $categories, $header['duration_minutes'], $header['same_category_duration']);
 
         if (array_sum(array_map(static fn (array $category): int => $category['show_count'] ?? count($category['questions']), $categories)) === 0) {
             throw new InvalidArgumentException('Tampil: setidaknya satu soal harus dipilih untuk attempt.');
+        }
+        $categoryDurationTotal = array_sum(array_column($categories, 'duration_minutes'));
+        if (! $header['same_category_duration'] && $categoryDurationTotal > 180) {
+            throw new InvalidArgumentException('Waktu kategori: jumlah durasi tidak boleh melebihi 180 menit.');
+        }
+        if ($header['same_category_duration'] && count(array_unique(array_column($categories, 'duration_minutes'))) > 1) {
+            throw new InvalidArgumentException('Samakan durasi: semua kategori harus memakai jumlah menit yang sama.');
+        }
+        if (! $header['same_category_duration']) {
+            $header['duration_minutes'] = $categoryDurationTotal;
         }
 
         $warnings = [];
@@ -106,6 +117,8 @@ class QuizTextParser
                 'final_correction' => $header['final_correction'],
                 'question_number_navigation' => $header['question_number_navigation'],
                 'categorized' => true,
+                'custom_category_duration' => true,
+                'same_category_duration' => $header['same_category_duration'],
             ],
             'categories' => $categories,
             'warnings' => $warnings,
@@ -123,6 +136,7 @@ class QuizTextParser
             'randomize_questions' => false, 'randomize_choices' => false,
             'choice_label' => 'ABC', 'same_choice_label' => true, 'immediate_correction' => false,
             'final_correction' => false, 'question_number_navigation' => false, 'show' => null, 'points' => null,
+            'category_durations' => null, 'same_category_duration' => false,
         ];
 
         foreach ($lines as $line) {
@@ -170,6 +184,12 @@ class QuizTextParser
                     break;
                 case 'nilai':
                     $header['points'] = $this->parseListSetting($key, $value, true);
+                    break;
+                case 'waktu kategori':
+                    $header['category_durations'] = $this->parseListSetting($key, $value, false);
+                    break;
+                case 'samakan durasi':
+                    $header['same_category_duration'] = $this->parseBoolean($key, $value);
                     break;
             }
         }
@@ -281,6 +301,31 @@ class QuizTextParser
             $categoryIndex = $entry['name'] === null ? $index : $this->findCategory($categories, $entry['name'], 'Nilai');
             $categories[$categoryIndex]['points_mode'] = $entry['value'] === 'set' ? 'set' : 'fixed';
             $categories[$categoryIndex]['points_value'] = $entry['value'] === 'set' ? null : (string) $entry['value'];
+        }
+    }
+
+    /** @param list<array{name:string|null, value:int|string}>|null $setting
+     * @param  list<array<string, mixed>>  $categories
+     */
+    private function applyCategoryDurations(?array $setting, array &$categories, int $durationMinutes, bool $sameDuration): void
+    {
+        $defaultDuration = $sameDuration ? $durationMinutes : intdiv($durationMinutes, max(1, count($categories)));
+        foreach ($categories as $index => &$category) {
+            $category['duration_minutes'] = max(1, $defaultDuration + (! $sameDuration && $index < $durationMinutes % max(1, count($categories)) ? 1 : 0));
+        }
+        unset($category);
+        if ($setting === null) {
+            return;
+        }
+        if (! $this->usesNamedEntries($setting) && count($setting) !== count($categories)) {
+            throw new InvalidArgumentException('Waktu kategori: jumlah durasi harus sama dengan jumlah kategori.');
+        }
+        foreach ($setting as $index => $entry) {
+            if ($entry['value'] < 1 || $entry['value'] > 180) {
+                throw new InvalidArgumentException('Waktu kategori: tiap durasi harus dari 1 sampai 180 menit.');
+            }
+            $categoryIndex = $entry['name'] === null ? $index : $this->findCategory($categories, $entry['name'], 'Waktu kategori');
+            $categories[$categoryIndex]['duration_minutes'] = (int) $entry['value'];
         }
     }
 

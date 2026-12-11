@@ -327,13 +327,18 @@ it('shows question number navigation and restores standard quiz answers when nav
         ->assertSee(__('ui.quiz_navigate_question', ['number' => 3]))
         ->assertSee('x-on:click="navigationOpen = true"', false)
         ->assertSee('data-current-question-number', false)
+        ->assertSee('data-question-status="unanswered"', false)
+        ->assertSee('wire:click="toggleQuestionDoubt(0)"', false)
         ->assertSee('aria-haspopup="dialog"', false)
         ->assertSee('role="dialog" aria-modal="true" aria-labelledby="quiz-question-navigation-title"', false)
         ->assertSee(__('ui.quiz_doubtful_label'))
         ->assertSee('bg-transparent text-dark', false)
         ->call('navigateToQuestion', 1)
         ->set('selectedAnswer', 'B')
+        ->assertSee('data-question-answer="B"', false)
         ->call('submitAnswer')
+        ->assertSee('data-question-answer="B"', false)
+        ->assertSee('data-question-status="answered"', false)
         ->call('navigateToQuestion', 0)
         ->call('navigateToQuestion', 1)
         ->assertSet('activeQuestionIndex', 1)
@@ -342,10 +347,77 @@ it('shows question number navigation and restores standard quiz answers when nav
         ->assertSet('score', 1)
         ->call('toggleQuestionDoubt', 1)
         ->assertSet('questionNavigationDoubts.1', true)
+        ->assertSee('data-question-status="doubtful"', false)
         ->assertSee('bg-amber-100 text-amber-900', false)
         ->call('toggleQuestionDoubt', 1)
         ->assertSet('questionNavigationDoubts.1', false)
+        ->assertSee('data-question-status="answered"', false)
         ->assertSee('bg-blue-100 text-blue-800', false);
+});
+
+it('redirects to the first unanswered question and opens navigation before finishing a standard quiz', function () {
+    $user = User::factory()->create();
+    $quiz = Quiz::query()->create([
+        'user_id' => $user->id,
+        'title' => 'Kuis belum lengkap',
+        'settings' => ['question_number_navigation' => true],
+        'questions' => [
+            ['prompt' => 'Satu?', 'choices' => ['A' => 'A', 'B' => 'B'], 'answers' => ['A']],
+            ['prompt' => 'Dua?', 'choices' => ['A' => 'A', 'B' => 'B'], 'answers' => ['B']],
+            ['prompt' => 'Tiga?', 'choices' => ['A' => 'A', 'B' => 'B'], 'answers' => ['A']],
+        ],
+    ]);
+
+    Livewire::actingAs($user)->test(QuizLibrary::class)
+        ->call('startQuiz', $quiz->id)
+        ->call('beginQuiz')
+        ->set('selectedAnswer', 'A')
+        ->call('submitAnswer')
+        ->call('nextQuestion')
+        ->call('navigateToQuestion', 2)
+        ->set('selectedAnswer', 'A')
+        ->call('submitAnswer')
+        ->call('nextQuestion')
+        ->assertSet('activeQuestionIndex', 1)
+        ->assertSet('quizFinished', false)
+        ->assertDispatched('open-question-navigation');
+});
+
+it('redirects to a doubtful categorized question and opens navigation before finishing', function () {
+    $user = User::factory()->create();
+    $parsed = (new QuizTextParser)->parseCategorized(<<<'QUIZ'
+Nama kuis: Kuis ragu
+Navigasi nomor soal: Ya
+Kategori: Umum
+1.
+Pertanyaan: Pertama?
+Pilihan 1. A
+Jawaban: 1
+2.
+Pertanyaan: Kedua?
+Pilihan 1. B
+Jawaban: 1
+QUIZ);
+    $quiz = Quiz::query()->create([
+        'user_id' => $user->id,
+        'title' => $parsed['title'],
+        'questions' => [],
+        'settings' => $parsed['settings'],
+        'categories' => [],
+        'question_bank' => $parsed['categories'],
+    ]);
+
+    Livewire::actingAs($user)->test(QuizLibrary::class)
+        ->call('startQuiz', $quiz->id)
+        ->call('beginQuiz')
+        ->call('toggleQuestionDoubt', 0)
+        ->set('selectedAnswer', '1')
+        ->call('nextQuestion')
+        ->set('selectedAnswer', '1')
+        ->call('nextQuestion')
+        ->assertSet('activeQuestionIndex', 0)
+        ->assertSet('quizFinished', false)
+        ->assertDispatched('open-question-navigation');
 });
 
 it('saves question number navigation from the standard quiz editor', function () {
@@ -427,11 +499,13 @@ QUIZ);
         ->set('selectedAnswer', '1')
         ->call('navigateToQuestion', 1)
         ->set('selectedAnswer', '2')
+        ->assertSee('data-question-answer="B"', false)
         ->call('navigateToQuestion', 0)
         ->assertSet('selectedAnswer', '1')
         ->call('navigateToQuestion', 1)
         ->assertSet('selectedAnswer', '2')
-        ->assertSet('activeQuestionIndex', 1);
+        ->assertSet('activeQuestionIndex', 1)
+        ->assertSee('data-question-answer="B"', false);
 });
 
 it('places quiz edit and delete actions inside a closed overflow menu', function () {
@@ -975,7 +1049,7 @@ QUIZ;
         ->assertSee('wire:model.live.debounce.500ms="advancedCategories.0.questions.1.prompt"', false)
         ->set('title', 'Kuis setelah edit')
         ->set('description', 'Deskripsi hasil edit')
-        ->set('durationMinutes', 45)
+        ->set('advancedCategories.0.duration_minutes', 45)
         ->set('advancedSettings.randomize_questions', true)
         ->set('advancedSettings.randomize_choices', true)
         ->set('advancedSettings.choice_label', '123')
@@ -1054,11 +1128,21 @@ it('creates a categorized quiz manually with categories, questions, settings, an
         ->set('advancedCategories.1.questions.0.prompt', 'Soal TIU?')
         ->set('advancedCategories.1.questions.0.choices.1', 'Jawaban TIU')
         ->set('advancedCategories.1.questions.0.answers', ['1'])
+        ->set('advancedSettings.same_category_duration', false)
+        ->set('advancedSettings.custom_category_duration', true)
+        ->assertSet('durationMinutes', 60)
+        ->set('advancedCategories.0.duration_minutes', 40)
+        ->assertSet('durationMinutes', 70)
+        ->set('advancedCategories.1.duration_minutes', 20)
+        ->assertSet('durationMinutes', 60)
         ->call('saveQuiz')
         ->assertHasNoErrors();
 
     $quiz = Quiz::query()->where('title', 'Kuis manual kategori')->firstOrFail();
     expect($quiz->question_bank)->toHaveCount(2)
+        ->and($quiz->duration_minutes)->toBe(60)
+        ->and($quiz->question_bank[0]['duration_minutes'])->toBe(40)
+        ->and($quiz->question_bank[1]['duration_minutes'])->toBe(20)
         ->and($quiz->question_bank[0]['questions'])->toHaveCount(2)
         ->and($quiz->question_bank[0]['points_mode'])->toBe('set')
         ->and($quiz->question_bank[0]['questions'][0]['points'])->toBe('2.5')
@@ -1072,6 +1156,102 @@ it('creates a categorized quiz manually with categories, questions, settings, an
             'final_correction' => true,
             'question_number_navigation' => true,
         ]);
+
+    Livewire::actingAs($user)->test(QuizLibrary::class)
+        ->call('editQuiz', $quiz->id)
+        ->assertSet('durationMinutes', 60)
+        ->assertSet('advancedSettings.custom_category_duration', true)
+        ->assertSet('advancedCategories.0.duration_minutes', 40)
+        ->assertSet('advancedCategories.1.duration_minutes', 20);
+});
+
+it('rejects categorized quiz durations whose combined category time exceeds the limit', function () {
+    $user = User::factory()->create();
+
+    Livewire::actingAs($user)->test(QuizLibrary::class)
+        ->call('newCategorizedQuiz')
+        ->call('addAdvancedCategory')
+        ->set('advancedSettings.same_category_duration', false)
+        ->set('advancedSettings.custom_category_duration', true)
+        ->set('advancedCategories.0.duration_minutes', 100)
+        ->set('advancedCategories.1.duration_minutes', 100)
+        ->call('saveQuiz')
+        ->assertHasErrors(['durationMinutes']);
+});
+
+it('keeps category durations equal when the same-duration option is enabled', function () {
+    $user = User::factory()->create();
+
+    Livewire::actingAs($user)->test(QuizLibrary::class)
+        ->call('newCategorizedQuiz')
+        ->call('addAdvancedCategory')
+        ->set('durationMinutes', 15)
+        ->assertSet('advancedCategories.0.duration_minutes', 15)
+        ->assertSet('advancedCategories.1.duration_minutes', 15)
+        ->assertSee('wire:model.live.debounce.500ms="durationMinutes"', false)
+        ->assertDontSee('wire:model.live.debounce.500ms="advancedCategories.0.duration_minutes"', false);
+});
+
+it('uses the editable overall duration for every category when durations are synchronized', function () {
+    $user = User::factory()->create();
+    $quiz = Quiz::query()->create([
+        'user_id' => $user->id,
+        'title' => 'Durasi seragam',
+        'questions' => [],
+        'duration_minutes' => 30,
+        'settings' => [
+            'categorized' => true,
+            'custom_category_duration' => true,
+            'same_category_duration' => true,
+            'randomize_questions' => false,
+            'randomize_choices' => false,
+            'choice_label' => 'ABC',
+            'same_choice_label' => true,
+            'question_number_navigation' => false,
+            'immediate_correction' => false,
+            'final_correction' => false,
+        ],
+        'categories' => [],
+        'question_bank' => [
+            ['name' => 'TWK', 'duration_minutes' => 30, 'show_count' => 1, 'points_mode' => 'fixed', 'points_value' => '1', 'questions' => [['prompt' => 'TWK?', 'choices' => ['1' => 'Ya'], 'answers' => ['1'], 'points' => '1', 'explanation' => '']]],
+            ['name' => 'TIU', 'duration_minutes' => 30, 'show_count' => 1, 'points_mode' => 'fixed', 'points_value' => '1', 'questions' => [['prompt' => 'TIU?', 'choices' => ['1' => 'Ya'], 'answers' => ['1'], 'points' => '1', 'explanation' => '']]],
+        ],
+    ]);
+
+    Livewire::actingAs($user)->test(QuizLibrary::class)
+        ->call('editQuiz', $quiz->id)
+        ->set('durationMinutes', 45)
+        ->call('saveQuiz')
+        ->assertHasNoErrors();
+
+    $quiz->refresh();
+    expect($quiz->duration_minutes)->toBe(45)
+        ->and(array_column($quiz->question_bank, 'duration_minutes'))->toBe([45, 45]);
+});
+
+it('shows each category duration in the quiz settings summary', function () {
+    $user = User::factory()->create();
+    $quiz = Quiz::query()->create([
+        'user_id' => $user->id,
+        'title' => 'Ringkasan durasi kategori',
+        'questions' => [],
+        'duration_minutes' => 50,
+        'settings' => ['categorized' => true, 'custom_category_duration' => true],
+        'categories' => [[
+            'name' => 'TWK', 'show_count' => 1, 'duration_minutes' => 20, 'points_mode' => 'fixed', 'points_value' => '1',
+        ], [
+            'name' => 'TIU', 'show_count' => 1, 'duration_minutes' => 30, 'points_mode' => 'fixed', 'points_value' => '1',
+        ]],
+        'question_bank' => [
+            ['name' => 'TWK', 'show_count' => 1, 'duration_minutes' => 20, 'questions' => [['prompt' => 'Satu?']]],
+            ['name' => 'TIU', 'show_count' => 1, 'duration_minutes' => 30, 'questions' => [['prompt' => 'Dua?']]],
+        ],
+    ]);
+
+    Livewire::actingAs($user)->test(QuizLibrary::class)
+        ->call('startQuiz', $quiz->id)
+        ->assertSee(__('ui.quiz_category_duration').': '.__('ui.quiz_intro_duration', ['minutes' => 20]))
+        ->assertSee(__('ui.quiz_category_duration').': '.__('ui.quiz_intro_duration', ['minutes' => 30]));
 });
 
 it('shows the selected question count on categorized quiz cards and falls back to the full bank', function () {
@@ -1512,7 +1692,7 @@ QUIZ);
         ->and($attempt->result_snapshot['category_scores'][0]['max'])->toBe('2.00');
 });
 
-it('awards points only for a fully correct multi-answer response and excludes unanswered points', function () {
+it('requires categorized questions to be answered before finishing and awards only fully correct points', function () {
     $user = User::factory()->create();
     $parsed = (new QuizTextParser)->parseCategorized(<<<'QUIZ'
 Nama kuis: Penilaian campuran
@@ -1563,6 +1743,10 @@ QUIZ);
         ->call('nextQuestion')
         ->assertSet('activeQuestionIndex', 2)
         ->call('nextQuestion')
+        ->assertSet('quizFinished', false)
+        ->assertSet('activeQuestionIndex', 2)
+        ->set('selectedAnswer', '1')
+        ->call('nextQuestion')
         ->assertSet('quizFinished', true)
         ->assertSee('2.00 / 6.00')
         ->assertSee('Pilih dua jawaban benar?')
@@ -1574,7 +1758,7 @@ QUIZ);
         ->and((float) $attempt->max_score_points)->toBe(6.0)
         ->and($attempt->result_snapshot['questions'][1]['is_correct'])->toBeFalse()
         ->and($attempt->result_snapshot['questions'][1]['points_earned'])->toBe('0')
-        ->and($attempt->result_snapshot['questions'][2]['selected_answers'])->toBe([])
+        ->and($attempt->result_snapshot['questions'][2]['selected_answers'])->toBe(['1'])
         ->and($attempt->result_snapshot['questions'][2]['points_earned'])->toBe('0');
 });
 
