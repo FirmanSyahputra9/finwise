@@ -428,6 +428,8 @@ let TOOL_SHOP = [
         stockKey: "toolShovel",
     },
 ];
+const ESSENCE_PACK_AMOUNT = 5;
+const ESSENCE_PACK_PRICE = 5000;
 let CRATE_TYPES = {
     free: {
         name: "Free",
@@ -2023,7 +2025,7 @@ function loadState() {
                 FAMILIAR_IDS.filter((id) => Number(savedLevels[id]) > 1).map(
                     (id) => [
                         id,
-                        Math.min(10, Math.floor(Number(savedLevels[id]))),
+                        Math.min(100, Math.floor(Number(savedLevels[id]))),
                     ],
                 ),
             );
@@ -2044,14 +2046,14 @@ function loadState() {
                     id,
                     {
                         hp: Math.min(
-                            9,
+                            99,
                             Math.max(
                                 0,
                                 Math.floor(Number(savedAttributes[id].hp) || 0),
                             ),
                         ),
                         attack: Math.min(
-                            9,
+                            99,
                             Math.max(
                                 0,
                                 Math.floor(
@@ -2060,7 +2062,7 @@ function loadState() {
                             ),
                         ),
                         defense: Math.min(
-                            9,
+                            99,
                             Math.max(
                                 0,
                                 Math.floor(
@@ -2436,7 +2438,7 @@ function loadState() {
                                 return {
                                     id: member.id,
                                     level: Math.min(
-                                        10,
+                                        100,
                                         Math.max(
                                             1,
                                             Math.floor(
@@ -3500,6 +3502,13 @@ function renderShop() {
         toolRow.appendChild(card);
     });
 
+    const essenceRow = document.getElementById("shop-essence-row");
+    if (essenceRow) {
+        const canBuyEssence =
+            state.fantasy.essence + ESSENCE_PACK_AMOUNT <= 1_000_000;
+        essenceRow.innerHTML = `<div class="shop-essence-card"><span class="shop-tool-emoji">✨</span><span class="shop-tool-name">${bloomT("static_essence_pack")}</span><span class="shop-tool-price">🪙 ${ESSENCE_PACK_PRICE}</span><span class="shop-tool-stock">+${ESSENCE_PACK_AMOUNT} ✨</span><button class="buy-btn" onclick="buyEssence()" ${state.coins < ESSENCE_PACK_PRICE || !canBuyEssence ? "disabled" : ""}>${bloomT("buy")}</button></div>`;
+    }
+
     renderShopCrates();
 
     // Seeds — show ALL slots even if sold out
@@ -4013,13 +4022,13 @@ function closeSpiritGrove() {
 function familiarStats(id) {
     const base = FAMILIARS[id];
     const level = Math.min(
-        10,
+        100,
         Math.max(1, Number(state.fantasy.levels[id]) || 1),
     );
     const attributes = state.fantasy.attributes[id] || {};
     const skill = SPIRIT_SKILLS[id];
     const skillLevel = Math.min(
-        5,
+        20,
         Math.max(1, Number(state.fantasy.skillLevels[id]) || 1),
     );
     return {
@@ -4091,8 +4100,8 @@ function renderSpiritGrove() {
                   const freePoints = availableSpiritAttributePoints(id);
                   return `<article class="spirit-card ${assigned ? "is-assigned" : ""}"><span class="spirit-card-portrait spirit-${id}" aria-hidden="true"><i class="sprite-art"></i></span>
       <div class="spirit-card-info"><strong>${bloomT(`msg_spirit_${id}`)} · Lv. ${familiar.level}</strong><span>${bloomT(`msg_rarity_${familiar.rarity}`)} · HP <i class="spirit-attribute-base">${familiar.hp - familiar.attributeBonuses.hp}</i>${familiar.attributeBonuses.hp ? ` <i class="spirit-attribute-bonus">(+${familiar.attributeBonuses.hp})</i>` : ""} · ATK <i class="spirit-attribute-base">${familiar.attack - familiar.attributeBonuses.attack}</i>${familiar.attributeBonuses.attack ? ` <i class="spirit-attribute-bonus">(+${familiar.attributeBonuses.attack})</i>` : ""} · DEF <i class="spirit-attribute-base">${familiar.defense - familiar.attributeBonuses.defense}</i>${familiar.attributeBonuses.defense ? ` <i class="spirit-attribute-bonus">(+${familiar.attributeBonuses.defense})</i>` : ""}</span><small>${bloomT("msg_owned_count", { count: fantasy.creatures[id] })}</small></div>
-      <div class="spirit-card-actions"><button type="button" onclick="toggleSpiritParty('${id}')" ${fantasy.battle ? "disabled" : ""}>${bloomT(assigned ? "msg_party_remove" : "msg_party_add")}</button><button type="button" onclick="trainSpirit('${id}')" ${fantasy.battle || familiar.level >= 100 || fantasy.essence < trainingCost ? "disabled" : ""}>${familiar.level >= 100/stat ? bloomT("msg_level_max") : bloomT("msg_train", { cost: trainingCost })}</button></div>
-      <div class="spirit-card-progression"><span class="spirit-skill-info"><button type="button" class="spirit-skill-icon spirit-skill-${familiar.skillStyle}" onclick="toggleSpiritSkillInfo('${id}')" onpointerenter="showSpiritSkillInfo('${id}')" onpointerleave="scheduleHideSpiritSkillInfo('${id}')" onfocus="showSpiritSkillInfo('${id}')" onblur="scheduleHideSpiritSkillInfo('${id}')" aria-describedby="spirit-skill-tooltip-${id}" aria-label="${bloomT("msg_skill_info", { skill: skillName })}" aria-expanded="${openSpiritSkillInfo === id ? "true" : "false"}">${spiritSkillIcon(familiar.skillStyle)}</button><span id="spirit-skill-tooltip-${id}" class="spirit-skill-tooltip" role="tooltip" popover="manual" onpointerenter="keepSpiritSkillInfoOpen()" onpointerleave="scheduleHideSpiritSkillInfo('${id}')"><strong>${skillName} · Lv. ${familiar.skillLevel}</strong><span>${skillDescription}</span><small>${skillPowerSummary(familiar.skillId, familiar.skillPower)}</small><small>${bloomT("msg_skill_cost", { cost: familiar.skillCost })} · ${bloomT("msg_skill_cooldown", { turns: familiar.skillCooldownMax })}</small></span></span><button type="button" onclick="upgradeSpiritSkill('${id}')" ${fantasy.battle || familiar.skillLevel >= 5 || fantasy.creatures[id] - 1 < skillCost ? "disabled" : ""}>${familiar.skillLevel >= 5 ? bloomT("msg_skill_max") : bloomT("msg_skill_upgrade", { count: skillCost })}</button></div>
+      <div class="spirit-card-actions"><button type="button" onclick="toggleSpiritParty('${id}')" ${fantasy.battle ? "disabled" : ""}>${bloomT(assigned ? "msg_party_remove" : "msg_party_add")}</button><button type="button" onclick="trainSpirit('${id}')" ${fantasy.battle || familiar.level >= 100 || fantasy.essence < trainingCost ? "disabled" : ""}>${familiar.level >= 100 ? bloomT("msg_level_max") : bloomT("msg_train", { cost: trainingCost })}</button></div>
+      <div class="spirit-card-progression"><span class="spirit-skill-info"><button type="button" class="spirit-skill-icon spirit-skill-${familiar.skillStyle}" onclick="toggleSpiritSkillInfo('${id}')" onpointerenter="showSpiritSkillInfo('${id}')" onpointerleave="scheduleHideSpiritSkillInfo('${id}')" onfocus="showSpiritSkillInfo('${id}')" onblur="scheduleHideSpiritSkillInfo('${id}')" aria-describedby="spirit-skill-tooltip-${id}" aria-label="${bloomT("msg_skill_info", { skill: skillName })}" aria-expanded="${openSpiritSkillInfo === id ? "true" : "false"}">${spiritSkillIcon(familiar.skillStyle)}</button><span id="spirit-skill-tooltip-${id}" class="spirit-skill-tooltip" role="tooltip" popover="manual" onpointerenter="keepSpiritSkillInfoOpen()" onpointerleave="scheduleHideSpiritSkillInfo('${id}')"><strong>${skillName} · Lv. ${familiar.skillLevel}</strong><span>${skillDescription}</span><small>${skillPowerSummary(familiar.skillId, familiar.skillPower)}</small><small>${bloomT("msg_skill_cost", { cost: familiar.skillCost })} · ${bloomT("msg_skill_cooldown", { turns: familiar.skillCooldownMax })}</small></span></span><button type="button" onclick="upgradeSpiritSkill('${id}')" ${fantasy.battle || familiar.skillLevel >= 20 || fantasy.creatures[id] - 1 < skillCost ? "disabled" : ""}>${familiar.skillLevel >= 20 ? bloomT("msg_skill_max") : bloomT("msg_skill_upgrade", { count: skillCost })}</button></div>
       <div class="spirit-attribute-allocation"><span>${bloomT("msg_attribute_points")}: ${freePoints}</span><div><button type="button" onclick="allocateSpiritAttribute('${id}','hp')" ${fantasy.battle || freePoints < 1 ? "disabled" : ""}>${bloomT("msg_attribute_hp")} +</button><button type="button" onclick="allocateSpiritAttribute('${id}','attack')" ${fantasy.battle || freePoints < 1 ? "disabled" : ""}>${bloomT("msg_attribute_attack")} +</button><button type="button" onclick="allocateSpiritAttribute('${id}','defense')" ${fantasy.battle || freePoints < 1 ? "disabled" : ""}>${bloomT("msg_attribute_defense")} +</button></div></div></article>`;
               })
               .join("")
@@ -4159,8 +4168,8 @@ function renderFantasyCodexEntry({
 }
 
 function renderFantasyCodex() {
-    const maxSkillLevel = 10;
-    const maxSpiritLevel = maxSkillLevel * 10;
+    const maxSkillLevel = 20;
+    const maxSpiritLevel = 100;
     const bossMaximumWins = SPIRIT_BOSSES.map((boss, index) =>
         index === 0 ? 2 : index === 1 ? 7 : (100 - boss.level) * 3,
     );
@@ -4443,11 +4452,11 @@ function toggleSpiritSkillInfo(id) {
 function upgradeSpiritSkill(id) {
     if (state.fantasy.battle || !FAMILIARS[id]) return;
     const skillLevel = Math.min(
-        5,
+        20,
         Math.max(1, Number(state.fantasy.skillLevels[id]) || 1),
     );
     const duplicateCost = skillLevel;
-    if (skillLevel >= 5 || state.fantasy.creatures[id] - 1 < duplicateCost)
+    if (skillLevel >= 20 || state.fantasy.creatures[id] - 1 < duplicateCost)
         return;
     state.fantasy.creatures[id] -= duplicateCost;
     state.fantasy.skillLevels[id] = skillLevel + 1;
@@ -5575,6 +5584,31 @@ function buyTool(id) {
             item: bloomT(t.id === "wateringcan" ? "water_can" : "shovel"),
         }),
     );
+}
+function buyEssence() {
+    if (state.coins < ESSENCE_PACK_PRICE) {
+        showToast(bloomT("msg_insufficient_coins"));
+        return;
+    }
+    if (state.fantasy.essence + ESSENCE_PACK_AMOUNT > 1_000_000) {
+        showToast(bloomT("msg_essence_limit"));
+        return;
+    }
+
+    state.coins -= ESSENCE_PACK_PRICE;
+    state.fantasy.essence += ESSENCE_PACK_AMOUNT;
+    saveState();
+    renderCoins();
+    renderShop();
+    if (
+        document
+            .getElementById("spirit-grove-overlay")
+            ?.classList.contains("open")
+    ) {
+        renderSpiritGrove();
+    }
+    playSound("buy");
+    showToast(bloomT("msg_purchased", { item: bloomT("msg_essence") }));
 }
 function buySeed(idx) {
     const item = state.shopState.seeds[idx];

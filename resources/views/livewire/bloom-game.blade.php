@@ -1,5 +1,5 @@
 @push('game-styles')
-    <link rel="stylesheet" href="{{ asset('app/games/bloom/bloom-game.css') }}?v=27">
+    <link rel="stylesheet" href="{{ asset('app/games/bloom/bloom-game.css') }}?v=28">
 @endpush
 
 <div id="bloom-game-component" class="bloom-game-host" wire:ignore data-user-id="{{ $userId }}"
@@ -66,7 +66,7 @@
     </div>
 
     <script defer src="{{ asset('app/games/bloom/bloom-battle.js') }}?v=3"></script>
-    <script defer src="{{ asset('app/games/bloom/bloom-game.js') }}?v=28"></script>
+    <script defer src="{{ asset('app/games/bloom/bloom-game.js') }}?v=32"></script>
 
     @script
         <script>
@@ -176,6 +176,10 @@
             <div>
                 <div class="shop-section-label">🛠️ {{ __('ui.bloom.tools') }}</div>
                 <div id="shop-tools-row"></div>
+            </div>
+            <div>
+                <div class="shop-section-label">✨ {{ __('ui.bloom_static.essence_shop') }}</div>
+                <div id="shop-essence-row"></div>
             </div>
             <div>
                 <div class="shop-section-label">

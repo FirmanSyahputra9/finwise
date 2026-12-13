@@ -251,6 +251,7 @@
   display: flex; flex-direction: column; align-items: center; gap: 6px;
   box-shadow: 0 4px 14px rgba(0,0,0,0.3);
 }
+.shop-essence-card { display:flex; flex-direction:column; align-items:center; gap:7px; width:100%; padding:12px; border-radius:14px; background:linear-gradient(135deg,#3b2467,#5b3286); border:2px solid #c084fc; }
 .shop-tool-card.water-card  { background: linear-gradient(135deg, #0c4a6e, #075985); border: 2px solid #38bdf8; }
 .shop-tool-card.shovel-card { background: linear-gradient(135deg, #44240a, #6b3a1f); border: 2px solid #a16207; }
 .shop-tool-emoji  { font-size: 38px; }

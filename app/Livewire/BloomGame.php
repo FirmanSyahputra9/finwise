@@ -62,14 +62,14 @@ class BloomGame extends Component
             'gameState.fantasy.creatures' => ['sometimes', 'array:sprout_fox,dew_deer,cinder_cat,storm_hare,moon_owl,prism_dragon'],
             'gameState.fantasy.creatures.*' => ['integer', 'min:0', 'max:100000'],
             'gameState.fantasy.levels' => ['sometimes', 'array:sprout_fox,dew_deer,cinder_cat,storm_hare,moon_owl,prism_dragon'],
-            'gameState.fantasy.levels.*' => ['integer', 'between:1,10'],
+            'gameState.fantasy.levels.*' => ['integer', 'between:1,100'],
             'gameState.fantasy.skillLevels' => ['sometimes', 'array:sprout_fox,dew_deer,cinder_cat,storm_hare,moon_owl,prism_dragon'],
-            'gameState.fantasy.skillLevels.*' => ['integer', 'between:1,5'],
+            'gameState.fantasy.skillLevels.*' => ['integer', 'between:1,20'],
             'gameState.fantasy.attributes' => ['sometimes', 'array:sprout_fox,dew_deer,cinder_cat,storm_hare,moon_owl,prism_dragon'],
             'gameState.fantasy.attributes.*' => ['array:hp,attack,defense'],
-            'gameState.fantasy.attributes.*.hp' => ['sometimes', 'integer', 'between:0,9'],
-            'gameState.fantasy.attributes.*.attack' => ['sometimes', 'integer', 'between:0,9'],
-            'gameState.fantasy.attributes.*.defense' => ['sometimes', 'integer', 'between:0,9'],
+            'gameState.fantasy.attributes.*.hp' => ['sometimes', 'integer', 'between:0,99'],
+            'gameState.fantasy.attributes.*.attack' => ['sometimes', 'integer', 'between:0,99'],
+            'gameState.fantasy.attributes.*.defense' => ['sometimes', 'integer', 'between:0,99'],
             'gameState.fantasy.party' => ['sometimes', 'array', 'max:3'],
             'gameState.fantasy.party.*' => ['string', 'distinct', 'in:sprout_fox,dew_deer,cinder_cat,storm_hare,moon_owl,prism_dragon'],
             'gameState.fantasy.wins' => ['sometimes', 'integer', 'min:0', 'max:1000000'],
@@ -105,7 +105,7 @@ class BloomGame extends Component
             'gameState.fantasy.battle.roster.*.defense' => ['required_with:gameState.fantasy.battle.roster', 'integer', 'min:0', 'max:1000'],
             'gameState.fantasy.battle.roster.*.hp' => ['required_with:gameState.fantasy.battle.roster', 'integer', 'min:0', 'max:10000'],
             'gameState.fantasy.battle.roster.*.maxHp' => ['required_with:gameState.fantasy.battle.roster', 'integer', 'min:1', 'max:10000'],
-            'gameState.fantasy.battle.roster.*.level' => ['sometimes', 'integer', 'between:1,10'],
+            'gameState.fantasy.battle.roster.*.level' => ['sometimes', 'integer', 'between:1,100'],
             'gameState.fantasy.battle.roster.*.mp' => ['sometimes', 'integer', 'between:0,100'],
             'gameState.fantasy.battle.roster.*.maxMp' => ['sometimes', 'integer', 'between:1,100'],
             'gameState.fantasy.battle.roster.*.skillLevel' => ['sometimes', 'integer', 'between:1,5'],
@@ -221,7 +221,7 @@ class BloomGame extends Component
         $rankedPlayers = $players
             ->sortByDesc('coins')
             ->values()
-            ->map(fn ($player): array => [
+            ->map(fn($player): array => [
                 'nickname' => (string) $player->name,
                 'avatarUrl' => $player->profile_photo_path
                     ? route('profile.photo.show', ['path' => $player->profile_photo_path])
@@ -242,7 +242,7 @@ class BloomGame extends Component
         $gameState = $save->game_state ?? [];
         $gameState['fantasy'] = $fantasySave?->fantasy_state ?? $gameState['fantasy'] ?? $this->defaultFantasyState();
         $locale = in_array(app()->getLocale(), ['id', 'en', 'ja'], true) ? app()->getLocale() : 'id';
-        $uiTranslations = require lang_path($locale.'/ui.php');
+        $uiTranslations = require lang_path($locale . '/ui.php');
 
         return view('livewire.bloom-game', [
             'gameState' => $gameState,
@@ -257,11 +257,11 @@ class BloomGame extends Component
                 'keys' => array_merge(
                     __('ui.bloom'),
                     array_combine(
-                        array_map(fn (string $key): string => 'msg_'.$key, array_keys($uiTranslations['bloom_messages'] ?? [])),
+                        array_map(fn(string $key): string => 'msg_' . $key, array_keys($uiTranslations['bloom_messages'] ?? [])),
                         array_values($uiTranslations['bloom_messages'] ?? []),
                     ) ?: [],
                     array_combine(
-                        array_map(fn (string $key): string => 'static_'.$key, array_keys($uiTranslations['bloom_static'] ?? [])),
+                        array_map(fn(string $key): string => 'static_' . $key, array_keys($uiTranslations['bloom_static'] ?? [])),
                         array_values($uiTranslations['bloom_static'] ?? []),
                     ) ?: [],
                     $uiTranslations['bloom_text'] ?? [],

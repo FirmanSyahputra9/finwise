@@ -47,15 +47,65 @@ it('lists Bloom Garden in More and renders its Blade game with the database acco
         ->assertSee('id="leaderboard-fab"', false)
         ->assertSee('app/games/bloom/bloom-game.css', false)
         ->assertSee('app/games/bloom/bloom-battle.js', false)
-        ->assertSee('bloom-game.css?v=27', false)
+        ->assertSee('bloom-game.css?v=28', false)
         ->assertSee('bloom-battle.js?v=3', false)
-        ->assertSee('bloom-game.js?v=28', false)
+        ->assertSee('bloom-game.js?v=31', false)
         ->assertSee('app/games/bloom/bloom-game.js', false)
         ->assertDontSee('<iframe', false);
 
     $this->get(route('bloom', ['game_launch' => '1', 'game_icon' => 'bloom']))
         ->assertOk()
         ->assertSee('class="game-launch-icon-tile grid place-items-center"', false);
+});
+
+it('offers a localized five-essence RPG pack for 250 coins and persists its reward in Bloom state', function () {
+    $view = file_get_contents(resource_path('views/livewire/bloom-game.blade.php'));
+    $script = file_get_contents(public_path('app/games/bloom/bloom-game.js'));
+
+    expect($view)->toContain("__('ui.bloom_static.essence_shop')")
+        ->and($script)->toContain('const ESSENCE_PACK_AMOUNT = 5;')
+        ->toContain('const ESSENCE_PACK_PRICE = 250;')
+        ->toContain('state.coins -= ESSENCE_PACK_PRICE;')
+        ->toContain('state.fantasy.essence += ESSENCE_PACK_AMOUNT;')
+        ->toContain('saveState();')
+        ->toContain('renderShop();')
+        ->toContain('bloomT("static_essence_pack")')
+        ->toContain('bloomT("msg_essence_limit")');
+
+    foreach (['id', 'en', 'ja'] as $locale) {
+        $translations = require lang_path($locale.'/ui.php');
+        expect($translations['bloom_static']['essence_shop'])->not->toBeEmpty()
+            ->and($translations['bloom_static']['essence_pack'])->not->toBeEmpty()
+            ->and($translations['bloom_messages']['essence_limit'])->not->toBeEmpty();
+    }
+});
+
+it('supports spirit training through level 100 and keeps it aligned with save validation', function () {
+    $script = file_get_contents(public_path('app/games/bloom/bloom-game.js'));
+    $component = file_get_contents(app_path('Livewire/BloomGame.php'));
+
+    expect($script)
+        ->toContain('familiar.level >= 100')
+        ->toContain('stats.level >= 100 || state.fantasy.essence < cost')
+        ->toContain('Math.min(100, Math.floor(Number(savedLevels[id])))')
+        ->and($component)
+        ->toContain("'gameState.fantasy.levels.*' => ['integer', 'between:1,100']")
+        ->toContain("'gameState.fantasy.battle.roster.*.level' => ['sometimes', 'integer', 'between:1,100']");
+
+    $player = User::factory()->create();
+    $state = json_decode(bloomPayload(0, 0, 0), true, flags: JSON_THROW_ON_ERROR);
+    $state['fantasy'] = ['levels' => ['sprout_fox' => 100], 'attributes' => ['sprout_fox' => ['hp' => 99]]];
+
+    Livewire::actingAs($player)->test(BloomGame::class)
+        ->call('saveProgress', json_encode($state, JSON_THROW_ON_ERROR))
+        ->assertHasNoErrors();
+
+    expect(BloomFantasySave::query()->where('user_id', $player->id)->firstOrFail()->fantasy_state['levels']['sprout_fox'])->toBe(100);
+
+    $state['fantasy']['levels']['sprout_fox'] = 101;
+    Livewire::actingAs($player)->test(BloomGame::class)
+        ->call('saveProgress', json_encode($state, JSON_THROW_ON_ERROR))
+        ->assertHasErrors('gameState.fantasy.levels.sprout_fox');
 });
 
 it('provides Bloom interface translations for each supported application locale', function () {
@@ -635,8 +685,8 @@ it('renders unique public sprites for every battle spirit and boss', function ()
         ->toContain('function renderFantasyCodex()')
         ->toContain('function selectFantasyCodexCategory(category)')
         ->toContain('function fantasyCodexPortrait(kind, id, sprite)')
-        ->toContain('const maxSpiritLevel = 10')
-        ->toContain('const maxSkillLevel = 5')
+        ->toContain('const maxSpiritLevel = 100')
+        ->toContain('const maxSkillLevel = 20')
         ->toContain('const maxEnemyLevel = Math.max(...SPIRIT_BOSSES.map')
         ->toContain('const maxBossLevel = Math.min(100, boss.level + Math.floor(winsAtMaxLevel / 3))')
         ->toContain('FAMILIAR_IDS.map(id =>')
