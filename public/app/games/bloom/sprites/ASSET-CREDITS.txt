@@ -1,0 +1,11 @@
+﻿Assets battle Fantasy Bloom
+
+Animated Wild Animals — ScratchIO (CC0)
+Source: https://opengameart.org/content/animated-wild-animals
+Files used: Fox, Deer, and Rabbit idle/run sprite strips. The source set provides idle, run, and walk animations. Optional attribution; included here for provenance.
+
+Tiny Creatures — Clint Bellanger, with Kenney as collaborator (CC0 1.0)
+Source: https://opengameart.org/content/tiny-creatures
+File used: tilemap.png. Optional attribution: Tiny Creatures by Clint Bellanger.
+
+Both sources are distributed under CC0. The original source pages and included license information are the authoritative license references.

@@ -46,6 +46,10 @@ it('lists Bloom Garden in More and renders its Blade game with the database acco
         ->assertSee('onclick="openLeaderboard()"', false)
         ->assertSee('id="leaderboard-fab"', false)
         ->assertSee('app/games/bloom/bloom-game.css', false)
+        ->assertSee('app/games/bloom/bloom-battle.js', false)
+        ->assertSee('bloom-game.css?v=27', false)
+        ->assertSee('bloom-battle.js?v=3', false)
+        ->assertSee('bloom-game.js?v=28', false)
         ->assertSee('app/games/bloom/bloom-game.js', false)
         ->assertDontSee('<iframe', false);
 
@@ -484,6 +488,263 @@ it('renders the fantasy grove in each locale and persists its validated companio
         ->toEqual($state['fantasy'])
         ->and(BloomFantasySave::query()->where('user_id', $player->id)->firstOrFail()->fantasy_state)
         ->toEqual($state['fantasy']);
+});
+
+it('persists an in-progress turn action to both Bloom snapshots without losing its sequence', function () {
+    $player = User::factory()->create();
+    $state = json_decode(bloomPayload(0, 0, 0), true, flags: JSON_THROW_ON_ERROR);
+    $state['fantasy'] = [
+        'hunts' => 0, 'lastHuntAt' => 0,
+        'creatures' => ['sprout_fox' => 1, 'moon_owl' => 1],
+        'levels' => [], 'party' => ['sprout_fox', 'moon_owl'],
+        'wins' => 0, 'essence' => 0, 'buff' => null,
+        'battle' => [
+            'boss' => 'bramble_guardian', 'hp' => 118, 'maxHp' => 124,
+            'bossHp' => 69, 'maxBossHp' => 82, 'attack' => 34, 'defense' => 11,
+            'attackBonus' => 0,
+            'roster' => [
+                ['id' => 'sprout_fox', 'style' => 'melee', 'attack' => 13, 'defense' => 5, 'hp' => 50, 'maxHp' => 56],
+                ['id' => 'moon_owl', 'style' => 'magic', 'attack' => 21, 'defense' => 6, 'hp' => 68, 'maxHp' => 68],
+            ],
+            'partyCount' => 2, 'phase' => 'player', 'nextPartyIndex' => 1,
+            'bossTargetIndex' => 0, 'round' => 1, 'actionSequence' => 1,
+            'pendingAction' => ['id' => 1, 'type' => 'player-attack', 'actorIndex' => 0, 'target' => 'boss', 'damage' => 17, 'style' => 'melee', 'critical' => false, 'outcome' => null],
+            'status' => 'active', 'rewardGranted' => false,
+        ],
+    ];
+
+    Livewire::actingAs($player)->test(BloomGame::class)
+        ->call('saveProgress', json_encode($state, JSON_THROW_ON_ERROR))
+        ->assertHasNoErrors();
+
+    expect(BloomGardenSave::query()->where('user_id', $player->id)->firstOrFail()->game_state['fantasy']['battle'])
+        ->toEqual($state['fantasy']['battle'])
+        ->and(BloomFantasySave::query()->where('user_id', $player->id)->firstOrFail()->fantasy_state['battle'])
+        ->toEqual($state['fantasy']['battle']);
+
+    $state['fantasy']['battle']['hp'] = 0;
+    $state['fantasy']['battle']['roster'][0]['hp'] = 0;
+    $state['fantasy']['battle']['roster'][1]['hp'] = 0;
+    $state['fantasy']['battle']['pendingAction'] = ['id' => 2, 'type' => 'defeat', 'damage' => 0, 'target' => null, 'outcome' => 'defeat'];
+    $state['fantasy']['battle']['status'] = 'defeat';
+
+    Livewire::actingAs($player)->test(BloomGame::class)
+        ->call('saveProgress', json_encode($state, JSON_THROW_ON_ERROR))
+        ->assertHasNoErrors();
+});
+
+it('persists enemy turns, levels, and the enemy formation in both Bloom snapshots', function () {
+    $player = User::factory()->create();
+    $state = json_decode(bloomPayload(0, 0, 0), true, flags: JSON_THROW_ON_ERROR);
+    $state['fantasy'] = [
+        'hunts' => 0, 'lastHuntAt' => 0,
+        'creatures' => ['sprout_fox' => 2], 'levels' => ['sprout_fox' => 3],
+        'skillLevels' => ['sprout_fox' => 2], 'attributes' => ['sprout_fox' => ['hp' => 1]],
+        'party' => ['sprout_fox'], 'wins' => 0, 'essence' => 0, 'buff' => null,
+        'battle' => [
+            'boss' => 'bramble_guardian', 'bossLevel' => 3, 'bossAttack' => 24,
+            'bossMp' => 28, 'maxBossMp' => 60, 'bossSkillId' => 'thorn_slam', 'bossSkillKind' => 'damage',
+            'bossSkillStyle' => 'boss', 'bossSkillPower' => 175, 'bossSkillCost' => 34, 'bossSkillCooldown' => 0, 'bossSkillCooldownMax' => 1,
+            'hp' => 56, 'maxHp' => 56, 'bossHp' => 190, 'maxBossHp' => 190,
+            'attack' => 17, 'defense' => 7, 'attackBonus' => 0,
+            'roster' => [['id' => 'sprout_fox', 'level' => 3, 'style' => 'melee', 'attack' => 17, 'defense' => 7, 'hp' => 56, 'maxHp' => 56, 'mp' => 28, 'maxMp' => 60, 'skillLevel' => 2, 'skillId' => 'fox_pounce', 'skillKind' => 'damage', 'skillStyle' => 'melee', 'skillPower' => 185, 'skillCost' => 24, 'skillCooldown' => 0, 'skillCooldownMax' => 1]],
+            'enemies' => [['id' => 'enemy_wolf', 'sprite' => 'asset_wolf', 'style' => 'melee', 'level' => 1, 'hp' => 58, 'maxHp' => 58, 'attack' => 13, 'defense' => 4, 'mp' => 30, 'maxMp' => 60, 'skillLevel' => 1, 'skillId' => 'enemy_wolf_howl', 'skillKind' => 'damage', 'skillStyle' => 'melee', 'skillPower' => 160, 'skillCost' => 26, 'skillCooldown' => 0, 'skillCooldownMax' => 1]],
+            'partyCount' => 1, 'phase' => 'enemy', 'nextPartyIndex' => 1, 'nextEnemyIndex' => 1,
+            'bossTargetIndex' => 0, 'round' => 1, 'actionSequence' => 1,
+            'pendingAction' => ['id' => 1, 'type' => 'enemy-skill', 'actorEnemyIndex' => 0, 'target' => 'spirit', 'targetIndex' => 0, 'skillId' => 'enemy_wolf_howl', 'damage' => 8, 'style' => 'melee', 'critical' => false, 'outcome' => null],
+            'status' => 'active', 'rewardGranted' => false,
+        ],
+    ];
+
+    Livewire::actingAs($player)->test(BloomGame::class)
+        ->call('saveProgress', json_encode($state, JSON_THROW_ON_ERROR))
+        ->assertHasNoErrors();
+
+    $persistedBattle = $state['fantasy']['battle'];
+    unset($persistedBattle['enemies'][0]['sprite'], $persistedBattle['enemies'][0]['style']);
+
+    expect(BloomGardenSave::query()->where('user_id', $player->id)->firstOrFail()->game_state['fantasy']['battle'])
+        ->toEqual($persistedBattle)
+        ->and(BloomFantasySave::query()->where('user_id', $player->id)->firstOrFail()->fantasy_state['battle'])
+        ->toEqual($persistedBattle)
+        ->and(BloomGardenSave::query()->where('user_id', $player->id)->firstOrFail()->game_state['fantasy']['skillLevels'])
+        ->toBe(['sprout_fox' => 2])
+        ->and(BloomFantasySave::query()->where('user_id', $player->id)->firstOrFail()->fantasy_state['attributes'])
+        ->toBe(['sprout_fox' => ['hp' => 1]]);
+
+    $state['fantasy']['battle']['enemies'][] = [
+        'id' => 'enemy_treant', 'level' => 1, 'hp' => 70, 'maxHp' => 70, 'attack' => 10, 'defense' => 5,
+    ];
+    $state['fantasy']['battle']['enemies'][] = [
+        'id' => 'enemy_deer', 'level' => 1, 'hp' => 58, 'maxHp' => 58, 'attack' => 9, 'defense' => 5,
+    ];
+    expect($state['fantasy']['battle']['enemies'])->toHaveCount(3);
+
+    Livewire::actingAs($player)->test(BloomGame::class)
+        ->call('saveProgress', json_encode($state, JSON_THROW_ON_ERROR))
+        ->assertHasErrors('gameState.fantasy.battle.enemies');
+});
+
+it('keeps all animated battle controls and result labels translated', function () {
+    $battleKeys = ['battle_flee', 'battle_speed', 'battle_close', 'battle_turn', 'battle_round', 'battle_skill_turn', 'battle_mp', 'battle_heal', 'battle_victory', 'battle_defeat', 'battle_hit', 'skill_label', 'skill_upgrade', 'skill_max', 'skill_info', 'skill_cost', 'skill_cooldown', 'skill_ready', 'skill_cooldown_rounds', 'skill_power', 'skill_power_bonus', 'attribute_points', 'attribute_hp', 'attribute_attack', 'attribute_defense', 'codex_open', 'codex_title', 'codex_spirits', 'codex_minions', 'codex_bosses', 'codex_attack_type', 'codex_type_label', 'codex_max_level', 'codex_attribute_points', 'codex_skill', 'codex_hp', 'codex_attack', 'codex_defense', 'codex_mp', 'codex_not_applicable', 'codex_type_melee', 'codex_type_support', 'codex_type_ranged', 'codex_type_magic', 'codex_type_breath', 'codex_type_boss', 'enemy_fox', 'enemy_deer', 'enemy_cat', 'enemy_hare', 'enemy_owl', 'enemy_drake', 'enemy_wolf', 'enemy_treant', 'enemy_golem'];
+    $skillIds = ['fox_pounce', 'forest_mend', 'ember_claw', 'gale_arrow', 'lunar_bolt', 'prism_breath', 'enemy_fox_pounce', 'enemy_deer_mend', 'enemy_cat_flare', 'enemy_hare_gale', 'enemy_owl_moonbolt', 'enemy_drake_breath', 'enemy_wolf_howl', 'enemy_treant_rootslam', 'enemy_golem_crush', 'thorn_slam', 'inferno_breath', 'prism_crush'];
+
+    foreach (['id', 'en', 'ja'] as $locale) {
+        $messages = require lang_path($locale.'/ui.php');
+
+        foreach ([...$battleKeys, ...array_map(fn ($id) => 'skill_'.$id, $skillIds), ...array_map(fn ($id) => 'skill_desc_'.$id, $skillIds)] as $key) {
+            expect($messages['bloom_messages'][$key] ?? null)->not->toBeEmpty();
+        }
+    }
+});
+
+it('renders unique public sprites for every battle spirit and boss', function () {
+    $script = file_get_contents(public_path('app/games/bloom/bloom-game.js'));
+    $battleScript = file_get_contents(public_path('app/games/bloom/bloom-battle.js'));
+    $styles = file_get_contents(public_path('app/games/bloom/bloom-game.css'));
+
+    expect($script)
+        ->toContain('class="boss-art"')
+        ->toContain('class="sprite-art"')
+        ->toContain('spirit-card-portrait spirit-${id}')
+        ->toContain('class="arena-enemies"')
+        ->toContain('function battleEnemySprite(enemy, index, count)')
+        ->toContain("const formation = count === 1 || index === 0 ? 'upper' : 'lower';")
+        ->toContain('Array.from({ length:2 }')
+        ->toContain('Lv. ${battle.bossLevel}')
+        ->toContain('Lv. ${member.level || 1}')
+        ->toContain('Lv. ${enemy.level}')
+        ->toContain('data-spirit-hp-label="${index}">${member.hp}/${member.maxHp}')
+        ->toContain('data-enemy-hp-label="${index}">${enemy.hp}/${enemy.maxHp}')
+        ->toContain('id="battle-boss-hp-label">${battle.bossHp}/${battle.maxBossHp}')
+        ->toContain('bloomT(`msg_${enemy.id}`)')
+        ->toContain('bloomT(`msg_${state.fantasy.battle.enemies[action.actorEnemyIndex].id}`)')
+        ->toContain('function availableSpiritAttributePoints(id)')
+        ->toContain('function allocateSpiritAttribute(id, attribute)')
+        ->toContain('function upgradeSpiritSkill(id)')
+        ->toContain('function spiritSkillIcon(style)')
+        ->toContain('function toggleSpiritSkillInfo(id)')
+        ->toContain('function showSpiritSkillInfo(id)')
+        ->toContain('class="spirit-skill-tooltip" role="tooltip"')
+        ->toContain('popover="manual"')
+        ->toContain('familiar.hp - familiar.attributeBonuses.hp')
+        ->toContain('class="spirit-attribute-bonus">(+${familiar.attributeBonuses.hp})')
+        ->toContain('function skillPowerSummary(skillId, currentPower)')
+        ->toContain('BloomBattle.spiritProgression(base, level, attributes, skill, skillLevel)')
+        ->toContain("bloomT('msg_skill_power_bonus', { power:basePower, bonus })")
+        ->toContain('function renderFantasyCodex()')
+        ->toContain('function selectFantasyCodexCategory(category)')
+        ->toContain('function fantasyCodexPortrait(kind, id, sprite)')
+        ->toContain('const maxSpiritLevel = 10')
+        ->toContain('const maxSkillLevel = 5')
+        ->toContain('const maxEnemyLevel = Math.max(...SPIRIT_BOSSES.map')
+        ->toContain('const maxBossLevel = Math.min(100, boss.level + Math.floor(winsAtMaxLevel / 3))')
+        ->toContain('FAMILIAR_IDS.map(id =>')
+        ->toContain('SPIRIT_ENEMIES.map(enemy =>')
+        ->toContain('SPIRIT_BOSSES.map(boss =>')
+        ->toContain('role="tab" data-codex-tab="${category.id}"')
+        ->toContain('<details class="fantasy-codex-entry">')
+        ->toContain('msg_codex_max_level')
+        ->toContain('ontoggle="setFantasyCodexOpen(this.open)"')
+        ->toContain('msg_codex_attack_type')
+        ->toContain('msg_codex_type_label')
+        ->toContain('const collectionScrollTop = root?.querySelector(\'.spirit-collection\')?.scrollTop || 0')
+        ->toContain('const partyOrderA = fantasy.party.indexOf(a)')
+        ->toContain('return familiarStats(b).level - familiarStats(a).level')
+        ->toContain('function battleSkillStatus(side, index, unit)')
+        ->toContain('function showBattleSkillInfo(side, key)')
+        ->toContain('function toggleBattleSkillInfo(side, key)')
+        ->toContain('class="arena-skill-tooltip"')
+        ->toContain('popover="manual"')
+        ->toContain('class="arena-skill-status skill-status-${unit.skillStyle || \'magic\'} ${cooldown ? \'is-cooling\' : \'is-ready\'}"')
+        ->toContain('id="battle-round-line"')
+        ->toContain('msg_skill_cooldown_rounds')
+        ->toContain('async function playBattleCharge(actor, style, isBossAction)')
+        ->toContain('async function playBattleProjectile(style, isSkill, isEnemyAction)')
+        ->toContain('async function playBattleSlash(target, isSkill)')
+        ->toContain('async function playBattleImpact(target, style, isSkill, isHeal)')
+        ->toContain("battle.pendingAction?.type?.startsWith('boss-') ? 1 : 0")
+        ->toContain('syncBattleSkillStatus(\'spirit\', index, member)')
+        ->toContain('syncBattleSkillStatus(\'enemy\', index, enemy)')
+        ->toContain('const duplicateCost = skillLevel')
+        ->toContain('const skillCost = familiar.skillLevel')
+        ->toContain('mp:30, maxMp:60, skillCooldown:0')
+        ->toContain('onclick="fleeSpiritBattle()"')
+        ->not->toContain('battle-auto')
+        ->not->toContain('battle-pause')
+        ->toContain('SPIRIT_ENEMIES')
+        ->toContain('data-boss="${boss.id}"')
+        ->toContain('delay = 1000 + Math.random() * 2200')
+        ->toContain('Math.max(1000, delay)')
+        ->toContain('Math.floor(Math.random() * candidates.length)')
+        ->toContain('is-idle-trot');
+
+    expect($battleScript)
+        ->toContain('enemies.slice(0, 2)')
+        ->toContain('function skillFor(unit)')
+        ->toContain('function restoreMp(battle)')
+        ->toContain("skill ? 'player-skill' : 'player-attack'");
+
+    foreach (['fox-idle.png', 'deer-idle.png', 'rabbit-idle.png', 'tiny-creatures.png'] as $asset) {
+        expect(file_exists(public_path('app/games/bloom/sprites/'.$asset)))->toBeTrue();
+        expect($styles)->toContain($asset);
+    }
+
+    foreach ([
+        'sprout_fox' => 'fox-idle.png',
+        'dew_deer' => 'deer-idle.png',
+        'cinder_cat' => 'tiny-creatures.png',
+        'storm_hare' => 'rabbit-idle.png',
+        'moon_owl' => 'tiny-creatures.png',
+        'prism_dragon' => 'tiny-creatures.png',
+    ] as $spirit => $asset) {
+        expect($styles)->toContain('.spirit-'.$spirit.' .sprite-art');
+        expect($styles)->toContain($asset);
+    }
+
+    foreach (['bramble_guardian', 'ember_wyrm', 'prism_titan'] as $boss) {
+        expect($styles)->toContain('.battle-boss-sprite[data-boss="'.$boss.'"] .boss-art');
+    }
+
+    expect($styles)
+        ->toContain('.arena-spirit-slot[data-formation="upper"]')
+        ->toContain('.arena-spirit-slot[data-formation="lower"]')
+        ->toContain('.arena-spirit-slot[data-formation="front"]')
+        ->toContain('.arena-boss { position:absolute; top:16%; left:57%; right:auto; z-index:1; width:35%; height:70%; justify-content:center; }')
+        ->toContain('.arena-enemy-slot[data-enemy-formation="upper"] { top:1%; right:4%; }')
+        ->toContain('.arena-enemy-slot[data-enemy-formation="lower"] { bottom:0; right:4%; }')
+        ->toContain('.arena-enemy-slot .arena-nameplate strong { display:block; width:100%; white-space:normal; overflow-wrap:anywhere; text-align:center; }')
+        ->toContain('.arena-spirit-slot>.arena-nameplate,.arena-enemy-slot>.arena-nameplate,.arena-boss>.arena-nameplate { width:clamp(74px,22vw,96px); min-height:2.2em; }')
+        ->toContain('.arena-spirit-slot>.arena-health,.arena-enemy-slot>.arena-health,.arena-boss>.arena-health { width:clamp(74px,22vw,96px); height:16px; margin:3px auto 5px; }')
+        ->toContain('.arena-boss .arena-health { height:16px; margin:3px auto 5px; }')
+        ->toContain('.arena-boss .battle-boss-sprite { width:clamp(84px,25vw,120px); height:58%; }')
+        ->toContain('.arena-mana { position:relative; width:clamp(74px,22vw,96px); height:12px;')
+        ->toContain('.fantasy-codex { margin-top:12px;')
+        ->toContain('.fantasy-codex-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr));')
+        ->toContain('.fantasy-codex-entry>summary { display:grid; grid-template-columns:44px minmax(0,1fr) 14px;')
+        ->toContain('.fantasy-codex-boss.battle-boss-sprite[data-boss] .boss-art { transform:translateX(-50%) scaleX(-1) scale(.38); }')
+        ->toContain('.fantasy-codex-stats { display:grid; grid-column:2/-1; grid-template-columns:repeat(2,minmax(0,1fr));')
+        ->toContain('.fantasy-codex-skill { display:grid; gap:3px;')
+        ->toContain('.arena-round-line { position:relative; z-index:5;')
+        ->toContain('.arena-skill-status { position:relative; z-index:2; display:flex;')
+        ->toContain('.arena-skill-progress i { display:block; width:100%;')
+        ->toContain('.arena-stage.is-skill-shaking { animation:arena-skill-shake .42s ease-out; }')
+        ->toContain('@keyframes skill-cast-pulse')
+        ->toContain('.spirit-card-progression,.spirit-attribute-allocation { display:flex; flex:1 0 100%;')
+        ->toContain('.battle-damage.is-heal { color:#86efac;')
+        ->toContain('.boss-art { display:block; width:102px; height:102px; background-image:url(\'./sprites/tiny-creatures.png\'); background-size:1020px 1836px; background-repeat:no-repeat; image-rendering:pixelated; transform:scaleX(-1) scale(.66); }')
+        ->toContain('.spirit-grove-popup:has(.fantasy-arena) { width:min(96vw,430px); max-width:430px; max-height:min(88vh,calc(100dvh - 24px)); padding:12px; overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; }')
+        ->toContain('.battle-spirit.is-acting .sprite-art { animation:none; }')
+        ->toContain('.battle-spirit.spirit-dew_deer:not(.is-acting) .sprite-art { animation:deer-graze 10s steps(1,end) infinite; }')
+        ->toContain('animation:spirit-idle 4.2s ease-in-out infinite;')
+        ->toContain('.battle-spirit.is-idle-trot { animation:spirit-idle-trot .56s ease-in-out both; }')
+        ->toContain('transform:translate(8px,-3px) rotateX(5deg) scale(1.035);')
+        ->toContain('background-position:-432px 0;')
+        ->toContain('.spirit-sprout_fox .sprite-art { width:96px; height:54px; background-image:url(\'./sprites/fox-idle.png\'); background-size:576px 54px; }')
+        ->toContain('.spirit-dew_deer .sprite-art { width:108px; height:78px; background-image:url(\'./sprites/deer-idle.png\'); background-size:1080px 78px; }')
+        ->toContain('background-position:-306px -1122px;')
+        ->toContain('background-position:-306px -306px;')
+        ->toContain('background-position:-816px -1224px;');
 });
 
 it('loads fantasy progress from its dedicated database table as the canonical save', function () {
