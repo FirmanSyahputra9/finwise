@@ -1002,4 +1002,44 @@
 #wheel-last-win { margin-top: 12px; font-size: 11px; color: rgba(255,255,255,0.55); border-top: 1px solid rgba(255,255,255,0.08); padding-top: 10px; }
 #wheel-last-win b { color: #fde047; }
 
+#spirit-grove-fab {
+  position: absolute; left: 0; top: 176px; z-index: 40; width: 46px; height: 46px;
+  display: grid; place-items: center; border: 2px solid rgba(255,255,255,.45); border-radius: 14px;
+  background: linear-gradient(135deg,#7c3aed,#0e7490); color: #fff; font-size: 21px; cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0,0,0,.35); transition: transform .12s;
+}
+#spirit-grove-fab:active { transform: scale(.9); }
+#eat-harvest-btn {
+  flex: 1; padding: 9px 6px; border: 1px solid rgba(255,255,255,.25); border-radius: 12px;
+  background: linear-gradient(135deg,#7c3aed,#6d28d9); color: #fff; font-family:inherit; font-size:12px; font-weight:800; cursor: pointer;
+}
+.spirit-grove-popup { width: min(94%,400px); max-width: 400px; padding: 18px 16px; color: #f8fafc; }
+.spirit-grove-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:12px; }
+.spirit-grove-heading h2 { margin:0; color:#f5d0fe; text-align:left; }
+.spirit-grove-heading p, .spirit-battle-card p { margin:5px 0 0; color:rgba(255,255,255,.72); font-size:11px; line-height:1.4; }
+.spirit-summary { display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px; margin-bottom:10px; color:#e2e8f0; font-size:10px; }
+.spirit-hunt-btn, .spirit-primary-btn { width:100%; min-height:42px; padding:10px; border:1px solid rgba(255,255,255,.28); border-radius:12px; background:linear-gradient(135deg,#7c3aed,#6d28d9); color:#fff; font-family:inherit; font-size:13px; font-weight:700; cursor:pointer; }
+.spirit-hunt-btn:disabled, .spirit-primary-btn:disabled { opacity:.48; cursor:not-allowed; }
+.spirit-section-heading { display:flex; justify-content:space-between; gap:8px; margin:14px 0 7px; color:#f8fafc; font-size:12px; }
+.spirit-section-heading span { color:#cbd5e1; font-size:10px; }
+.spirit-collection { display:grid; gap:6px; max-height:28vh; overflow:auto; }
+.spirit-empty { margin:8px 0; color:#cbd5e1; font-size:12px; text-align:center; }
+.spirit-card { display:flex; align-items:center; gap:8px; padding:8px; border:1px solid rgba(255,255,255,.16); border-radius:12px; background:rgba(255,255,255,.07); }
+.spirit-card.is-assigned { border-color:#c4b5fd; background:rgba(124,58,237,.2); }
+.spirit-card-emoji { font-size:25px; }
+.spirit-card-info { display:flex; min-width:0; flex:1; flex-direction:column; gap:2px; }
+.spirit-card-info strong { overflow:hidden; color:#fff; font-size:11px; text-overflow:ellipsis; white-space:nowrap; }
+.spirit-card-info span, .spirit-card-info small { color:#cbd5e1; font-size:9px; }
+.spirit-card-actions { display:flex; flex-direction:column; gap:4px; flex-shrink:0; }
+.spirit-card button { padding:5px 6px; border:1px solid rgba(255,255,255,.24); border-radius:8px; background:#334155; color:#fff; font-size:9px; font-weight:700; }
+.spirit-card button:disabled { opacity:.45; }
+.spirit-buff-note { margin:10px 0; padding:8px; border:1px solid rgba(251,191,36,.4); border-radius:10px; background:rgba(120,53,15,.3); color:#fef3c7; font-size:10px; line-height:1.4; }
+.spirit-battle-card { padding:10px; border:1px solid rgba(248,113,113,.32); border-radius:12px; background:rgba(127,29,29,.2); }
+.spirit-boss-heading { display:flex; align-items:center; gap:7px; margin-bottom:8px; color:#fecaca; font-size:13px; }
+.spirit-health-label { display:flex; justify-content:space-between; margin-top:6px; color:#e2e8f0; font-size:9px; }
+.spirit-health { height:7px; margin-top:3px; overflow:hidden; border-radius:5px; background:rgba(0,0,0,.35); }
+.spirit-health i { display:block; height:100%; border-radius:inherit; background:#f87171; transition:width .2s; }
+.spirit-health.player i { background:#4ade80; }
+.spirit-battle-card .spirit-primary-btn { margin-top:10px; }
+
 }

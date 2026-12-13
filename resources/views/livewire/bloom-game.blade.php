@@ -44,6 +44,8 @@
                 </div>
                 <button id="leaderboard-fab" type="button" onclick="openLeaderboard()"
                     aria-label="{{ __('ui.bloom.leaderboard') }}" title="{{ __('ui.bloom.leaderboard') }}">🏆</button>
+                <button id="spirit-grove-fab" type="button" onclick="openSpiritGrove()"
+                    aria-label="{{ __('ui.bloom_messages.spirit_grove') }}" title="{{ __('ui.bloom_messages.spirit_grove') }}">⚔️</button>
                 <div id="garden-grid"></div>
             </div>
         </div>
@@ -200,6 +202,7 @@
             <div id="sell-popup-price">{{ __('ui.bloom_messages.sell_price', ['price' => 10]) }}</div>
             <div id="sell-popup-btns">
                 <button id="sell-yes-btn" onclick="confirmSell()">{{ __('ui.bloom.yes') }} ×1</button>
+                <button id="eat-harvest-btn" onclick="eatHarvest()">{{ __('ui.bloom_messages.eat_crop') }}</button>
                 <button id="sell-no-btn" onclick="closeSellPopup()">{{ __('ui.bloom.no') }}</button>
             </div>
             <button id="sell-all-btn" onclick="confirmSellAll()">{{ __('ui.bloom.sell_all') }}</button>
@@ -514,5 +517,14 @@
         </div>
     </div>
 
+    <div class="overlay-backdrop" id="spirit-grove-overlay" onclick="if(event.target===this)closeSpiritGrove()">
+        <section class="generic-popup spirit-grove-popup" role="dialog" aria-modal="true" aria-labelledby="spirit-grove-title">
+            <div class="spirit-grove-heading">
+                <div><h2 id="spirit-grove-title">⚔️ {{ __('ui.bloom_messages.spirit_grove') }}</h2><p>{{ __('ui.bloom_messages.spirit_grove_hint') }}</p></div>
+                <button type="button" class="panel-close-btn" onclick="closeSpiritGrove()" aria-label="{{ __('ui.bloom.close') }}">×</button>
+            </div>
+            <div id="spirit-grove-content"></div>
+        </section>
+    </div>
     <div id="toast"></div>
 </div>

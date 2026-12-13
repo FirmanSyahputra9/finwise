@@ -1,6 +1,7 @@
 <?php
 
 use App\Livewire\BloomGame;
+use App\Models\BloomFantasySave;
 use App\Models\BloomGardenSave;
 use App\Models\User;
 use Livewire\Livewire;
@@ -396,6 +397,17 @@ it('saves Bloom progress without allowing the game to change the account profile
     $state['quests'] = ['list' => [['id' => 'harvest', 'progress' => 2]], 'bonusClaimed' => false];
     $state['pass'] = ['xp' => 25, 'freeClaimed' => [1], 'paidClaimed' => [], 'paidUnlocked' => false];
     $state['wheel'] = ['spins' => 2, 'lastWin' => ['name' => 'Lotus']];
+    $state['fantasy'] = [
+        'hunts' => 0,
+        'lastHuntAt' => 0,
+        'creatures' => [],
+        'levels' => [],
+        'party' => [],
+        'wins' => 0,
+        'essence' => 0,
+        'buff' => null,
+        'battle' => null,
+    ];
     $gameState = json_encode($state, JSON_THROW_ON_ERROR);
 
     Livewire::actingAs($player)
@@ -436,6 +448,84 @@ it('keeps an account-scoped browser recovery snapshot and restores it when newer
         ->toContain('parsed.gameState')
         ->and($gameView)
         ->toContain('data-bloom-updated-at="{{ $saveUpdatedAt }}"');
+});
+
+it('renders the fantasy grove in each locale and persists its validated companion progress', function () {
+    $player = User::factory()->create();
+    foreach (['id', 'en', 'ja'] as $locale) {
+        $translations = require lang_path($locale.'/ui.php');
+        expect($translations['bloom_messages']['spirit_grove'])->not->toBeEmpty()
+            ->and($translations['bloom_messages']['eat_crop'])->not->toBeEmpty();
+
+        $this->actingAs($player)->withSession(['locale' => $locale])->get(route('bloom'))
+            ->assertOk()
+            ->assertSee('id="spirit-grove-fab"', false)
+            ->assertSee('id="spirit-grove-overlay"', false)
+            ->assertSee($translations['bloom_messages']['spirit_grove'], false);
+    }
+
+    $state = json_decode(bloomPayload(45, 120, 45), true, flags: JSON_THROW_ON_ERROR);
+    $state['fantasy'] = [
+        'hunts' => 4,
+        'lastHuntAt' => 1_800_000_000_000,
+        'creatures' => ['sprout_fox' => 2, 'moon_owl' => 1],
+        'party' => ['sprout_fox', 'moon_owl'],
+        'wins' => 2,
+        'essence' => 3,
+        'buff' => ['plant' => 'carrot', 'attack' => 4, 'heal' => 10],
+        'battle' => null,
+    ];
+
+    Livewire::actingAs($player)->test(BloomGame::class)
+        ->call('saveProgress', json_encode($state, JSON_THROW_ON_ERROR))
+        ->assertHasNoErrors();
+
+    expect(BloomGardenSave::query()->where('user_id', $player->id)->firstOrFail()->game_state['fantasy'])
+        ->toEqual($state['fantasy'])
+        ->and(BloomFantasySave::query()->where('user_id', $player->id)->firstOrFail()->fantasy_state)
+        ->toEqual($state['fantasy']);
+});
+
+it('loads fantasy progress from its dedicated database table as the canonical save', function () {
+    $player = User::factory()->create();
+    $gardenState = json_decode(bloomPayload(25, 80, 25), true, flags: JSON_THROW_ON_ERROR);
+    BloomGardenSave::query()->create([
+        'user_id' => $player->id,
+        'game_state' => $gardenState,
+        'profile' => ['name' => $player->name, 'photoUrl' => null],
+        'nickname' => $player->name,
+        'total_coins_earned' => 80,
+        'season_coins_earned' => 25,
+        'season_started_at' => 1_800_000_000_000,
+    ]);
+    $fantasyState = [
+        'hunts' => 17,
+        'lastHuntAt' => 1_800_000_000_010,
+        'creatures' => ['prism_dragon' => 2],
+        'levels' => ['prism_dragon' => 4],
+        'party' => ['prism_dragon'],
+        'wins' => 9,
+        'essence' => 6,
+        'buff' => null,
+        'battle' => null,
+    ];
+    BloomFantasySave::query()->create(['user_id' => $player->id, 'fantasy_state' => $fantasyState]);
+
+    Livewire::actingAs($player)->test(BloomGame::class)
+        ->assertViewHas('gameState', fn (array $loadedState): bool => $loadedState['fantasy'] === $fantasyState);
+});
+
+it('rejects an invalid fantasy party before saving Bloom progress', function () {
+    $player = User::factory()->create();
+    $state = json_decode(bloomPayload(0, 0, 0), true, flags: JSON_THROW_ON_ERROR);
+    $state['fantasy'] = ['party' => ['sprout_fox', 'dew_deer', 'moon_owl', 'prism_dragon']];
+
+    Livewire::actingAs($player)->test(BloomGame::class)
+        ->call('saveProgress', json_encode($state, JSON_THROW_ON_ERROR))
+        ->assertHasErrors('gameState.fantasy.party');
+
+    expect(BloomGardenSave::query()->where('user_id', $player->id)->exists())->toBeFalse();
+    expect(BloomFantasySave::query()->where('user_id', $player->id)->exists())->toBeFalse();
 });
 
 it('builds the global leaderboard from database saves instead of demo rivals', function () {

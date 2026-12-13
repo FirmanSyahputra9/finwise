@@ -602,6 +602,21 @@ function rollPrismaticCrateRewards() {
 // ═══════════════════════════════════════════════════════════
 let SEASON_LENGTH_MS = 24 * 3600 * 1000; // season resets daily
 function freshField() { return { plots: Array(9).fill(null), level: 0, unlocked: true }; }
+const FAMILIARS = {
+  sprout_fox: { emoji:'🦊', rarity:'common', hp:56, attack:13, defense:5 },
+  dew_deer: { emoji:'🦌', rarity:'common', hp:72, attack:11, defense:8 },
+  cinder_cat: { emoji:'🐈‍⬛', rarity:'rare', hp:48, attack:19, defense:3 },
+  storm_hare: { emoji:'🐇', rarity:'rare', hp:54, attack:16, defense:5 },
+  moon_owl: { emoji:'🦉', rarity:'epic', hp:68, attack:21, defense:6 },
+  prism_dragon: { emoji:'🐉', rarity:'legendary', hp:96, attack:26, defense:9 },
+};
+const FAMILIAR_IDS = Object.keys(FAMILIARS);
+const SPIRIT_HUNT_COOLDOWN_MS = 30_000;
+const SPIRIT_BOSSES = [
+  { id:'bramble_guardian', hp:82, attack:9, coins:120, essence:2 },
+  { id:'ember_wyrm', hp:138, attack:13, coins:220, essence:4 },
+  { id:'prism_titan', hp:205, attack:17, coins:380, essence:7 },
+];
 let state = {
   coins: 0,
   fragments: 0,
@@ -623,6 +638,7 @@ let state = {
   quests: { list: [], lastRefresh: 0, rerollsUsedToday: 0, lastRerollAt: 0, rerollDayKey: '', bonusClaimed: false },
   pass: { xp: 0, freeClaimed: [], paidClaimed: [], paidUnlocked: false },
   wheel: { spins: 3, lastRegenAt: 0, slots: [], lastSlotRefresh: 0, lastWin: null },
+  fantasy: { hunts: 0, lastHuntAt: 0, creatures: {}, levels: {}, party: [], wins: 0, essence: 0, buff: null, battle: null },
 };
 
 let activeTool      = null;
@@ -630,6 +646,7 @@ let selectedSeedKey = null;
 let sellTarget      = null;
 let shopPanelOpen   = false;
 let shopJustRefreshed = false;
+let spiritGroveTimer = null;
 
 // Crate popup state
 let crateTypeKeyOpen = null;
@@ -726,6 +743,32 @@ function loadState() {
     normalizeStoredQuestPresentation();
     if (s.pass)   state.pass   = Object.assign({}, state.pass, s.pass);
     if (s.wheel)  state.wheel  = Object.assign({}, state.wheel, s.wheel);
+    if (s.fantasy && typeof s.fantasy === 'object') {
+      state.fantasy = Object.assign({}, state.fantasy, s.fantasy);
+      const savedCreatures = state.fantasy.creatures && typeof state.fantasy.creatures === 'object' ? state.fantasy.creatures : {};
+      const savedLevels = state.fantasy.levels && typeof state.fantasy.levels === 'object' ? state.fantasy.levels : {};
+      state.fantasy.creatures = Object.fromEntries(FAMILIAR_IDS.filter(id => Number(savedCreatures[id]) > 0).map(id => [id, Math.min(100000, Math.floor(Number(savedCreatures[id])))]));
+      state.fantasy.levels = Object.fromEntries(FAMILIAR_IDS.filter(id => Number(savedLevels[id]) > 1).map(id => [id, Math.min(10, Math.floor(Number(savedLevels[id])))]));
+      state.fantasy.party = Array.isArray(state.fantasy.party)
+        ? [...new Set(state.fantasy.party.filter(id => FAMILIARS[id] && state.fantasy.creatures[id] > 0))].slice(0, 3)
+        : [];
+      for (const key of ['hunts', 'wins', 'essence']) state.fantasy[key] = Math.max(0, Math.floor(Number(state.fantasy[key]) || 0));
+      state.fantasy.lastHuntAt = Math.max(0, Number(state.fantasy.lastHuntAt) || 0);
+      if (state.fantasy.buff && (!PLANTS[state.fantasy.buff.plant] || !Number.isFinite(Number(state.fantasy.buff.attack)) || !Number.isFinite(Number(state.fantasy.buff.heal)))) state.fantasy.buff = null;
+      if (state.fantasy.buff) {
+        state.fantasy.buff.attack = Math.min(50, Math.max(0, Math.floor(Number(state.fantasy.buff.attack))));
+        state.fantasy.buff.heal = Math.min(100, Math.max(0, Math.floor(Number(state.fantasy.buff.heal))));
+      }
+      if (state.fantasy.battle) {
+        const battle = state.fantasy.battle;
+        if (!SPIRIT_BOSSES.some(boss => boss.id === battle.boss) || !['hp', 'maxHp', 'bossHp', 'maxBossHp', 'attack', 'defense'].every(key => Number.isFinite(Number(battle[key])))) state.fantasy.battle = null;
+        else {
+          for (const key of ['hp', 'maxHp', 'bossHp', 'maxBossHp', 'attack', 'defense', 'attackBonus']) battle[key] = Math.min(10000, Math.max(0, Math.floor(Number(battle[key]) || 0)));
+          battle.maxHp = Math.max(1, battle.maxHp); battle.hp = Math.min(battle.hp, battle.maxHp);
+          battle.maxBossHp = Math.max(1, battle.maxBossHp); battle.bossHp = Math.min(battle.bossHp, battle.maxBossHp);
+        }
+      }
+    }
     // sanity clamps
     state.fields.forEach(f => {
       if (typeof f.level !== 'number' || f.level < 0 || f.level >= FIELD_STAGES.length) f.level = 0;
@@ -1723,9 +1766,28 @@ function onFruitClick(key) {
   document.getElementById('sell-popup-emoji').textContent = plant.emoji;
   document.getElementById('sell-popup-title').textContent = bloomT('msg_sell_plant', { plant: plant.name }) + (mutated&&mv?` ✨ (${mv.label})`:'');
   document.getElementById('sell-popup-price').textContent = bloomT('msg_sell_price', { price });
+  const eatButton = document.getElementById('eat-harvest-btn');
+  const canEat = !isSeedKey(key) && !state.fantasy.buff;
+  eatButton.style.display = canEat ? '' : 'none';
+  if (canEat) eatButton.textContent = bloomT('msg_eat_crop');
   document.getElementById('sell-yes-btn').textContent     = `Yes! ×1`;
   document.getElementById('sell-all-btn').textContent     = `Sell all ×${count} for 🪙${price*count}`;
   document.getElementById('sell-overlay').classList.add('open');
+  document.getElementById('sell-yes-btn').textContent = bloomT('msg_sell_one');
+  document.getElementById('sell-all-btn').textContent = bloomT('msg_sell_many_offer', { count, price:price * count });
+}
+function eatHarvest() {
+  if (!sellTarget || state.fantasy.buff) return;
+  const { key } = sellTarget;
+  const plantKey = fruitKey(key);
+  const plant = PLANTS[plantKey];
+  if (!plant || isSeedKey(key) || invGet(key) <= 0) return;
+  const buffByRarity = { common:[4,10], rare:[8,20], epic:[12,30], legendary:[18,40], prismatic:[25,50] };
+  const [attack, heal] = buffByRarity[plant.rarity] || buffByRarity.common;
+  invRemove(key, 1);
+  state.fantasy.buff = { plant: plantKey, attack, heal };
+  saveState(); renderInventory(); closeSellPopup();
+  showToast(bloomT('msg_crop_buff', { plant: plant.name, attack, heal }));
 }
 function confirmSell() {
   if (!sellTarget) return;
@@ -1751,6 +1813,132 @@ function closeSellPopup() { document.getElementById('sell-overlay').classList.re
 // ═══════════════════════════════════════════════════════════
 //  COLLECT ALL
 // ═══════════════════════════════════════════════════════════
+function openSpiritGrove() {
+  renderSpiritGrove();
+  openOverlay('spirit-grove-overlay');
+  window.clearInterval(spiritGroveTimer);
+  spiritGroveTimer = window.setInterval(() => {
+    if (state.fantasy.lastHuntAt && Date.now() - state.fantasy.lastHuntAt >= SPIRIT_HUNT_COOLDOWN_MS) {
+      window.clearInterval(spiritGroveTimer); spiritGroveTimer = null;
+    }
+    renderSpiritGrove();
+  }, 1000);
+}
+function closeSpiritGrove() { closeOverlay('spirit-grove-overlay'); window.clearInterval(spiritGroveTimer); spiritGroveTimer = null; }
+function familiarStats(id) {
+  const base = FAMILIARS[id];
+  const level = Math.min(10, Math.max(1, Number(state.fantasy.levels[id]) || 1));
+  return { ...base, level, hp:base.hp + (level - 1) * 6, attack:base.attack + (level - 1) * 2, defense:base.defense + Math.floor((level - 1) / 3) };
+}
+function renderSpiritGrove() {
+  const root = document.getElementById('spirit-grove-content');
+  if (!root) return;
+  const fantasy = state.fantasy;
+  const cooldown = Math.max(0, SPIRIT_HUNT_COOLDOWN_MS - (Date.now() - fantasy.lastHuntAt));
+  const known = FAMILIAR_IDS.filter(id => Number(fantasy.creatures[id]) > 0);
+  const partyPower = fantasy.party.reduce((sum, id) => { const stats = familiarStats(id); return sum + stats.attack + stats.defense; }, 0);
+  const secondsLeft = Math.ceil(cooldown / 1000);
+  const partyCards = known.length ? known.map(id => {
+    const familiar = familiarStats(id);
+    const assigned = fantasy.party.includes(id);
+    const trainingCost = familiar.level * 3;
+    return `<article class="spirit-card ${assigned ? 'is-assigned' : ''}"><span class="spirit-card-emoji">${familiar.emoji}</span>
+      <div class="spirit-card-info"><strong>${bloomT(`msg_spirit_${id}`)} · Lv. ${familiar.level}</strong><span>${bloomT(`msg_rarity_${familiar.rarity}`)} · HP ${familiar.hp} · ATK ${familiar.attack} · DEF ${familiar.defense}</span><small>${bloomT('msg_owned_count', { count: fantasy.creatures[id] })}</small></div>
+      <div class="spirit-card-actions"><button type="button" onclick="toggleSpiritParty('${id}')" ${fantasy.battle ? 'disabled' : ''}>${bloomT(assigned ? 'msg_party_remove' : 'msg_party_add')}</button><button type="button" onclick="trainSpirit('${id}')" ${fantasy.battle || familiar.level >= 10 || fantasy.essence < trainingCost ? 'disabled' : ''}>${familiar.level >= 10 ? bloomT('msg_level_max') : bloomT('msg_train', { cost:trainingCost })}</button></div></article>`;
+  }).join('') : `<p class="spirit-empty">${bloomT('msg_collection_empty')}</p>`;
+  let battlePanel;
+  if (fantasy.battle) {
+    const boss = SPIRIT_BOSSES.find(item => item.id === fantasy.battle.boss);
+    const battle = fantasy.battle;
+    battlePanel = `<section class="spirit-battle-card"><div class="spirit-boss-heading"><span>👹</span><strong>${bloomT(`msg_boss_${boss.id}`)}</strong></div>
+      <div class="spirit-health-label"><span>${bloomT('msg_boss_health')}</span><span>${battle.bossHp}/${battle.maxBossHp}</span></div><div class="spirit-health"><i style="width:${Math.max(0, battle.bossHp / battle.maxBossHp * 100)}%"></i></div>
+      <div class="spirit-health-label"><span>${bloomT('msg_party_health')}</span><span>${battle.hp}/${battle.maxHp}</span></div><div class="spirit-health player"><i style="width:${Math.max(0, battle.hp / battle.maxHp * 100)}%"></i></div>
+      <p>${bloomT('msg_battle_stats', { attack: battle.attack + battle.attackBonus, defense: battle.defense })}</p><button type="button" class="spirit-primary-btn" onclick="advanceSpiritBattle()">${bloomT('msg_battle_attack')}</button></section>`;
+  } else {
+    battlePanel = `<button type="button" class="spirit-primary-btn" onclick="startSpiritBattle()" ${fantasy.party.length === 0 ? 'disabled' : ''}>${bloomT('msg_battle_start')}</button>`;
+  }
+  const buffNote = fantasy.buff
+    ? `<p class="spirit-buff-note">🍲 ${bloomT('msg_buff_ready', { plant: translateBloomText(PLANTS[fantasy.buff.plant]?.name || fantasy.buff.plant), attack: fantasy.buff.attack, heal: fantasy.buff.heal })}</p>`
+    : `<p class="spirit-buff-note">🍲 ${bloomT('msg_buff_hint')}</p>`;
+  root.innerHTML = `<div class="spirit-summary"><span>${bloomT('msg_hunts')}: ${fantasy.hunts}</span><span>${bloomT('msg_battles_won')}: ${fantasy.wins}</span><span>✨ ${bloomT('msg_essence')}: ${fantasy.essence}</span></div>
+    <button type="button" class="spirit-hunt-btn" onclick="huntSpirit()" ${cooldown > 0 || fantasy.battle ? 'disabled' : ''}>${fantasy.battle ? bloomT('msg_hunt_battle_lock') : cooldown > 0 ? bloomT('msg_hunt_cooldown', { seconds: secondsLeft }) : bloomT('msg_explore_hunt')}</button>
+    <div class="spirit-section-heading"><strong>${bloomT('msg_party')}</strong><span>${fantasy.party.length}/3 · ${bloomT('msg_power')}: ${partyPower}</span></div><div class="spirit-collection">${partyCards}</div>
+    ${buffNote}<div class="spirit-section-heading"><strong>${bloomT('msg_boss_gate')}</strong><span>${bloomT('msg_boss_progress', { wins: fantasy.wins })}</span></div>${battlePanel}`;
+}
+function huntSpirit() {
+  if (state.fantasy.battle) return;
+  const now = Date.now();
+  const cooldown = SPIRIT_HUNT_COOLDOWN_MS - (now - state.fantasy.lastHuntAt);
+  if (cooldown > 0) { showToast(bloomT('msg_hunt_cooldown', { seconds: Math.ceil(cooldown / 1000) })); return; }
+  state.fantasy.lastHuntAt = now;
+  state.fantasy.hunts++;
+  if (Math.random() < 0.78) {
+    const rarity = rollRarityFromOdds({ common:58, rare:27, epic:12, legendary:3 });
+    const candidates = FAMILIAR_IDS.filter(id => FAMILIARS[id].rarity === rarity);
+    const id = candidates[Math.floor(Math.random() * candidates.length)];
+    const isNew = !state.fantasy.creatures[id];
+    const essence = ({ common:1, rare:2, epic:4, legendary:7 })[rarity];
+    state.fantasy.creatures[id] = (state.fantasy.creatures[id] || 0) + 1;
+    if (isNew && state.fantasy.party.length < 3) state.fantasy.party.push(id);
+    if (!isNew) state.fantasy.essence += essence;
+    showToast(bloomT(isNew ? 'msg_hunt_found' : 'msg_hunt_duplicate', { emoji:FAMILIARS[id].emoji, spirit:bloomT(`msg_spirit_${id}`), rarity:bloomT(`msg_rarity_${rarity}`), essence }));
+  } else {
+    const coins = randInt(15, 40); addCoins(coins); showToast(bloomT('msg_hunt_coins', { coins }));
+  }
+  saveState(); renderCoins(); renderSpiritGrove();
+}
+function toggleSpiritParty(id) {
+  if (state.fantasy.battle) return;
+  if (!state.fantasy.creatures[id]) return;
+  const index = state.fantasy.party.indexOf(id);
+  if (index >= 0) state.fantasy.party.splice(index, 1);
+  else if (state.fantasy.party.length < 3) state.fantasy.party.push(id);
+  else { showToast(bloomT('msg_party_full')); return; }
+  saveState(); renderSpiritGrove();
+}
+function trainSpirit(id) {
+  if (state.fantasy.battle || !state.fantasy.creatures[id]) return;
+  const stats = familiarStats(id);
+  const cost = stats.level * 3;
+  if (stats.level >= 10 || state.fantasy.essence < cost) return;
+  state.fantasy.essence -= cost;
+  state.fantasy.levels[id] = stats.level + 1;
+  saveState(); renderSpiritGrove();
+  showToast(bloomT('msg_trained', { spirit:bloomT(`msg_spirit_${id}`), level:stats.level + 1 }));
+}
+function startSpiritBattle() {
+  const party = state.fantasy.party.filter(id => FAMILIARS[id] && state.fantasy.creatures[id] > 0);
+  if (!party.length || state.fantasy.battle) return;
+  const boss = SPIRIT_BOSSES[state.fantasy.wins < 3 ? 0 : state.fantasy.wins < 8 ? 1 : 2];
+  const baseHp = party.reduce((sum, id) => sum + familiarStats(id).hp, 0);
+  const attack = party.reduce((sum, id) => sum + familiarStats(id).attack, 0);
+  const defense = party.reduce((sum, id) => sum + familiarStats(id).defense, 0);
+  const buff = state.fantasy.buff;
+  const maxHp = baseHp + Math.floor(baseHp * (buff?.heal || 0) / 100);
+  const maxBossHp = boss.hp + Math.min(100, state.fantasy.wins * 3);
+  state.fantasy.battle = { boss:boss.id, hp:maxHp, maxHp, bossHp:maxBossHp, maxBossHp, attack, defense, attackBonus:buff?.attack || 0 };
+  state.fantasy.buff = null;
+  saveState(); renderSpiritGrove(); showToast(bloomT('msg_battle_begins', { boss:bloomT(`msg_boss_${boss.id}`) }));
+}
+function advanceSpiritBattle() {
+  const battle = state.fantasy.battle;
+  if (!battle) return;
+  battle.bossHp = Math.max(0, battle.bossHp - battle.attack - battle.attackBonus);
+  if (battle.bossHp === 0) {
+    const boss = SPIRIT_BOSSES.find(item => item.id === battle.boss);
+    state.fantasy.wins++; state.fantasy.essence += boss.essence; addCoins(boss.coins);
+    state.fantasy.battle = null; saveState(); renderCoins(); renderSpiritGrove();
+    showToast(bloomT('msg_battle_won', { coins:boss.coins, essence:boss.essence })); playSound('mutation'); return;
+  }
+  const boss = SPIRIT_BOSSES.find(item => item.id === battle.boss);
+  const damage = Math.max(3, boss.attack - Math.floor(battle.defense / Math.max(1, state.fantasy.party.length)));
+  battle.hp = Math.max(0, battle.hp - damage);
+  if (battle.hp === 0) {
+    state.fantasy.battle = null; saveState(); renderSpiritGrove(); showToast(bloomT('msg_battle_lost')); return;
+  }
+  saveState(); renderSpiritGrove();
+}
+
 function collectAll() {
   const now = Date.now();
   const plots = curPlots();

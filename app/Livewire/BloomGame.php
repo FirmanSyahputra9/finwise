@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Models\BloomFantasySave;
 use App\Models\BloomGameSetting;
 use App\Models\BloomGardenSave;
 use Illuminate\Support\Facades\Auth;
@@ -55,25 +56,58 @@ class BloomGame extends Component
             'gameState.quests' => ['sometimes', 'array'],
             'gameState.pass' => ['sometimes', 'array'],
             'gameState.wheel' => ['sometimes', 'array'],
+            'gameState.fantasy' => ['sometimes', 'array'],
+            'gameState.fantasy.hunts' => ['sometimes', 'integer', 'min:0', 'max:1000000'],
+            'gameState.fantasy.lastHuntAt' => ['sometimes', 'integer', 'min:0'],
+            'gameState.fantasy.creatures' => ['sometimes', 'array:sprout_fox,dew_deer,cinder_cat,storm_hare,moon_owl,prism_dragon'],
+            'gameState.fantasy.creatures.*' => ['integer', 'min:0', 'max:100000'],
+            'gameState.fantasy.levels' => ['sometimes', 'array:sprout_fox,dew_deer,cinder_cat,storm_hare,moon_owl,prism_dragon'],
+            'gameState.fantasy.levels.*' => ['integer', 'between:1,10'],
+            'gameState.fantasy.party' => ['sometimes', 'array', 'max:3'],
+            'gameState.fantasy.party.*' => ['string', 'distinct', 'in:sprout_fox,dew_deer,cinder_cat,storm_hare,moon_owl,prism_dragon'],
+            'gameState.fantasy.wins' => ['sometimes', 'integer', 'min:0', 'max:1000000'],
+            'gameState.fantasy.essence' => ['sometimes', 'integer', 'min:0', 'max:1000000'],
+            'gameState.fantasy.buff' => ['sometimes', 'nullable', 'array'],
+            'gameState.fantasy.buff.attack' => ['required_with:gameState.fantasy.buff', 'integer', 'between:0,50'],
+            'gameState.fantasy.buff.heal' => ['required_with:gameState.fantasy.buff', 'integer', 'between:0,100'],
+            'gameState.fantasy.buff.plant' => ['required_with:gameState.fantasy.buff', 'string', 'in:carrot,wheat,tomato,potato,bean,corn,onion,melon,strawberry,cherry,blueberry,pepper,eggplant,lemon,pear,kiwi,cactus,pineapple,peach,watermelon,coconut,dragonfruit,starfruit,goldapple,lotus,grape,avocado,mango,nut,orange,moonflower,crystallotus,prismsakura'],
+            'gameState.fantasy.battle' => ['sometimes', 'nullable', 'array'],
+            'gameState.fantasy.battle.boss' => ['required_with:gameState.fantasy.battle', 'string', 'in:bramble_guardian,ember_wyrm,prism_titan'],
+            'gameState.fantasy.battle.hp' => ['required_with:gameState.fantasy.battle', 'integer', 'min:0', 'max:10000'],
+            'gameState.fantasy.battle.maxHp' => ['required_with:gameState.fantasy.battle', 'integer', 'min:1', 'max:10000'],
+            'gameState.fantasy.battle.bossHp' => ['required_with:gameState.fantasy.battle', 'integer', 'min:0', 'max:10000'],
+            'gameState.fantasy.battle.maxBossHp' => ['required_with:gameState.fantasy.battle', 'integer', 'min:1', 'max:10000'],
+            'gameState.fantasy.battle.attack' => ['required_with:gameState.fantasy.battle', 'integer', 'min:0', 'max:1000'],
+            'gameState.fantasy.battle.defense' => ['required_with:gameState.fantasy.battle', 'integer', 'min:0', 'max:1000'],
+            'gameState.fantasy.battle.attackBonus' => ['sometimes', 'integer', 'min:0', 'max:150'],
         ])->validate();
 
         $gameState = $validated['gameState'];
+        $gameState['fantasy'] ??= $this->defaultFantasyState();
+        $fantasyState = $gameState['fantasy'];
         $user = Auth::user();
         $photoUrl = $user->profile_photo_path
             ? route('profile.photo.show', ['path' => $user->profile_photo_path])
             : null;
 
-        BloomGardenSave::query()->updateOrCreate(
-            ['user_id' => Auth::id()],
-            [
-                'game_state' => $gameState,
-                'profile' => ['name' => $user->name, 'photoUrl' => $photoUrl],
-                'nickname' => Str::limit($user->name, 24, ''),
-                'total_coins_earned' => (int) $gameState['totalCoinsEarned'],
-                'season_coins_earned' => (int) $gameState['season']['coinsEarned'],
-                'season_started_at' => (int) ($gameState['season']['startedAt'] ?? 0),
-            ],
-        );
+        DB::transaction(function () use ($gameState, $fantasyState, $user, $photoUrl): void {
+            BloomGardenSave::query()->updateOrCreate(
+                ['user_id' => $user->id],
+                [
+                    'game_state' => $gameState,
+                    'profile' => ['name' => $user->name, 'photoUrl' => $photoUrl],
+                    'nickname' => Str::limit($user->name, 24, ''),
+                    'total_coins_earned' => (int) $gameState['totalCoinsEarned'],
+                    'season_coins_earned' => (int) $gameState['season']['coinsEarned'],
+                    'season_started_at' => (int) ($gameState['season']['startedAt'] ?? 0),
+                ],
+            );
+
+            BloomFantasySave::query()->updateOrCreate(
+                ['user_id' => $user->id],
+                ['fantasy_state' => $fantasyState],
+            );
+        });
     }
 
     /** @return list<array{nickname: string, emoji: string, coins: int, isMe: bool}> */
@@ -128,11 +162,14 @@ class BloomGame extends Component
     public function render(): View
     {
         $save = BloomGardenSave::query()->where('user_id', Auth::id())->first();
+        $fantasySave = BloomFantasySave::query()->where('user_id', Auth::id())->first();
+        $gameState = $save->game_state ?? [];
+        $gameState['fantasy'] = $fantasySave?->fantasy_state ?? $gameState['fantasy'] ?? $this->defaultFantasyState();
         $locale = in_array(app()->getLocale(), ['id', 'en', 'ja'], true) ? app()->getLocale() : 'id';
         $uiTranslations = require lang_path($locale.'/ui.php');
 
         return view('livewire.bloom-game', [
-            'gameState' => $save->game_state ?? [],
+            'gameState' => $gameState,
             'gameSettings' => array_replace_recursive(config('bloom-game'), BloomGameSetting::current()),
             'saveUpdatedAt' => $save?->updated_at?->getTimestampMs() ?? 0,
             'userId' => (int) Auth::id(),
@@ -163,5 +200,21 @@ class BloomGame extends Component
                 ),
             ],
         ]);
+    }
+
+    /** @return array{hunts: int, lastHuntAt: int, creatures: array<string, int>, levels: array<string, int>, party: list<string>, wins: int, essence: int, buff: null, battle: null} */
+    private function defaultFantasyState(): array
+    {
+        return [
+            'hunts' => 0,
+            'lastHuntAt' => 0,
+            'creatures' => [],
+            'levels' => [],
+            'party' => [],
+            'wins' => 0,
+            'essence' => 0,
+            'buff' => null,
+            'battle' => null,
+        ];
     }
 }
