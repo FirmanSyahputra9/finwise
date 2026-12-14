@@ -1861,6 +1861,32 @@ let battleAnimations = [];
 let battleResumeAfterPause = false;
 let battleIdleTimer = null;
 let battleIdleEndTimer = null;
+const BATTLE_SOUND_STORAGE_KEY = "finwise_bloom_battle_sound_muted";
+const BATTLE_SOUND_FILES = {
+    "battle-start": "battle-start.mp3",
+    "skill-charge": "skill-charge.mp3",
+    "attack-melee": "attack-melee.mp3",
+    "attack-ranged": "attack-ranged.mp3",
+    "attack-magic": "attack-magic.mp3",
+    "attack-breath": "attack-breath.mp3",
+    "skill-heal": "skill-heal.mp3",
+    "hit-impact": "hit-impact.mp3",
+    "unit-defeat": "unit-defeat.mp3",
+    "battle-victory": "battle-victory.mp3",
+    "battle-defeat": "battle-defeat.mp3",
+};
+let battleSoundBaseUrl = "";
+let battleSoundMuted = readBattleSoundMuted();
+const battleSoundCache = new Map();
+const activeBattleAudios = new Set();
+
+function readBattleSoundMuted() {
+    try {
+        return localStorage.getItem(BATTLE_SOUND_STORAGE_KEY) === "1";
+    } catch (_) {
+        return false;
+    }
+}
 
 // Crate popup state
 let crateTypeKeyOpen = null;
@@ -2034,7 +2060,7 @@ function loadState() {
                     (id) => Number(savedSkillLevels[id]) > 1,
                 ).map((id) => [
                     id,
-                    Math.min(5, Math.floor(Number(savedSkillLevels[id]))),
+                    Math.min(20, Math.floor(Number(savedSkillLevels[id]))),
                 ]),
             );
             state.fantasy.attributes = Object.fromEntries(
@@ -2410,7 +2436,7 @@ function loadState() {
                                 const familiar = FAMILIARS[member.id];
                                 const skill = SPIRIT_SKILLS[member.id];
                                 const skillLevel = Math.min(
-                                    5,
+                                    20,
                                     Math.max(
                                         1,
                                         Math.floor(
@@ -2482,7 +2508,7 @@ function loadState() {
                                     skillKind: skill.kind,
                                     skillStyle: skill.style,
                                     skillPower: Math.min(
-                                        500,
+                                        1000,
                                         Math.max(
                                             1,
                                             Math.floor(
@@ -2668,6 +2694,127 @@ function playSound(type) {
             o.stop(now + 0.28);
         }
     } catch (_) {}
+}
+
+function loadBattleSoundConfig(root) {
+    battleSoundBaseUrl = (root?.dataset.bloomSoundUrl || "").replace(/\/+$/, "");
+    preloadBattleSounds();
+}
+
+function preloadBattleSounds() {
+    if (!battleSoundBaseUrl || typeof Audio !== "function") return;
+    for (const [key, filename] of Object.entries(BATTLE_SOUND_FILES)) {
+        if (battleSoundCache.has(key)) continue;
+        try {
+            const audio = new Audio(`${battleSoundBaseUrl}/${filename}`);
+            audio.preload = "auto";
+            battleSoundCache.set(key, audio);
+        } catch (_) {}
+    }
+}
+
+function stopBattleSounds() {
+    for (const audio of activeBattleAudios) {
+        try {
+            audio.pause();
+            audio.currentTime = 0;
+        } catch (_) {}
+    }
+    activeBattleAudios.clear();
+}
+
+function syncBattleSoundButton() {
+    const button = document.querySelector(".battle-sound-toggle");
+    if (!button) return;
+    const label = bloomT(
+        battleSoundMuted ? "msg_battle_sound_off" : "msg_battle_sound_on",
+    );
+    button.classList.toggle("is-muted", battleSoundMuted);
+    button.setAttribute("aria-pressed", battleSoundMuted ? "true" : "false");
+    button.setAttribute("aria-label", label);
+    button.textContent = `${battleSoundMuted ? "🔇" : "🔊"} ${label}`;
+}
+
+function toggleBattleSound() {
+    battleSoundMuted = !battleSoundMuted;
+    try {
+        localStorage.setItem(
+            BATTLE_SOUND_STORAGE_KEY,
+            battleSoundMuted ? "1" : "0",
+        );
+    } catch (_) {}
+    if (battleSoundMuted) stopBattleSounds();
+    else playBattleSound("battle-start", { volume: 0.35 });
+    syncBattleSoundButton();
+}
+
+function playBattleSynthFallback(type) {
+    try {
+        const ac = getAC();
+        const now = ac.currentTime;
+        const notes = {
+            "battle-start": [392, 523],
+            "skill-charge": [330, 494, 659],
+            "attack-melee": [240, 140],
+            "attack-ranged": [720, 480],
+            "attack-magic": [587, 880],
+            "attack-breath": [196, 294, 147],
+            "skill-heal": [523, 659, 784],
+            "hit-impact": [160, 90],
+            "unit-defeat": [280, 180, 110],
+            "battle-victory": [523, 659, 784, 1046],
+            "battle-defeat": [349, 311, 261],
+        }[type] || [440];
+        notes.forEach((freq, index) => {
+            const osc = ac.createOscillator();
+            const gain = ac.createGain();
+            osc.type = type === "hit-impact" ? "triangle" : "sine";
+            osc.frequency.setValueAtTime(freq, now + index * 0.06);
+            gain.gain.setValueAtTime(0.14, now + index * 0.06);
+            gain.gain.exponentialRampToValueAtTime(
+                0.001,
+                now + index * 0.06 + 0.14,
+            );
+            osc.connect(gain);
+            gain.connect(ac.destination);
+            osc.start(now + index * 0.06);
+            osc.stop(now + index * 0.06 + 0.15);
+        });
+    } catch (_) {}
+}
+
+function playBattleSound(type, options = {}) {
+    if (battleSoundMuted || document.hidden) return;
+    const filename = BATTLE_SOUND_FILES[type];
+    if (!filename || !battleSoundBaseUrl || typeof Audio !== "function") {
+        playBattleSynthFallback(type);
+        return;
+    }
+    try {
+        const template = battleSoundCache.get(type);
+        const src = `${battleSoundBaseUrl}/${filename}`;
+        const audio = template?.cloneNode ? template.cloneNode() : new Audio(src);
+        audio.src ||= src;
+        audio.volume = Math.max(0, Math.min(1, options.volume ?? 0.65));
+        audio.playbackRate = options.heavy
+            ? 0.92
+            : battleSpeed === 2
+              ? 1.15
+              : 1;
+        const cleanup = () => activeBattleAudios.delete(audio);
+        audio.addEventListener("ended", cleanup, { once: true });
+        audio.addEventListener("error", cleanup, { once: true });
+        activeBattleAudios.add(audio);
+        const playPromise = audio.play();
+        if (playPromise && typeof playPromise.catch === "function") {
+            playPromise.catch(() => {
+                cleanup();
+                playBattleSynthFallback(type);
+            });
+        }
+    } catch (_) {
+        playBattleSynthFallback(type);
+    }
 }
 
 // ═══════════════════════════════════════════════════════════
@@ -4015,6 +4162,7 @@ function closeSpiritGrove() {
     battleResumeAfterPause = !battlePaused;
     battlePaused = true;
     pauseBattleAnimations();
+    stopBattleSounds();
     closeOverlay("spirit-grove-overlay");
     window.clearInterval(spiritGroveTimer);
     spiritGroveTimer = null;
@@ -4488,9 +4636,12 @@ function startSpiritBattle() {
     const baseHp = roster.reduce((sum, member) => sum + member.hp, 0);
     roster[0].hp += Math.floor((baseHp * (buff?.heal || 0)) / 100);
     roster[0].maxHp = roster[0].hp;
-    const enemyLevel = Math.max(
-        1,
-        boss.level + Math.floor(state.fantasy.wins / 3) - 2,
+    const enemyLevel = Math.min(
+        100,
+        Math.max(
+            1,
+            boss.level + Math.floor(state.fantasy.wins / 3) - 2,
+        ),
     );
     const enemyPool = [...SPIRIT_ENEMIES];
     const enemies = Array.from({ length: 2 }, () => {
@@ -4522,7 +4673,10 @@ function startSpiritBattle() {
             skillCooldown: 0,
         };
     });
-    const bossLevel = boss.level + Math.floor(state.fantasy.wins / 3);
+    const bossLevel = Math.min(
+        100,
+        boss.level + Math.floor(state.fantasy.wins / 3),
+    );
     const bossSkillLevel = Math.min(5, 1 + Math.floor((bossLevel - 1) / 5));
     state.fantasy.battle = BloomBattle.create(
         {
@@ -4553,13 +4707,14 @@ function renderBattleArena(root, battle) {
     root.dataset.battleRendered = "true";
     root.innerHTML = `<section class="fantasy-arena ${battle.status !== "active" ? "is-finished" : ""}" aria-label="${bloomT(`msg_boss_${boss.id}`)}">
       <div class="arena-round-line" id="battle-round-line" aria-live="polite">${bloomT("msg_battle_round", { round: battle.round || 1 })}</div>
-      <div class="arena-stage ${battle.status === "victory" ? "is-victory" : ""}" id="battle-arena-stage"><div class="arena-ground"></div><div class="arena-party">${battle.roster.map((member, index) => battleSpiritSprite(member, index, battle.roster.length)).join("")}</div>
+      <div class="arena-stage ${battle.status === "victory" ? "is-victory" : battle.status === "defeat" ? "is-defeat" : ""}" id="battle-arena-stage"><div class="arena-ground"></div><div class="arena-party">${battle.roster.map((member, index) => battleSpiritSprite(member, index, battle.roster.length)).join("")}</div>
       <div class="arena-enemies">${battle.enemies.map((enemy, index) => battleEnemySprite(enemy, index, battle.enemies.length)).join("")}</div>
       ${battleBossSprite(boss, battle)}
       <div class="battle-effects" id="battle-effects" aria-hidden="true"></div></div>
     <div class="arena-turn-line" id="battle-turn-line" aria-live="polite">${bloomT("msg_battle_turn", { name: bloomT(`msg_spirit_${battle.roster[0].id}`) })}</div>
     <div class="arena-controls">
       <div class="battle-speeds" aria-label="${bloomT("msg_battle_speed")}"><span>${bloomT("msg_battle_speed")}</span><button type="button" class="${battleSpeed === 1 ? "selected" : ""}" onclick="setBattleSpeed(1)">1×</button><button type="button" class="${battleSpeed === 2 ? "selected" : ""}" onclick="setBattleSpeed(2)">2×</button></div>
+      <button type="button" class="battle-sound-toggle ${battleSoundMuted ? "is-muted" : ""}" onclick="toggleBattleSound()" aria-pressed="${battleSoundMuted ? "true" : "false"}" aria-label="${bloomT(battleSoundMuted ? "msg_battle_sound_off" : "msg_battle_sound_on")}">${battleSoundMuted ? "🔇" : "🔊"} ${bloomT(battleSoundMuted ? "msg_battle_sound_off" : "msg_battle_sound_on")}</button>
       ${battle.status === "active" ? `<button type="button" class="battle-flee" onclick="fleeSpiritBattle()">${bloomT("msg_battle_flee")}</button>` : ""}</div>
     <div class="battle-result" id="battle-result" ${battle.status === "active" ? "hidden" : ""}>${bloomT(battle.status === "victory" ? "msg_battle_victory" : "msg_battle_defeat")}<button type="button" onclick="leaveSpiritBattle()">${bloomT("msg_battle_close")}</button></div>
     <p class="battle-team-stats">${bloomT("msg_battle_stats", { attack: battle.attack + battle.attackBonus, defense: battle.defense })}</p></section>`;
@@ -4833,6 +4988,9 @@ function syncBattleUi(battle) {
     document
         .getElementById("battle-arena-stage")
         ?.classList.toggle("is-victory", battle.status === "victory");
+    document
+        .getElementById("battle-arena-stage")
+        ?.classList.toggle("is-defeat", battle.status === "defeat");
 }
 function syncBattleSkillStatus(side, index, unit) {
     const key = index ?? "boss";
@@ -5001,10 +5159,65 @@ async function playBattleSlash(target, isSkill) {
     }
 }
 
+function spawnBattleSparks(target, style, isSkill, isHeal) {
+    if (
+        !target ||
+        window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+    )
+        return;
+    const count = isSkill || isHeal ? 10 : 6;
+    const sparks = document.createElement("span");
+    sparks.className = `battle-sparks spark-${isHeal ? "support" : style}${isSkill ? " is-skill-sparks" : ""}`;
+    for (let i = 0; i < count; i++) {
+        const spark = document.createElement("i");
+        spark.className = "battle-spark";
+        const angle = (Math.PI * 2 * i) / count + (i % 2 ? 0.2 : -0.15);
+        const radius = (isSkill || isHeal ? 32 : 22) + (i % 3) * 6;
+        spark.style.setProperty(
+            "--spark-tx",
+            `${Math.round(Math.cos(angle) * radius)}px`,
+        );
+        spark.style.setProperty(
+            "--spark-ty",
+            `${Math.round(Math.sin(angle) * radius)}px`,
+        );
+        sparks.append(spark);
+    }
+    target.append(sparks);
+    battleMotion(
+        sparks,
+        [
+            { opacity: 1, transform: "translate(-50%,-50%) scale(.45)" },
+            { opacity: 0, transform: "translate(-50%,-50%) scale(1.15)" },
+        ],
+        isSkill || isHeal ? 440 : 300,
+    ).then(() => sparks.remove());
+}
+
 async function playBattleImpact(target, style, isSkill, isHeal) {
     const impact = document.createElement("i");
     impact.className = `battle-impact impact-${style}${isSkill ? " is-skill-impact" : ""}${isHeal ? " is-heal-impact" : ""}`;
     target.append(impact);
+    spawnBattleSparks(target, style, isSkill, isHeal);
+    if (isSkill || isHeal) {
+        const shockwave = document.createElement("i");
+        shockwave.className = `battle-shockwave shockwave-${style}${isHeal ? " is-heal-shockwave" : ""}`;
+        target.append(shockwave);
+        battleMotion(
+            shockwave,
+            [
+                {
+                    transform: "translate(-50%,-50%) scale(.25)",
+                    opacity: 0.9,
+                },
+                {
+                    transform: "translate(-50%,-50%) scale(1.9)",
+                    opacity: 0,
+                },
+            ],
+            420,
+        ).then(() => shockwave.remove());
+    }
     await battleMotion(
         impact,
         [
@@ -5064,7 +5277,11 @@ async function playBattleAction(action) {
     actor.classList.add("is-acting");
     if (isSkill) actor.classList.add("is-skill");
     const style = action.style || "boss";
-    if (isSkill) await playBattleCharge(actor, style, isBossAction);
+    const heavyHit = Boolean(isSkill || action.critical || action.damage >= 20);
+    if (isSkill) {
+        playBattleSound("skill-charge", { volume: 0.55 });
+        await playBattleCharge(actor, style, isBossAction);
+    }
     if (isBossAction) {
         await battleMotion(
             actor.querySelector(".battle-boss-sprite"),
@@ -5079,6 +5296,7 @@ async function playBattleAction(action) {
         );
     }
     if (action.heal) {
+        playBattleSound("skill-heal", { volume: 0.65 });
         const support = document.createElement("i");
         support.className = "battle-support-wave";
         actor.append(support);
@@ -5108,7 +5326,6 @@ async function playBattleAction(action) {
         style === "support"
     ) {
         if (!isBossAction && !isEnemyAction) {
-            const direction = 1;
             await battleMotion(
                 actor,
                 [
@@ -5121,14 +5338,25 @@ async function playBattleAction(action) {
                 isSkill ? 300 : 180,
             );
         }
+        playBattleSound(
+            BATTLE_SOUND_FILES[`attack-${style}`]
+                ? `attack-${style}`
+                : "attack-magic",
+            { volume: 0.65, heavy: heavyHit },
+        );
         await playBattleProjectile(
             style,
             isSkill,
             isEnemyAction || isBossAction,
         );
+        playBattleSound("hit-impact", {
+            volume: heavyHit ? 0.78 : 0.62,
+            heavy: heavyHit,
+        });
         await playBattleImpact(target, style, isSkill, false);
     } else if (style === "melee" || style === "boss") {
         const direction = isEnemyAction || isBossAction ? -1 : 1;
+        playBattleSound("attack-melee", { volume: 0.65, heavy: heavyHit });
         await battleMotion(
             actor,
             [
@@ -5143,13 +5371,22 @@ async function playBattleAction(action) {
             isSkill ? 440 : 320,
         );
         await playBattleSlash(target, isSkill);
+        playBattleSound("hit-impact", {
+            volume: heavyHit ? 0.78 : 0.62,
+            heavy: heavyHit,
+        });
         await playBattleImpact(target, style, isSkill, false);
     } else {
+        playBattleSound("attack-magic", { volume: 0.65, heavy: heavyHit });
         await playBattleProjectile(
             style,
             isSkill,
             isEnemyAction || isBossAction,
         );
+        playBattleSound("hit-impact", {
+            volume: heavyHit ? 0.78 : 0.62,
+            heavy: heavyHit,
+        });
         await playBattleImpact(target, style, isSkill, false);
     }
     target.classList.add(action.heal ? "is-healed" : "is-hit");
@@ -5191,7 +5428,10 @@ async function playBattleAction(action) {
             : action.target === "enemy"
               ? state.fantasy.battle.enemies[action.enemyIndex].hp <= 0
               : state.fantasy.battle.roster[action.targetIndex].hp <= 0;
-    if (down) target.classList.add("is-defeated");
+    if (down) {
+        target.classList.add("is-defeated");
+        playBattleSound("unit-defeat", { volume: 0.72 });
+    }
     await battleMotion(actor, [{ opacity: 1 }, { opacity: 1 }], 120);
 }
 
@@ -5203,7 +5443,7 @@ function grantBattleOutcome(battle) {
     addCoins(boss.coins);
     battle.rewardGranted = true;
     renderCoins();
-    playSound("mutation");
+    playBattleSound("battle-victory", { volume: 0.75 });
     showToast(
         bloomT("msg_battle_won", { coins: boss.coins, essence: boss.essence }),
     );
@@ -5220,7 +5460,8 @@ async function runBattleSequence(entrance = false) {
         return;
     battleSequenceRunning = true;
     try {
-        if (entrance)
+        if (entrance) {
+            playBattleSound("battle-start", { volume: 0.6 });
             await battleMotion(
                 document.getElementById("battle-arena-stage"),
                 [
@@ -5229,6 +5470,7 @@ async function runBattleSequence(entrance = false) {
                 ],
                 500,
             );
+        }
         while (
             state.fantasy.battle === battle &&
             !battlePaused &&
@@ -5250,6 +5492,9 @@ async function runBattleSequence(entrance = false) {
             BloomBattle.clearPending(battle, action.id);
             syncBattleUi(battle);
             if (battle.status !== "active") {
+                if (battle.status === "defeat") {
+                    playBattleSound("battle-defeat", { volume: 0.72 });
+                }
                 const result = document.getElementById("battle-result");
                 if (result) result.hidden = false;
                 saveState();
@@ -5264,6 +5509,7 @@ async function runBattleSequence(entrance = false) {
 
 function leaveSpiritBattle() {
     stopBattleIdleMotion();
+    stopBattleSounds();
     state.fantasy.battle = null;
     battlePaused = false;
     battleResumeAfterPause = false;
@@ -6454,6 +6700,7 @@ function init() {
     root.dataset.initialized = "true";
     applyBloomAdminSettings();
     loadBloomTranslations(root);
+    loadBattleSoundConfig(root);
     loadState();
     if (!window.bloomGardenViewportFitBound) {
         window.bloomGardenViewportFitBound = true;
@@ -6554,7 +6801,10 @@ document.addEventListener("visibilitychange", () => {
         "battle-tab-hidden",
         document.hidden,
     );
-    if (document.hidden) stopBattleIdleMotion();
+    if (document.hidden) {
+        stopBattleIdleMotion();
+        stopBattleSounds();
+    }
     if (document.hidden && state.fantasy.battle && !battlePaused) {
         battleResumeAfterPause = true;
         battlePaused = true;

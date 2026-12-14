@@ -47,9 +47,10 @@ it('lists Bloom Garden in More and renders its Blade game with the database acco
         ->assertSee('id="leaderboard-fab"', false)
         ->assertSee('app/games/bloom/bloom-game.css', false)
         ->assertSee('app/games/bloom/bloom-battle.js', false)
-        ->assertSee('bloom-game.css?v=28', false)
-        ->assertSee('bloom-battle.js?v=3', false)
-        ->assertSee('bloom-game.js?v=31', false)
+        ->assertSee('bloom-game.css?v=29', false)
+        ->assertSee('bloom-battle.js?v=4', false)
+        ->assertSee('bloom-game.js?v=34', false)
+        ->assertSee('data-bloom-sound-url="'.asset('app/games/bloom/sounds').'"', false)
         ->assertSee('app/games/bloom/bloom-game.js', false)
         ->assertDontSee('<iframe', false);
 
@@ -64,7 +65,7 @@ it('offers a localized five-essence RPG pack for 250 coins and persists its rewa
 
     expect($view)->toContain("__('ui.bloom_static.essence_shop')")
         ->and($script)->toContain('const ESSENCE_PACK_AMOUNT = 5;')
-        ->toContain('const ESSENCE_PACK_PRICE = 250;')
+        ->toContain('const ESSENCE_PACK_PRICE = 5000;')
         ->toContain('state.coins -= ESSENCE_PACK_PRICE;')
         ->toContain('state.fantasy.essence += ESSENCE_PACK_AMOUNT;')
         ->toContain('saveState();')
@@ -88,24 +89,80 @@ it('supports spirit training through level 100 and keeps it aligned with save va
         ->toContain('familiar.level >= 100')
         ->toContain('stats.level >= 100 || state.fantasy.essence < cost')
         ->toContain('Math.min(100, Math.floor(Number(savedLevels[id])))')
+        ->toContain('Math.min(20, Math.floor(Number(savedSkillLevels[id])))')
         ->and($component)
         ->toContain("'gameState.fantasy.levels.*' => ['integer', 'between:1,100']")
-        ->toContain("'gameState.fantasy.battle.roster.*.level' => ['sometimes', 'integer', 'between:1,100']");
+        ->toContain("'gameState.fantasy.skillLevels.*' => ['integer', 'between:1,20']")
+        ->toContain("'gameState.fantasy.battle.attack' => ['required_with:gameState.fantasy.battle', 'integer', 'min:0', 'max:5000']")
+        ->toContain("'gameState.fantasy.battle.roster.*.level' => ['sometimes', 'integer', 'between:1,100']")
+        ->toContain("'gameState.fantasy.battle.roster.*.skillLevel' => ['sometimes', 'integer', 'between:1,20']")
+        ->toContain("'gameState.fantasy.battle.roster.*.skillPower' => ['sometimes', 'integer', 'between:1,1000']");
 
     $player = User::factory()->create();
     $state = json_decode(bloomPayload(0, 0, 0), true, flags: JSON_THROW_ON_ERROR);
-    $state['fantasy'] = ['levels' => ['sprout_fox' => 100], 'attributes' => ['sprout_fox' => ['hp' => 99]]];
+    $state['fantasy'] = [
+        'creatures' => ['prism_dragon' => 21, 'moon_owl' => 1, 'cinder_cat' => 1],
+        'levels' => ['prism_dragon' => 100, 'moon_owl' => 100, 'cinder_cat' => 100],
+        'skillLevels' => ['prism_dragon' => 20, 'moon_owl' => 20, 'cinder_cat' => 20],
+        'attributes' => [
+            'prism_dragon' => ['attack' => 99],
+            'moon_owl' => ['attack' => 99],
+            'cinder_cat' => ['attack' => 99],
+        ],
+        'party' => ['prism_dragon', 'moon_owl', 'cinder_cat'],
+        'battle' => [
+            'boss' => 'prism_titan',
+            'bossLevel' => 100,
+            'bossAttack' => 174,
+            'hp' => 1994,
+            'maxHp' => 1994,
+            'bossHp' => 580,
+            'maxBossHp' => 580,
+            'attack' => 1254,
+            'defense' => 114,
+            'roster' => [
+                ['id' => 'prism_dragon', 'level' => 100, 'style' => 'breath', 'attack' => 422, 'defense' => 42, 'hp' => 690, 'maxHp' => 690, 'mp' => 42, 'maxMp' => 60, 'skillLevel' => 20, 'skillId' => 'prism_breath', 'skillKind' => 'damage', 'skillStyle' => 'breath', 'skillPower' => 505, 'skillCost' => 42, 'skillCooldown' => 0, 'skillCooldownMax' => 2],
+                ['id' => 'moon_owl', 'level' => 100, 'style' => 'magic', 'attack' => 417, 'defense' => 39, 'hp' => 662, 'maxHp' => 662, 'mp' => 34, 'maxMp' => 60, 'skillLevel' => 20, 'skillId' => 'lunar_bolt', 'skillKind' => 'damage', 'skillStyle' => 'magic', 'skillPower' => 475, 'skillCost' => 34, 'skillCooldown' => 0, 'skillCooldownMax' => 2],
+                ['id' => 'cinder_cat', 'level' => 100, 'style' => 'melee', 'attack' => 415, 'defense' => 33, 'hp' => 642, 'maxHp' => 642, 'mp' => 28, 'maxMp' => 60, 'skillLevel' => 20, 'skillId' => 'ember_claw', 'skillKind' => 'damage', 'skillStyle' => 'melee', 'skillPower' => 470, 'skillCost' => 28, 'skillCooldown' => 0, 'skillCooldownMax' => 1],
+            ],
+            'partyCount' => 3,
+            'phase' => 'player',
+            'nextPartyIndex' => 0,
+            'bossTargetIndex' => 0,
+            'round' => 1,
+            'actionSequence' => 0,
+            'pendingAction' => null,
+            'status' => 'active',
+            'rewardGranted' => false,
+        ],
+    ];
 
     Livewire::actingAs($player)->test(BloomGame::class)
         ->call('saveProgress', json_encode($state, JSON_THROW_ON_ERROR))
         ->assertHasNoErrors();
 
-    expect(BloomFantasySave::query()->where('user_id', $player->id)->firstOrFail()->fantasy_state['levels']['sprout_fox'])->toBe(100);
+    $savedFantasy = BloomFantasySave::query()->where('user_id', $player->id)->firstOrFail()->fantasy_state;
+    expect($savedFantasy['levels']['prism_dragon'])->toBe(100)
+        ->and($savedFantasy['skillLevels']['prism_dragon'])->toBe(20)
+        ->and($savedFantasy['battle']['roster'][0]['level'])->toBe(100)
+        ->and($savedFantasy['battle']['roster'][0]['skillPower'])->toBe(505);
 
     $state['fantasy']['levels']['sprout_fox'] = 101;
     Livewire::actingAs($player)->test(BloomGame::class)
         ->call('saveProgress', json_encode($state, JSON_THROW_ON_ERROR))
         ->assertHasErrors('gameState.fantasy.levels.sprout_fox');
+
+    $state['fantasy']['levels']['sprout_fox'] = 100;
+    $state['fantasy']['battle']['roster'][0]['level'] = 101;
+    Livewire::actingAs($player)->test(BloomGame::class)
+        ->call('saveProgress', json_encode($state, JSON_THROW_ON_ERROR))
+        ->assertHasErrors('gameState.fantasy.battle.roster.0.level');
+
+    $state['fantasy']['battle']['roster'][0]['level'] = 100;
+    $state['fantasy']['battle']['roster'][0]['skillLevel'] = 21;
+    Livewire::actingAs($player)->test(BloomGame::class)
+        ->call('saveProgress', json_encode($state, JSON_THROW_ON_ERROR))
+        ->assertHasErrors('gameState.fantasy.battle.roster.0.skillLevel');
 });
 
 it('provides Bloom interface translations for each supported application locale', function () {
@@ -186,9 +243,9 @@ it('localizes Garden Pass crate names with named locale keys', function () {
     $script = file_get_contents(public_path('app/games/bloom/bloom-game.js'));
 
     expect($script)
-        ->toContain("free:['📦','static_pass_free_crate']")
-        ->toContain("paid:['🎁','static_pass_paid_crate']")
-        ->toContain("xp:['🪅','static_pass_xp_crate']")
+        ->toContain('free: ["📦", "static_pass_free_crate"]')
+        ->toContain('paid: ["🎁", "static_pass_paid_crate"]')
+        ->toContain('xp: ["🪅", "static_pass_xp_crate"]')
         ->toContain('const rewardLabel = r.labelKey ? bloomT(r.labelKey) : r.label;')
         ->not->toContain("paid:['🎁','Paid Crate']");
 
@@ -225,17 +282,18 @@ it('repairs saved quest icons and descriptions from the current quest templates'
     $script = file_get_contents(public_path('app/games/bloom/bloom-game.js'));
 
     expect($script)
-        ->toContain("icon:'🧺'")
-        ->toContain("icon:'🌱'")
-        ->toContain("icon:'💰'")
-        ->toContain("icon:'📦'")
-        ->toContain("icon:'🛠️'")
-        ->toContain("icon:'🎡'")
-        ->toContain("icon:'🎫'")
+        ->toContain('icon: "🧺"')
+        ->toContain('icon: "🌱"')
+        ->toContain('icon: "💰"')
+        ->toContain('icon: "📦"')
+        ->toContain('icon: "🛠️"')
+        ->toContain('icon: "🎡"')
+        ->toContain('icon: "🎫"')
         ->toContain('function normalizeStoredQuestPresentation()')
-        ->toContain('return { ...quest, icon: template.icon, desc: template.mk(target), target };')
+        ->toContain('icon: template.icon,')
+        ->toContain('desc: template.mk(target),')
         ->toContain('normalizeStoredQuestPresentation();')
-        ->toContain('const icon = template?.icon || q.icon || \'🌱\';');
+        ->toContain('const icon = template?.icon || q.icon || "🌱";');
 });
 
 it('uses named keys for Bloom copy catalogs in every locale', function () {
@@ -306,10 +364,10 @@ it('formats Bloom countdowns with localized hour and second units', function () 
     $gameScript = file_get_contents(public_path('app/games/bloom/bloom-game.js'));
 
     expect($gameScript)
-        ->toContain("if (locale === 'id')")
+        ->toContain('if (locale === "id")')
         ->toContain('`${hours}j ${minutes}m`')
         ->toContain('return `${s} dtk`;')
-        ->toContain("if (locale === 'ja')")
+        ->toContain('if (locale === "ja")')
         ->toContain('`${s}s`')
         ->toContain('bloomTextSources')
         ->not->toContain('source.replace(/^In')
@@ -395,12 +453,12 @@ it('caps the shared application shell at the requested 430-pixel layout width', 
 
 it('lays out the maximum 20-plot Bloom field in five columns and four rows', function () {
     expect(file_get_contents(public_path('app/games/bloom/bloom-game.js')))
-        ->toContain("{ plots: 20, cols: 5, rows: 4, label: '5×4', price: 2000 }");
+        ->toContain('{ plots: 20, cols: 5, rows: 4, label: "5×4", price: 2000 }');
 });
 
 it('lays out the 12-plot Bloom field in three columns and four rows', function () {
     expect(file_get_contents(public_path('app/games/bloom/bloom-game.js')))
-        ->toContain("{ plots: 12, cols: 3, rows: 4, label: '3×4', price: 250  }");
+        ->toContain('{ plots: 12, cols: 3, rows: 4, label: "3×4", price: 250 }');
 });
 
 it('sizes the starting Bloom plots to keep the garden view compact', function () {
@@ -415,8 +473,8 @@ it('sizes the starting Bloom plots to keep the garden view compact', function ()
         ->toContain('.tool-emoji { font-size: 24px; }')
         ->and($script)
         ->toContain('function fitGardenToViewport()')
-        ->toContain('const availableHeight = Math.max(0, main.clientHeight - verticalPadding - fixedContentHeight)')
-        ->toContain('window.addEventListener(\'resize\', fitGardenToViewport');
+        ->toContain('main.clientHeight - verticalPadding - fixedContentHeight')
+        ->toContain('window.addEventListener("resize", fitGardenToViewport');
 });
 
 it('keeps Bloom tools pinned at the bottom of the game viewport', function () {
@@ -497,7 +555,7 @@ it('keeps an account-scoped browser recovery snapshot and restores it when newer
     $gameView = file_get_contents(resource_path('views/livewire/bloom-game.blade.php'));
 
     expect($gameScript)
-        ->toContain('localStorage.setItem(`finwise_bloom_${userId}_v6`')
+        ->toContain('`finwise_bloom_${userId}_v6`')
         ->toContain('localSavedAt > serverSavedAt')
         ->toContain('parsed.gameState')
         ->and($gameView)
@@ -636,7 +694,7 @@ it('persists enemy turns, levels, and the enemy formation in both Bloom snapshot
 });
 
 it('keeps all animated battle controls and result labels translated', function () {
-    $battleKeys = ['battle_flee', 'battle_speed', 'battle_close', 'battle_turn', 'battle_round', 'battle_skill_turn', 'battle_mp', 'battle_heal', 'battle_victory', 'battle_defeat', 'battle_hit', 'skill_label', 'skill_upgrade', 'skill_max', 'skill_info', 'skill_cost', 'skill_cooldown', 'skill_ready', 'skill_cooldown_rounds', 'skill_power', 'skill_power_bonus', 'attribute_points', 'attribute_hp', 'attribute_attack', 'attribute_defense', 'codex_open', 'codex_title', 'codex_spirits', 'codex_minions', 'codex_bosses', 'codex_attack_type', 'codex_type_label', 'codex_max_level', 'codex_attribute_points', 'codex_skill', 'codex_hp', 'codex_attack', 'codex_defense', 'codex_mp', 'codex_not_applicable', 'codex_type_melee', 'codex_type_support', 'codex_type_ranged', 'codex_type_magic', 'codex_type_breath', 'codex_type_boss', 'enemy_fox', 'enemy_deer', 'enemy_cat', 'enemy_hare', 'enemy_owl', 'enemy_drake', 'enemy_wolf', 'enemy_treant', 'enemy_golem'];
+    $battleKeys = ['battle_flee', 'battle_speed', 'battle_sound_label', 'battle_sound_on', 'battle_sound_off', 'battle_close', 'battle_turn', 'battle_round', 'battle_skill_turn', 'battle_mp', 'battle_heal', 'battle_victory', 'battle_defeat', 'battle_hit', 'skill_label', 'skill_upgrade', 'skill_max', 'skill_info', 'skill_cost', 'skill_cooldown', 'skill_ready', 'skill_cooldown_rounds', 'skill_power', 'skill_power_bonus', 'attribute_points', 'attribute_hp', 'attribute_attack', 'attribute_defense', 'codex_open', 'codex_title', 'codex_spirits', 'codex_minions', 'codex_bosses', 'codex_attack_type', 'codex_type_label', 'codex_max_level', 'codex_attribute_points', 'codex_skill', 'codex_hp', 'codex_attack', 'codex_defense', 'codex_mp', 'codex_not_applicable', 'codex_type_melee', 'codex_type_support', 'codex_type_ranged', 'codex_type_magic', 'codex_type_breath', 'codex_type_boss', 'enemy_fox', 'enemy_deer', 'enemy_cat', 'enemy_hare', 'enemy_owl', 'enemy_drake', 'enemy_wolf', 'enemy_treant', 'enemy_golem'];
     $skillIds = ['fox_pounce', 'forest_mend', 'ember_claw', 'gale_arrow', 'lunar_bolt', 'prism_breath', 'enemy_fox_pounce', 'enemy_deer_mend', 'enemy_cat_flare', 'enemy_hare_gale', 'enemy_owl_moonbolt', 'enemy_drake_breath', 'enemy_wolf_howl', 'enemy_treant_rootslam', 'enemy_golem_crush', 'thorn_slam', 'inferno_breath', 'prism_crush'];
 
     foreach (['id', 'en', 'ja'] as $locale) {
@@ -659,8 +717,8 @@ it('renders unique public sprites for every battle spirit and boss', function ()
         ->toContain('spirit-card-portrait spirit-${id}')
         ->toContain('class="arena-enemies"')
         ->toContain('function battleEnemySprite(enemy, index, count)')
-        ->toContain("const formation = count === 1 || index === 0 ? 'upper' : 'lower';")
-        ->toContain('Array.from({ length:2 }')
+        ->toContain('const formation = count === 1 || index === 0 ? "upper" : "lower";')
+        ->toContain('Array.from({ length: 2 }')
         ->toContain('Lv. ${battle.bossLevel}')
         ->toContain('Lv. ${member.level || 1}')
         ->toContain('Lv. ${enemy.level}')
@@ -668,7 +726,7 @@ it('renders unique public sprites for every battle spirit and boss', function ()
         ->toContain('data-enemy-hp-label="${index}">${enemy.hp}/${enemy.maxHp}')
         ->toContain('id="battle-boss-hp-label">${battle.bossHp}/${battle.maxBossHp}')
         ->toContain('bloomT(`msg_${enemy.id}`)')
-        ->toContain('bloomT(`msg_${state.fantasy.battle.enemies[action.actorEnemyIndex].id}`)')
+        ->toContain('`msg_${state.fantasy.battle.enemies[action.actorEnemyIndex].id}`')
         ->toContain('function availableSpiritAttributePoints(id)')
         ->toContain('function allocateSpiritAttribute(id, attribute)')
         ->toContain('function upgradeSpiritSkill(id)')
@@ -680,45 +738,47 @@ it('renders unique public sprites for every battle spirit and boss', function ()
         ->toContain('familiar.hp - familiar.attributeBonuses.hp')
         ->toContain('class="spirit-attribute-bonus">(+${familiar.attributeBonuses.hp})')
         ->toContain('function skillPowerSummary(skillId, currentPower)')
-        ->toContain('BloomBattle.spiritProgression(base, level, attributes, skill, skillLevel)')
-        ->toContain("bloomT('msg_skill_power_bonus', { power:basePower, bonus })")
+        ->toContain('...BloomBattle.spiritProgression(')
+        ->toContain('bloomT("msg_skill_power_bonus", { power: basePower, bonus })')
         ->toContain('function renderFantasyCodex()')
         ->toContain('function selectFantasyCodexCategory(category)')
         ->toContain('function fantasyCodexPortrait(kind, id, sprite)')
         ->toContain('const maxSpiritLevel = 100')
         ->toContain('const maxSkillLevel = 20')
-        ->toContain('const maxEnemyLevel = Math.max(...SPIRIT_BOSSES.map')
-        ->toContain('const maxBossLevel = Math.min(100, boss.level + Math.floor(winsAtMaxLevel / 3))')
-        ->toContain('FAMILIAR_IDS.map(id =>')
-        ->toContain('SPIRIT_ENEMIES.map(enemy =>')
-        ->toContain('SPIRIT_BOSSES.map(boss =>')
+        ->toContain('const maxEnemyLevel = Math.max(')
+        ->toContain('boss.level + Math.floor(winsAtMaxLevel / 3)')
+        ->toContain('FAMILIAR_IDS.map((id) =>')
+        ->toContain('SPIRIT_ENEMIES.map((enemy) =>')
+        ->toContain('SPIRIT_BOSSES.map((boss) =>')
         ->toContain('role="tab" data-codex-tab="${category.id}"')
         ->toContain('<details class="fantasy-codex-entry">')
         ->toContain('msg_codex_max_level')
         ->toContain('ontoggle="setFantasyCodexOpen(this.open)"')
         ->toContain('msg_codex_attack_type')
         ->toContain('msg_codex_type_label')
-        ->toContain('const collectionScrollTop = root?.querySelector(\'.spirit-collection\')?.scrollTop || 0')
+        ->toContain('root?.querySelector(".spirit-collection")?.scrollTop || 0')
         ->toContain('const partyOrderA = fantasy.party.indexOf(a)')
-        ->toContain('return familiarStats(b).level - familiarStats(a).level')
+        ->toContain('familiarStats(b).level - familiarStats(a).level')
         ->toContain('function battleSkillStatus(side, index, unit)')
         ->toContain('function showBattleSkillInfo(side, key)')
         ->toContain('function toggleBattleSkillInfo(side, key)')
         ->toContain('class="arena-skill-tooltip"')
         ->toContain('popover="manual"')
-        ->toContain('class="arena-skill-status skill-status-${unit.skillStyle || \'magic\'} ${cooldown ? \'is-cooling\' : \'is-ready\'}"')
+        ->toContain('class="arena-skill-status skill-status-${unit.skillStyle || "magic"} ${cooldown ? "is-cooling" : "is-ready"}"')
         ->toContain('id="battle-round-line"')
         ->toContain('msg_skill_cooldown_rounds')
         ->toContain('async function playBattleCharge(actor, style, isBossAction)')
         ->toContain('async function playBattleProjectile(style, isSkill, isEnemyAction)')
         ->toContain('async function playBattleSlash(target, isSkill)')
         ->toContain('async function playBattleImpact(target, style, isSkill, isHeal)')
-        ->toContain("battle.pendingAction?.type?.startsWith('boss-') ? 1 : 0")
-        ->toContain('syncBattleSkillStatus(\'spirit\', index, member)')
-        ->toContain('syncBattleSkillStatus(\'enemy\', index, enemy)')
+        ->toContain('battle.pendingAction?.type?.startsWith("boss-") ? 1 : 0')
+        ->toContain('syncBattleSkillStatus("spirit", index, member)')
+        ->toContain('syncBattleSkillStatus("enemy", index, enemy)')
         ->toContain('const duplicateCost = skillLevel')
         ->toContain('const skillCost = familiar.skillLevel')
-        ->toContain('mp:30, maxMp:60, skillCooldown:0')
+        ->toContain('mp: 30,')
+        ->toContain('maxMp: 60,')
+        ->toContain('skillCooldown: 0,')
         ->toContain('onclick="fleeSpiritBattle()"')
         ->not->toContain('battle-auto')
         ->not->toContain('battle-pause')
@@ -794,7 +854,56 @@ it('renders unique public sprites for every battle spirit and boss', function ()
         ->toContain('.spirit-dew_deer .sprite-art { width:108px; height:78px; background-image:url(\'./sprites/deer-idle.png\'); background-size:1080px 78px; }')
         ->toContain('background-position:-306px -1122px;')
         ->toContain('background-position:-306px -306px;')
-        ->toContain('background-position:-816px -1224px;');
+        ->toContain('background-position:-816px -1224px;')
+        ->toContain('.arena-controls .battle-sound-toggle')
+        ->toContain('.battle-sparks')
+        ->toContain('.battle-shockwave')
+        ->toContain('.arena-stage.is-defeat')
+        ->toContain('.battle-sparks,.battle-shockwave { display:none; }');
+});
+
+it('provides CC0 battle sound effects, arena sound toggle, and impact VFX hooks', function () {
+    $script = file_get_contents(public_path('app/games/bloom/bloom-game.js'));
+    $styles = file_get_contents(public_path('app/games/bloom/bloom-game.css'));
+    $soundsDir = public_path('app/games/bloom/sounds');
+
+    $soundFiles = [
+        'battle-start.mp3',
+        'skill-charge.mp3',
+        'attack-melee.mp3',
+        'attack-ranged.mp3',
+        'attack-magic.mp3',
+        'attack-breath.mp3',
+        'skill-heal.mp3',
+        'hit-impact.mp3',
+        'unit-defeat.mp3',
+        'battle-victory.mp3',
+        'battle-defeat.mp3',
+    ];
+
+    expect(file_exists($soundsDir.'/ASSET-CREDITS.txt'))->toBeTrue();
+
+    foreach ($soundFiles as $file) {
+        expect(file_exists($soundsDir.'/'.$file))->toBeTrue()
+            ->and($script)->toContain($file);
+    }
+
+    expect($script)
+        ->toContain('const BATTLE_SOUND_STORAGE_KEY = "finwise_bloom_battle_sound_muted";')
+        ->toContain('function loadBattleSoundConfig(root)')
+        ->toContain('function toggleBattleSound()')
+        ->toContain('function stopBattleSounds()')
+        ->toContain('function playBattleSound(type, options = {})')
+        ->toContain('function playBattleSynthFallback(type)')
+        ->toContain('class="battle-sound-toggle')
+        ->toContain('onclick="toggleBattleSound()"')
+        ->toContain('function spawnBattleSparks(target, style, isSkill, isHeal)')
+        ->toContain('battle-shockwave shockwave-')
+        ->toContain('battle.status === "defeat" ? "is-defeat" : ""');
+
+    expect($styles)
+        ->toContain('.arena-controls .battle-sound-toggle.is-muted')
+        ->toContain('@keyframes battle-spark-fly');
 });
 
 it('loads fantasy progress from its dedicated database table as the canonical save', function () {

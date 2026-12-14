@@ -9,7 +9,7 @@
     const members = roster.map(member => ({ ...member, level:member.level || 1, hp:member.hp, maxHp:member.maxHp || member.hp, maxMp:member.maxMp || 60, mp:member.mp ?? 30, skillCooldown:member.skillCooldown || 0 }));
     const opponents = enemies.slice(0, 2).map(enemy => ({ ...enemy, hp:enemy.hp, maxHp:enemy.maxHp || enemy.hp, maxMp:enemy.maxMp || 60, mp:enemy.mp ?? 30, skillCooldown:enemy.skillCooldown || 0 }));
     const maxHp = members.reduce((sum, member) => sum + member.maxHp, 0);
-    const bossLevel = (boss.level || 1) + Math.floor(wins / 3);
+    const bossLevel = Math.min(100, (boss.level || 1) + Math.floor(wins / 3));
     return {
       boss: boss.id, bossLevel, bossAttack:boss.attack + Math.floor(wins / 2),
       bossSkillId:boss.skillId, bossSkillKind:boss.skillKind || 'damage', bossSkillStyle:boss.skillStyle || 'boss',

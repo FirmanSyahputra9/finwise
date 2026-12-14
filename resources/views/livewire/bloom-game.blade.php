@@ -1,10 +1,11 @@
 @push('game-styles')
-    <link rel="stylesheet" href="{{ asset('app/games/bloom/bloom-game.css') }}?v=28">
+    <link rel="stylesheet" href="{{ asset('app/games/bloom/bloom-game.css') }}?v=29">
 @endpush
 
 <div id="bloom-game-component" class="bloom-game-host" wire:ignore data-user-id="{{ $userId }}"
     data-locale="{{ app()->getLocale() }}" data-account-name="{{ $accountName }}"
     data-account-photo-url="{{ $accountPhotoUrl ?? '' }}" data-bloom-updated-at="{{ $saveUpdatedAt }}"
+    data-bloom-sound-url="{{ asset('app/games/bloom/sounds') }}"
     data-bloom-translations="{{ json_encode($bloomTranslations, JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_HEX_TAG | JSON_UNESCAPED_UNICODE) }}"
     data-game-settings="{{ json_encode($gameSettings, JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_HEX_TAG | JSON_UNESCAPED_UNICODE) }}"
     data-bloom-state="{{ json_encode($gameState, JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_HEX_TAG) }}">
@@ -65,8 +66,8 @@
         </div>
     </div>
 
-    <script defer src="{{ asset('app/games/bloom/bloom-battle.js') }}?v=3"></script>
-    <script defer src="{{ asset('app/games/bloom/bloom-game.js') }}?v=32"></script>
+    <script defer src="{{ asset('app/games/bloom/bloom-battle.js') }}?v=4"></script>
+    <script defer src="{{ asset('app/games/bloom/bloom-game.js') }}?v=34"></script>
 
     @script
         <script>

@@ -223,3 +223,34 @@ test('applies allocated attributes and upgraded skill power to the actual challe
   assert.equal(bossReply.damage, 18, 'allocated defense reduces damage received in the challenge');
   assert.equal(battle.roster[0].hp, 60);
 });
+
+test('supports level 100 spirit progression, skill level 20 power, and caps boss level at 100 in battle', () => {
+  const maxDragon = BloomBattle.spiritProgression(
+    { hp:96, attack:26, defense:9, style:'breath' },
+    100,
+    { hp:0, attack:99, defense:0 },
+    { id:'prism_breath', kind:'damage', style:'breath', power:220, cost:42, cooldown:2 },
+    20,
+  );
+
+  assert.equal(maxDragon.level, 100);
+  assert.equal(maxDragon.hp, 690);
+  assert.equal(maxDragon.attack, 422);
+  assert.equal(maxDragon.defense, 42);
+  assert.equal(maxDragon.skillLevel, 20);
+  assert.equal(maxDragon.skillPower, 505);
+
+  const titan = { id:'prism_titan', level:14, hp:400, attack:45 };
+  const battle = BloomBattle.create(titan, [{
+    id:'prism_dragon', ...maxDragon, hp:maxDragon.hp, maxHp:maxDragon.hp,
+    mp:42, maxMp:60, skillCooldown:0,
+  }], 0, 300);
+
+  assert.equal(battle.bossLevel, 100);
+  assert.equal(battle.roster[0].level, 100);
+
+  const opening = BloomBattle.resolveNext(battle, titan);
+  assert.equal(opening.type, 'player-skill');
+  assert.equal(opening.damage, 2131);
+  assert.equal(opening.outcome, 'victory');
+});

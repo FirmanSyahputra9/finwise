@@ -439,6 +439,7 @@ return [
         'skill_enemy_wolf_howl' => 'Auman Kawanan', 'skill_enemy_treant_rootslam' => 'Hantaman Akar', 'skill_enemy_golem_crush' => 'Remuk Batu',
         'skill_thorn_slam' => 'Hantaman Duri', 'skill_inferno_breath' => 'Napas Inferno', 'skill_prism_crush' => 'Remuk Prisma',
         'battle_victory' => 'Kemenangan!', 'battle_defeat' => 'Tim kalah', 'battle_hit' => '-:damage',
+        'battle_sound_label' => 'Suara', 'battle_sound_on' => 'Suara: Aktif', 'battle_sound_off' => 'Suara: Mati',
         'battle_critical' => 'Serangan kuat',
         'codex_open' => 'Buka Kamus Unit dan Skill', 'codex_title' => 'Kamus Fantasy',
         'codex_spirits' => 'Roh', 'codex_minions' => 'Minion', 'codex_bosses' => 'Boss',

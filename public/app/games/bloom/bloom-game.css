@@ -1251,6 +1251,9 @@
 .arena-controls { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:5px; }
 .arena-controls button { min-height:32px; padding:5px 8px; border:1px solid rgba(255,255,255,.34); border-radius:9px; color:#fff; background:rgba(15,23,42,.72); font-family:inherit; font-size:9px; font-weight:700; cursor:pointer; }
 .battle-speeds button.selected { border-color:#86efac; background:#166534; }
+.arena-controls .battle-sound-toggle { border-color:#7dd3fc; background:rgba(12,74,110,.82); }
+.arena-controls .battle-sound-toggle.is-muted { border-color:rgba(255,255,255,.32); background:rgba(30,41,59,.85); color:#cbd5e1; }
+.arena-controls .battle-sound-toggle:focus-visible { outline:2px solid #86efac; outline-offset:2px; }
 .arena-controls .battle-flee { border-color:#fca5a5; background:#7f1d1d; }
 .arena-controls .battle-flee:disabled { opacity:.65; cursor:wait; }
 .battle-speeds { display:flex; align-items:center; gap:3px; color:#e2e8f0; font-size:8px; }
@@ -1278,10 +1281,24 @@
 .impact-ranged { width:38px; height:10px; border-radius:50%; border-color:#fde68a; background:linear-gradient(90deg,transparent,#fff7cc,#fb923c,transparent); }
 .impact-support,.battle-impact.is-heal-impact { border-color:#bbf7d0; background:radial-gradient(circle,white,rgba(74,222,128,.65) 42%,transparent 72%); box-shadow:0 0 20px 8px rgba(34,197,94,.72); }
 .battle-impact.is-skill-impact { width:48px; height:48px; border-width:3px; }
+.battle-sparks { position:absolute; z-index:4; top:43%; left:50%; width:1px; height:1px; pointer-events:none; }
+.battle-spark { position:absolute; top:0; left:0; width:6px; height:6px; border-radius:50%; background:#fde68a; box-shadow:0 0 8px 2px rgba(251,191,36,.8); transform:translate(-50%,-50%); animation:battle-spark-fly .36s ease-out forwards; }
+.battle-sparks.is-skill-sparks .battle-spark { width:8px; height:8px; animation-duration:.44s; }
+.spark-ranged .battle-spark { background:#bae6fd; box-shadow:0 0 8px 2px rgba(56,189,248,.8); }
+.spark-magic .battle-spark { background:#e9d5ff; box-shadow:0 0 9px 2px rgba(168,85,247,.85); }
+.spark-breath .battle-spark { background:#f5d0fe; box-shadow:0 0 10px 3px rgba(217,70,239,.85); }
+.spark-support .battle-spark { background:#bbf7d0; box-shadow:0 0 9px 2px rgba(34,197,94,.85); }
+.spark-boss .battle-spark { background:#fecaca; box-shadow:0 0 10px 2px rgba(239,68,68,.85); }
+.battle-shockwave { position:absolute; z-index:4; top:43%; left:50%; width:40px; height:40px; border:2px solid #fde68a; border-radius:50%; box-shadow:0 0 16px 3px rgba(251,191,36,.6); pointer-events:none; }
+.shockwave-ranged { border-color:#7dd3fc; box-shadow:0 0 16px 3px rgba(56,189,248,.6); }
+.shockwave-magic,.shockwave-breath { border-color:#d8b4fe; box-shadow:0 0 18px 4px rgba(168,85,247,.7); }
+.shockwave-support,.battle-shockwave.is-heal-shockwave { border-color:#86efac; box-shadow:0 0 18px 4px rgba(34,197,94,.68); }
+.shockwave-boss { border-color:#fca5a5; box-shadow:0 0 18px 4px rgba(239,68,68,.7); }
 .battle-support-wave { position:absolute; z-index:4; top:38%; left:50%; width:24px; height:24px; border:2px solid #bbf7d0; border-radius:50%; background:rgba(74,222,128,.32); box-shadow:0 0 14px 5px rgba(34,197,94,.62); pointer-events:none; }
 .arena-stage.is-shaking { animation:arena-shake .24s linear; }
 .arena-stage.is-skill-shaking { animation:arena-skill-shake .42s ease-out; }
 .arena-stage.is-victory { box-shadow:inset 0 0 48px rgba(250,204,21,.35); }
+.arena-stage.is-defeat { box-shadow:inset 0 0 54px rgba(127,29,29,.65); filter:saturate(.72); }
 .arena-stage .is-healed { filter:brightness(1.35) drop-shadow(0 0 12px #86efac); }
 .arena-boss.is-skill .battle-boss-sprite { filter:brightness(1.45) drop-shadow(0 0 18px #c4b5fd); }
 .arena-enemy-sprite.is-skill .sprite-art { filter:brightness(1.7) drop-shadow(0 0 10px #93c5fd); }
@@ -1344,7 +1361,8 @@ html.battle-tab-hidden .fantasy-arena * { animation-play-state:paused !important
 @keyframes skill-cast-pulse { 0%,100% { filter:brightness(1); } 35% { filter:brightness(2) drop-shadow(0 0 14px #c4b5fd); } 70% { filter:brightness(1.4) drop-shadow(0 0 8px #67e8f9); } }
 @keyframes boss-skill-cast { 0%,100% { transform:scale(1) translateY(0); } 35% { transform:scale(1.12) translateY(-4px); filter:brightness(1.8) drop-shadow(0 0 22px #c4b5fd); } 70% { transform:scale(1.04) translateY(0); } }
 @keyframes spirit-death { to { opacity:.18; transform:translateY(12px) rotate(18deg) scale(.8); } }
+@keyframes battle-spark-fly { 0% { opacity:1; transform:translate(-50%,-50%) scale(.5); } 100% { opacity:0; transform:translate(calc(-50% + var(--spark-tx,0px)),calc(-50% + var(--spark-ty,0px))) scale(1.1); } }
 @media(max-width:390px) { .spirit-grove-popup:has(.fantasy-arena) { width:98%; padding:8px; } .arena-stage { height:250px; padding-inline:4px; } .arena-spirit-slot { width:26%; min-width:56px; } .arena-enemy-slot { width:22%; min-width:54px; } .arena-spirit-slot[data-formation="front"] { left:23%; } .arena-enemy-slot[data-enemy-formation="front"] { right:24%; } .arena-boss { top:20%; left:53%; width:38%; height:66%; } .arena-boss .battle-boss-sprite { width:clamp(78px,24vw,104px); } .arena-nameplate { gap:2px; font-size:7px; } .arena-nameplate span { font-size:6px; } .arena-health-label { font-size:8px; } .arena-mana-label { font-size:6px; } .arena-controls button { padding-inline:5px; font-size:8px; } }
-@media(prefers-reduced-motion:reduce) { .battle-spirit,.battle-boss-sprite,.sprite-art,.sprite-orb { animation-duration:20s; } .arena-health i { transition-duration:.08s; } }
+@media(prefers-reduced-motion:reduce) { .battle-spirit,.battle-boss-sprite,.sprite-art,.sprite-orb { animation-duration:20s; } .arena-health i { transition-duration:.08s; } .battle-sparks,.battle-shockwave { display:none; } }
 
 }

@@ -417,6 +417,7 @@ return [
         'skill_enemy_wolf_howl' => 'Pack Howl', 'skill_enemy_treant_rootslam' => 'Root Slam', 'skill_enemy_golem_crush' => 'Stone Crush',
         'skill_thorn_slam' => 'Thorn Slam', 'skill_inferno_breath' => 'Inferno Breath', 'skill_prism_crush' => 'Prism Crush',
         'battle_victory' => 'Victory!', 'battle_defeat' => 'Party defeated', 'battle_hit' => '-:damage',
+        'battle_sound_label' => 'Sound', 'battle_sound_on' => 'Sound: On', 'battle_sound_off' => 'Sound: Off',
         'battle_critical' => 'Powerful hit',
         'codex_open' => 'Open Unit & Skill Codex', 'codex_title' => 'Fantasy Codex',
         'codex_spirits' => 'Spirits', 'codex_minions' => 'Minions', 'codex_bosses' => 'Bosses',

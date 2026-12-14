@@ -1,0 +1,26 @@
+Assets audio battle Fantasy Bloom
+
+1. RPG Sound Pack — artisticdude (CC0 1.0)
+   Source: https://opengameart.org/content/rpg-sound-pack
+   Files used:
+   - battle/sword-unsheathe.wav -> battle-start.mp3
+   - battle/spell.wav -> skill-charge.mp3
+   - battle/swing.wav -> attack-melee.mp3
+   - battle/swing2.wav -> attack-ranged.mp3
+   - battle/magic1.wav -> attack-magic.mp3
+
+2. 80 CC0 RPG SFX — rubberduck (CC0 1.0)
+   Source: https://opengameart.org/content/80-cc0-rpg-sfx
+   Files used:
+   - spell_fire_01.ogg -> attack-breath.mp3
+   - spell_02.ogg -> skill-heal.mp3
+   - blade_01.ogg -> hit-impact.mp3
+   - creature_die_01.ogg -> unit-defeat.mp3
+
+3. Level up, power up, Coin get (13 Sounds) — wobbleboxx (CC0 1.0)
+   Source: https://opengameart.org/content/level-up-power-up-coin-get-13-sounds
+   Files used:
+   - Rise02.aif -> battle-victory.mp3
+   - Downer01.aif -> battle-defeat.mp3
+
+All sources are distributed under CC0 (Public Domain). The original source pages remain the authoritative license references.

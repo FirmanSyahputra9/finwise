@@ -95,7 +95,7 @@ class BloomGame extends Component
             'gameState.fantasy.battle.bossSkillCost' => ['sometimes', 'integer', 'between:1,100'],
             'gameState.fantasy.battle.bossSkillCooldown' => ['sometimes', 'integer', 'between:0,10'],
             'gameState.fantasy.battle.bossSkillCooldownMax' => ['sometimes', 'integer', 'between:1,10'],
-            'gameState.fantasy.battle.attack' => ['required_with:gameState.fantasy.battle', 'integer', 'min:0', 'max:1000'],
+            'gameState.fantasy.battle.attack' => ['required_with:gameState.fantasy.battle', 'integer', 'min:0', 'max:5000'],
             'gameState.fantasy.battle.defense' => ['required_with:gameState.fantasy.battle', 'integer', 'min:0', 'max:1000'],
             'gameState.fantasy.battle.attackBonus' => ['sometimes', 'integer', 'min:0', 'max:150'],
             'gameState.fantasy.battle.roster' => ['sometimes', 'array', 'min:1', 'max:3'],
@@ -108,11 +108,11 @@ class BloomGame extends Component
             'gameState.fantasy.battle.roster.*.level' => ['sometimes', 'integer', 'between:1,100'],
             'gameState.fantasy.battle.roster.*.mp' => ['sometimes', 'integer', 'between:0,100'],
             'gameState.fantasy.battle.roster.*.maxMp' => ['sometimes', 'integer', 'between:1,100'],
-            'gameState.fantasy.battle.roster.*.skillLevel' => ['sometimes', 'integer', 'between:1,5'],
+            'gameState.fantasy.battle.roster.*.skillLevel' => ['sometimes', 'integer', 'between:1,20'],
             'gameState.fantasy.battle.roster.*.skillId' => ['sometimes', 'string', 'in:fox_pounce,forest_mend,ember_claw,gale_arrow,lunar_bolt,prism_breath'],
             'gameState.fantasy.battle.roster.*.skillKind' => ['sometimes', 'string', 'in:damage,heal'],
             'gameState.fantasy.battle.roster.*.skillStyle' => ['sometimes', 'string', 'in:melee,support,ranged,magic,breath,boss'],
-            'gameState.fantasy.battle.roster.*.skillPower' => ['sometimes', 'integer', 'between:1,500'],
+            'gameState.fantasy.battle.roster.*.skillPower' => ['sometimes', 'integer', 'between:1,1000'],
             'gameState.fantasy.battle.roster.*.skillCost' => ['sometimes', 'integer', 'between:1,100'],
             'gameState.fantasy.battle.roster.*.skillCooldown' => ['sometimes', 'integer', 'between:0,10'],
             'gameState.fantasy.battle.roster.*.skillCooldownMax' => ['sometimes', 'integer', 'between:1,10'],
@@ -221,7 +221,7 @@ class BloomGame extends Component
         $rankedPlayers = $players
             ->sortByDesc('coins')
             ->values()
-            ->map(fn($player): array => [
+            ->map(fn ($player): array => [
                 'nickname' => (string) $player->name,
                 'avatarUrl' => $player->profile_photo_path
                     ? route('profile.photo.show', ['path' => $player->profile_photo_path])
@@ -242,7 +242,7 @@ class BloomGame extends Component
         $gameState = $save->game_state ?? [];
         $gameState['fantasy'] = $fantasySave?->fantasy_state ?? $gameState['fantasy'] ?? $this->defaultFantasyState();
         $locale = in_array(app()->getLocale(), ['id', 'en', 'ja'], true) ? app()->getLocale() : 'id';
-        $uiTranslations = require lang_path($locale . '/ui.php');
+        $uiTranslations = require lang_path($locale.'/ui.php');
 
         return view('livewire.bloom-game', [
             'gameState' => $gameState,
@@ -257,11 +257,11 @@ class BloomGame extends Component
                 'keys' => array_merge(
                     __('ui.bloom'),
                     array_combine(
-                        array_map(fn(string $key): string => 'msg_' . $key, array_keys($uiTranslations['bloom_messages'] ?? [])),
+                        array_map(fn (string $key): string => 'msg_'.$key, array_keys($uiTranslations['bloom_messages'] ?? [])),
                         array_values($uiTranslations['bloom_messages'] ?? []),
                     ) ?: [],
                     array_combine(
-                        array_map(fn(string $key): string => 'static_' . $key, array_keys($uiTranslations['bloom_static'] ?? [])),
+                        array_map(fn (string $key): string => 'static_'.$key, array_keys($uiTranslations['bloom_static'] ?? [])),
                         array_values($uiTranslations['bloom_static'] ?? []),
                     ) ?: [],
                     $uiTranslations['bloom_text'] ?? [],

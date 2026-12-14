@@ -439,6 +439,7 @@ return [
         'skill_enemy_wolf_howl' => '群れの遠吠え', 'skill_enemy_treant_rootslam' => '根の一撃', 'skill_enemy_golem_crush' => '岩砕き',
         'skill_thorn_slam' => '茨の一撃', 'skill_inferno_breath' => 'インフェルノブレス', 'skill_prism_crush' => 'プリズムクラッシュ',
         'battle_victory' => '勝利！', 'battle_defeat' => 'パーティ敗北', 'battle_hit' => '-:damage',
+        'battle_sound_label' => 'サウンド', 'battle_sound_on' => '音: オン', 'battle_sound_off' => '音: オフ',
         'battle_critical' => '強力な一撃',
         'codex_open' => 'ユニット・スキル図鑑を開く', 'codex_title' => 'ファンタジー図鑑',
         'codex_spirits' => '精霊', 'codex_minions' => 'ミニオン', 'codex_bosses' => 'ボス',
