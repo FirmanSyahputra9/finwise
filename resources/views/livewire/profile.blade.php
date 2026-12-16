@@ -56,7 +56,7 @@
                                     </label>
                                     <div class="mt-5 flex gap-3">
                                         <button type="button" data-photo-crop-cancel
-                                            class="btn-soft flex-1">{{ __('ui.cancel') }}</button>
+                                            class="user-text-color-control btn-soft flex-1">{{ __('ui.cancel') }}</button>
                                         <button type="button" data-photo-crop-save
                                             class="btn flex-1">{{ __('ui.save') }}</button>
                                     </div>
@@ -573,7 +573,7 @@
                             <button wire:click="logout"
                                 class="btn w-full max-w-[218px]">{{ __('ui.yes_logout') }}</button>
                             <button x-on:click="open = false"
-                                class="btn-soft w-full max-w-[218px]">{{ __('ui.cancel') }}</button>
+                                class="user-text-color-control btn-soft w-full max-w-[218px]">{{ __('ui.cancel') }}</button>
                         </div>
                     </div>
                 </x-modal-backdrop>

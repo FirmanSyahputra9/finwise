@@ -111,7 +111,7 @@ class QuizRoomPage extends Component
         $leaderboard = null;
         if ($canSeeLeaderboard) {
             $leaderboard = QuizAttempt::query()->with('user')->where('quiz_room_id', $this->room->id)->where('status', 'completed')
-                ->orderByDesc('score_points')->orderByDesc('score')->orderBy('created_at')->orderBy('user_id')->orderBy('id')
+                ->orderByDesc('score_points')->orderByDesc('score')->orderBy('duration_seconds')->orderBy('created_at')->orderBy('user_id')->orderBy('id')
                 ->paginate(10, pageName: 'leaderboardPage');
         }
         $selectedAttempt = $this->selectedAttemptId === null ? null : QuizAttempt::query()->whereKey($this->selectedAttemptId)->where('quiz_room_id', $this->room->id)->where('status', 'completed')->firstOrFail();
