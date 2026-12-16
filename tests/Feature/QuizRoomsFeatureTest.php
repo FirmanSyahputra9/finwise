@@ -7,6 +7,7 @@ use App\Models\Quiz;
 use App\Models\QuizAttempt;
 use App\Models\QuizRoom;
 use App\Models\User;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
 
@@ -181,6 +182,9 @@ it('shows the number of active rooms the user has not completed on the room icon
     $component = Livewire::actingAs($member)->test(QuizLibrary::class)
         ->assertSeeHtml('data-room-unfinished-count="1"');
 
+    $component->call('toggleImportPanel', 'room')->assertSeeHtml('data-room-unfinished-count="1"');
+    expect(substr_count($component->html(), 'data-room-unfinished-count="1"'))->toBe(2);
+
     QuizAttempt::query()->create([
         'quiz_id' => $quiz->id,
         'quiz_room_id' => $room->id,
@@ -238,6 +242,37 @@ it('provides a direct link from the room home back to the quiz home', function (
     Livewire::actingAs($creator)->test(QuizRoomPage::class, ['uuid' => $room->uuid])
         ->assertSee(route('quiz'))
         ->assertSee(__('ui.quiz_room_quiz_home'));
+});
+
+it('shows room start and end times in human relative format with exact dates in titles', function () {
+    $creator = User::factory()->create();
+    $quiz = roomQuiz($creator);
+    $room = makeQuizRoom($quiz, $creator, [
+        'starts_at' => now()->subHours(2),
+        'ends_at' => now()->addDay(),
+    ]);
+    $startsAt = $room->starts_at->timezone(config('app.display_timezone', 'Asia/Jakarta'));
+    $endsAt = $room->ends_at->timezone(config('app.display_timezone', 'Asia/Jakarta'));
+    $startsDate = $startsAt->locale(app()->getLocale())->translatedFormat('H:i d M Y');
+    $endsDate = $endsAt->locale(app()->getLocale())->translatedFormat('H:i d M Y');
+
+    Livewire::actingAs($creator)->test(QuizRoomPage::class, ['uuid' => $room->uuid])
+        ->assertSeeHtml('class="grid grid-cols-2 items-center gap-3"')
+        ->assertSeeInOrder([
+            __('ui.quiz_room_quiz'),
+            __('ui.quiz_room_status_active'),
+            $quiz->title,
+            __('ui.quiz_created_by', ['name' => $creator->name]),
+        ])
+        ->assertSee($startsAt->diffForHumans())
+        ->assertSee(__('ui.quiz_room_future_time', ['time' => $endsAt->diffForHumans(now(), CarbonInterface::DIFF_ABSOLUTE)]))
+        ->assertSeeHtml('data-quiz-room-countdown')
+        ->assertSee(__('ui.quiz_room_starts_in'))
+        ->assertSee(__('ui.quiz_room_ends_in'))
+        ->assertSee($startsDate)
+        ->assertSee($endsDate)
+        ->assertSeeHtml('title="'.$startsDate.'"')
+        ->assertSeeHtml('title="'.$endsDate.'"');
 });
 
 it('does not restore a completed room attempt over the quiz home', function () {
@@ -318,6 +353,20 @@ it('rejects room starts before the schedule and uses the existing quiz attempt e
         ->and($attempt->result_snapshot['questions'][0]['selected_answers'])->toBe(['A']);
 });
 
+it('returns to the room when cancelling its quiz summary', function () {
+    $participant = User::factory()->create();
+    $creator = User::factory()->create();
+    $quiz = roomQuiz($creator, 'Ringkasan room');
+    $room = makeQuizRoom($quiz, $creator);
+    $room->members()->attach($participant->id);
+
+    Livewire::actingAs($participant)->test(QuizLibrary::class, ['roomToken' => $room->uuid, 'startFromRoom' => true])
+        ->assertSet('pendingQuizId', $quiz->id)
+        ->assertSet('pendingRoomId', $room->id)
+        ->call('cancelQuizIntro')
+        ->assertRedirect(route('quiz.room.show', $room->uuid));
+});
+
 it('allows each member to complete a room quiz only once', function () {
     $creator = User::factory()->create();
     $member = User::factory()->create();
@@ -343,7 +392,7 @@ it('allows each member to complete a room quiz only once', function () {
         ->assertStatus(409);
 });
 
-it('lets only the room owner reset one member attempts in that room', function () {
+it('lets the room owner reset a completed member from the status badge only', function () {
     $quizOwner = User::factory()->create();
     $roomOwner = User::factory()->create();
     $member = User::factory()->create();
@@ -352,6 +401,8 @@ it('lets only the room owner reset one member attempts in that room', function (
     $otherRoom = makeQuizRoom($quiz, $roomOwner);
     $room->members()->attach($member->id, ['joined_at' => now()]);
     $otherRoom->members()->attach($member->id, ['joined_at' => now()]);
+    $pendingMember = User::factory()->create();
+    $room->members()->attach($pendingMember->id, ['joined_at' => now()]);
     $roomAttempt = QuizAttempt::query()->create(['quiz_id' => $quiz->id, 'quiz_room_id' => $room->id, 'user_id' => $member->id, 'score' => 1, 'total_questions' => 1, 'status' => 'completed']);
     $otherRoomAttempt = QuizAttempt::query()->create(['quiz_id' => $quiz->id, 'quiz_room_id' => $otherRoom->id, 'user_id' => $member->id, 'score' => 0, 'total_questions' => 1, 'status' => 'completed']);
     $normalAttempt = QuizAttempt::query()->create(['quiz_id' => $quiz->id, 'user_id' => $member->id, 'score' => 1, 'total_questions' => 1, 'status' => 'completed']);
@@ -360,12 +411,21 @@ it('lets only the room owner reset one member attempts in that room', function (
         ->assertDontSee(__('ui.quiz_room_reset_member'))
         ->call('resetMemberProgress', $member->id)->assertNotFound();
 
-    Livewire::actingAs($roomOwner)->test(QuizRoomPage::class, ['uuid' => $room->uuid])
+    $ownerPage = Livewire::actingAs($roomOwner)->test(QuizRoomPage::class, ['uuid' => $room->uuid])
         ->assertSee(__('ui.quiz_room_reset_member'))
-        ->assertSeeHtml('x-show="menuOpen"')
+        ->assertSeeHtml('data-room-member-completed="'.$member->id.'"')
+        ->assertSeeHtml('x-show="resetOptionsOpen"')
         ->assertSeeHtml('role="menuitem"')
+        ->assertDontSeeHtml('data-room-member-completed="'.$pendingMember->id.'"')
+        ->assertDontSeeHtml('wire:click="resetMemberProgress('.$pendingMember->id.')"');
+
+    $ownerPage
         ->call('resetMemberProgress', $member->id)
         ->assertSee(__('ui.quiz_room_member_progress_reset'));
+
+    Livewire::actingAs($roomOwner)->test(QuizRoomPage::class, ['uuid' => $room->uuid])
+        ->call('resetMemberProgress', $pendingMember->id)
+        ->assertNotFound();
 
     expect(QuizAttempt::query()->whereKey($roomAttempt->id)->exists())->toBeFalse()
         ->and(QuizAttempt::query()->whereKey($otherRoomAttempt->id)->exists())->toBeTrue()
@@ -424,6 +484,8 @@ it('paginates room participants and leaderboard and places my result above them'
     $participantIds = $members->keyBy('name')->map(fn (User $member): int => $member->id);
     $component = Livewire::actingAs($creator)->test(QuizRoomPage::class, ['uuid' => $room->uuid])
         ->assertSee(__('ui.quiz_room_my_result'))
+        ->assertSee(__('ui.quiz_pagination_progress', ['shown' => 5, 'total' => 13, 'items' => __('ui.quiz_pagination_items_participants')]))
+        ->assertSee(__('ui.quiz_pagination_progress', ['shown' => 5, 'total' => 13, 'items' => __('ui.quiz_pagination_items_leaderboard')]))
         ->assertSeeHtml('wire:key="room-member-'.$participantIds['Participant 01'].'"')
         ->assertDontSeeHtml('wire:key="room-member-'.$participantIds['Participant 12'].'"')
         ->assertSeeHtml('wire:click="gotoPage(2, \'membersPage\')"')
@@ -431,12 +493,96 @@ it('paginates room participants and leaderboard and places my result above them'
 
     $html = $component->html();
     expect(strpos($html, __('ui.quiz_room_my_result')))->toBeLessThan(strpos($html, __('ui.quiz_room_members')))
+        ->and(substr_count($html, 'wire:key="room-member-'))->toBe(5)
+        ->and(substr_count($html, 'sticky bottom-[96px]'))->toBe(2)
+        ->and(substr_count($html, 'bg-white/95'))->toBe(2)
         ->and($members)->toHaveCount(12);
 
     $component->call('gotoPage', 2, 'membersPage')
-        ->assertSeeHtml('wire:key="room-member-'.$participantIds['Participant 12'].'"')
+        ->assertSeeHtml('wire:key="room-member-'.$participantIds['Participant 06'].'"')
+        ->assertDontSeeHtml('wire:key="room-member-'.$participantIds['Participant 12'].'"')
         ->assertDontSeeHtml('wire:key="room-member-'.$participantIds['Participant 01'].'"')
-        ->call('gotoPage', 2, 'leaderboardPage')->assertSee('#11');
+        ->call('gotoPage', 3, 'membersPage')
+        ->assertSeeHtml('wire:key="room-member-'.$participantIds['Participant 12'].'"')
+        ->assertDontSeeHtml('wire:key="room-member-'.$participantIds['Participant 06'].'"')
+        ->call('gotoPage', 2, 'leaderboardPage')
+        ->assertSee('#6')
+        ->assertDontSee('#11');
+
+    expect(substr_count($component->html(), 'wire:key="room-rank-'))->toBe(5);
+});
+
+it('labels room pagination progress with participant and ranking items', function () {
+    $creator = User::factory()->create();
+    $quiz = roomQuiz($creator);
+    $room = makeQuizRoom($quiz, $creator, ['leaderboard_visibility' => 'all_joined']);
+
+    foreach (range(1, 7) as $number) {
+        $participant = User::factory()->create(['name' => 'Pagination participant '.$number]);
+        $room->members()->attach($participant->id, ['joined_at' => now()]);
+        QuizAttempt::query()->create([
+            'quiz_id' => $quiz->id,
+            'quiz_room_id' => $room->id,
+            'user_id' => $participant->id,
+            'score' => 1,
+            'total_questions' => 1,
+            'status' => 'completed',
+        ]);
+    }
+
+    Livewire::actingAs($creator)->test(QuizRoomPage::class, ['uuid' => $room->uuid])
+        ->assertSee(__('ui.quiz_pagination_progress', ['shown' => 5, 'total' => 8, 'items' => __('ui.quiz_pagination_items_participants')]))
+        ->assertSee(__('ui.quiz_pagination_progress', ['shown' => 5, 'total' => 7, 'items' => __('ui.quiz_pagination_items_leaderboard')]))
+        ->assertDontSee(__('ui.quiz_pagination_progress', ['shown' => 5, 'total' => 8, 'items' => __('ui.quiz_pagination_items_quizzes')]));
+});
+
+it('lists unfinished room participants first and labels only completed rows', function () {
+    $creator = User::factory()->create();
+    $pending = User::factory()->create(['name' => 'A Pending']);
+    $completed = User::factory()->create(['name' => 'Z Completed']);
+    $quiz = roomQuiz($creator);
+    $room = makeQuizRoom($quiz, $creator);
+    $room->members()->attach($pending->id, ['joined_at' => now()]);
+    $room->members()->attach($completed->id, ['joined_at' => now()]);
+    QuizAttempt::query()->create([
+        'quiz_id' => $quiz->id,
+        'quiz_room_id' => $room->id,
+        'user_id' => $completed->id,
+        'score' => 1,
+        'total_questions' => 1,
+        'status' => 'completed',
+    ]);
+
+    Livewire::actingAs($pending)->test(QuizRoomPage::class, ['uuid' => $room->uuid])
+        ->assertSeeInOrder([
+            'wire:key="room-member-'.$pending->id.'"',
+            'wire:key="room-member-'.$completed->id.'"',
+            'data-room-member-completed="'.$completed->id.'"',
+        ])
+        ->assertDontSeeHtml('data-room-member-completed="'.$pending->id.'"');
+});
+
+it('uses the room owner completion badge as the reset menu trigger', function () {
+    $creator = User::factory()->create();
+    $quiz = roomQuiz($creator);
+    $room = makeQuizRoom($quiz, $creator);
+    QuizAttempt::query()->create([
+        'quiz_id' => $quiz->id,
+        'quiz_room_id' => $room->id,
+        'user_id' => $creator->id,
+        'score' => 1,
+        'total_questions' => 1,
+        'status' => 'completed',
+    ]);
+
+    $component = Livewire::actingAs($creator)->test(QuizRoomPage::class, ['uuid' => $room->uuid])
+        ->assertSeeHtml('data-room-member-completed="'.$creator->id.'"')
+        ->assertSeeHtml('x-show="resetOptionsOpen"')
+        ->assertDontSeeHtml('aria-label="'.__('ui.more').'"');
+
+    $html = $component->html();
+    expect(strpos($html, 'data-room-member-completed="'.$creator->id.'"'))
+        ->toBeLessThan(strpos($html, 'x-show="resetOptionsOpen"'));
 });
 
 it('shows user avatars in room participant, leaderboard, and result lists', function () {

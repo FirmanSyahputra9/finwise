@@ -37,16 +37,6 @@
     display: block;
     min-height: 1em;
 }
-.quiz-token-highlight-answer,
-.quiz-token-highlight-image-ready {
-    border-radius: 0.2rem;
-    background-color: var(--color-main);
-    color: var(--color-on-main);
-    font-weight: 700;
-}
-.quiz-token-highlight-image-pending {
-    color: inherit;
-}
 .quiz-inline-image {
     display: inline-block;
     width: 96px;

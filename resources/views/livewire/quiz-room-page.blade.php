@@ -5,42 +5,77 @@
             </p>
         @endif
         <section class="card-3d space-y-4 rounded-2xl bg-white p-5">
-            <div class="flex items-start justify-between gap-3">
-                <div>
-                    <p class="text-xs text-dark/60">{{ __('ui.quiz_room_quiz') }}</p>
-                    <h2 class="mt-1 font-semibold">{{ $room->quiz->title }}</h2>
-                    <p class="user-text-color-control mt-1 flex items-center gap-2 text-sm text-dark/65">
-                        <span
-                            class="grid size-7 shrink-0 place-items-center overflow-hidden rounded-full bg-sky text-xs font-semibold text-on-sky">
-                            @if ($room->creator->profile_photo_path)
-                                <img src="{{ route('profile.photo.show', ['path' => $room->creator->profile_photo_path]) }}"
-                                    alt=""
-                                    class="h-full w-full object-cover">@else{{ $room->creator->initials() }}
-                            @endif
-                        </span>
-                        {{ __('ui.quiz_created_by', ['name' => $room->creator->name]) }}
-                    </p>
-                </div><span
-                    class="rounded-full bg-light px-3 py-1 text-xs font-medium">{{ __('ui.quiz_room_status_' . $room->status()) }}</span>
+            <div class="grid grid-cols-2 items-center gap-3">
+                <p class="text-xs text-dark/60">{{ __('ui.quiz_room_quiz') }}</p>
+                <span
+                    class="justify-self-end rounded-full bg-light px-3 py-1 text-xs font-medium">{{ __('ui.quiz_room_status_' . $room->status()) }}</span>
             </div>
+            <h2 class="w-full break-words font-semibold">{{ $room->quiz->title }}</h2>
+            <p class="user-text-color-control flex items-center gap-2 text-sm text-dark/65">
+                <span
+                    class="grid size-7 shrink-0 place-items-center overflow-hidden rounded-full bg-sky text-xs font-semibold text-on-sky">
+                    @if ($room->creator->profile_photo_path)
+                        <img src="{{ route('profile.photo.show', ['path' => $room->creator->profile_photo_path]) }}"
+                            alt=""
+                            class="h-full w-full object-cover">@else{{ $room->creator->initials() }}
+                    @endif
+                </span>
+                {{ __('ui.quiz_created_by', ['name' => $room->creator->name]) }}
+            </p>
             @if ($room->welcome_message)
                 <p class="user-text-color-control whitespace-pre-line rounded-xl bg-light/60 p-3 text-sm">
                     {{ $room->welcome_message }}</p>
             @endif
+            @php($roomStartsAt = $room->starts_at->timezone(config('app.display_timezone', 'Asia/Jakarta')))
+            @php($roomEndsAt = $room->ends_at->timezone(config('app.display_timezone', 'Asia/Jakarta')))
+            @php($roomStartsDate = $roomStartsAt->locale(app()->getLocale())->translatedFormat('H:i d M Y'))
+            @php($roomEndsDate = $roomEndsAt->locale(app()->getLocale())->translatedFormat('H:i d M Y'))
+            @php($roomStartsRelative = $roomStartsAt->isFuture() ? __('ui.quiz_room_future_time', ['time' => $roomStartsAt->diffForHumans(now(), \Carbon\CarbonInterface::DIFF_ABSOLUTE)]) : $roomStartsAt->diffForHumans())
+            @php($roomEndsRelative = $roomEndsAt->isFuture() ? __('ui.quiz_room_future_time', ['time' => $roomEndsAt->diffForHumans(now(), \Carbon\CarbonInterface::DIFF_ABSOLUTE)]) : $roomEndsAt->diffForHumans())
+            @php($roomCountdownTarget = $roomStartsAt->isFuture() ? $roomStartsAt : ($roomEndsAt->isFuture() ? $roomEndsAt : null))
+            @php($roomCountdownPhase = $roomStartsAt->isFuture() ? __('ui.quiz_room_starts_in') : ($roomEndsAt->isFuture() ? __('ui.quiz_room_ends_in') : __('ui.quiz_room_status_ended')))
+            @php($roomCountdownSeconds = $roomCountdownTarget ? max(0, (int) now()->diffInSeconds($roomCountdownTarget)) : 0)
+            @php($roomCountdownText = sprintf('%02d:%02d:%02d', intdiv($roomCountdownSeconds, 3600), intdiv($roomCountdownSeconds % 3600, 60), $roomCountdownSeconds % 60))
             <dl class="grid gap-2 rounded-xl border border-dark/10 p-3 text-sm sm:grid-cols-2">
                 <div>
                     <dt class="text-xs text-dark/60">{{ __('ui.quiz_room_start') }}</dt>
                     <dd class="font-medium">
-                        {{ $room->starts_at->timezone(config('app.display_timezone', 'Asia/Jakarta'))->format('d/m/Y H.i') }}
+                        <time datetime="{{ $roomStartsAt->toIso8601String() }}"
+                            title="{{ $roomStartsDate }}">
+                            <span class="block">{{ $roomStartsRelative }}</span>
+                            <span class="mt-0.5 block text-xs font-normal text-dark/60">{{ $roomStartsDate }}</span>
+                        </time>
                     </dd>
                 </div>
                 <div>
                     <dt class="text-xs text-dark/60">{{ __('ui.quiz_room_end') }}</dt>
                     <dd class="font-medium">
-                        {{ $room->ends_at->timezone(config('app.display_timezone', 'Asia/Jakarta'))->format('d/m/Y H.i') }}
+                        <time datetime="{{ $roomEndsAt->toIso8601String() }}"
+                            title="{{ $roomEndsDate }}">
+                            <span class="block">{{ $roomEndsRelative }}</span>
+                            <span class="mt-0.5 block text-xs font-normal text-dark/60">{{ $roomEndsDate }}</span>
+                        </time>
                     </dd>
                 </div>
             </dl>
+            <div data-quiz-room-countdown aria-live="off"
+                x-data="{
+                    startsAt: {{ $roomStartsAt->timestamp }},
+                    endsAt: {{ $roomEndsAt->timestamp }},
+                    now: Math.floor(Date.now() / 1000),
+                    intervalId: null,
+                    init() { this.intervalId = window.setInterval(() => { this.now = Math.floor(Date.now() / 1000) }, 1000) },
+                    destroy() { window.clearInterval(this.intervalId) },
+                    get targetAt() { return this.now < this.startsAt ? this.startsAt : (this.now < this.endsAt ? this.endsAt : null) },
+                    get phaseLabel() { return this.now < this.startsAt ? @js(__('ui.quiz_room_starts_in')) : (this.now < this.endsAt ? @js(__('ui.quiz_room_ends_in')) : @js(__('ui.quiz_room_status_ended'))) },
+                    get remainingSeconds() { return this.targetAt === null ? 0 : Math.max(0, this.targetAt - this.now) },
+                    formatRemaining(total) { return `${String(Math.floor(total / 3600)).padStart(2, '0')}:${String(Math.floor(total % 3600 / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}` }
+                }"
+                class="flex items-center justify-between gap-3 rounded-xl bg-light/60 px-3 py-2 text-sm">
+                <span class="text-dark/70" x-text="phaseLabel">{{ $roomCountdownPhase }}</span>
+                <span class="font-semibold tabular-nums" x-show="targetAt !== null"
+                    x-text="formatRemaining(remainingSeconds)">{{ $roomCountdownText }}</span>
+            </div>
             <p class="text-sm text-dark/70">{{ __('ui.quiz_room_member_count', ['count' => $memberCount]) }}</p>
             <div class="flex flex-wrap gap-2">
                 @if ($isMember && $room->status() === 'upcoming')
@@ -96,27 +131,31 @@
                                 </span>
                                 <span class="user-text-color-control truncate">{{ $member->name }}</span></span>
 
-                            @if ($isCreator)
-                                <div x-data="{ menuOpen: false }" x-on:click.outside="menuOpen = false"
-                                    x-on:keydown.escape.window="menuOpen = false" class="relative ml-auto"><button
-                                        type="button" x-on:click="menuOpen = ! menuOpen"
-                                        x-bind:aria-expanded="menuOpen.toString()" aria-haspopup="menu"
-                                        aria-label="{{ __('ui.more') }}" title="{{ __('ui.more') }}"
-                                        class="grid size-8 place-items-center rounded-lg bg-light text-dark transition hover:bg-dark/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nav"><x-icon
-                                            name="more" class="size-5" /></button>
-                                    <div x-show="menuOpen" x-cloak role="menu"
-                                        class="absolute right-0 top-full z-20 mt-2 min-w-36 overflow-hidden rounded-xl bg-white p-1.5 shadow-xl ring-1 ring-dark/10">
-                                        <button type="button" wire:click="resetMemberProgress({{ $member->id }})"
-                                            wire:loading.attr="disabled"
-                                            wire:target="resetMemberProgress({{ $member->id }})"
-                                            data-confirm="{{ __('ui.quiz_room_reset_member_confirm', ['name' => $member->name]) }}"
-                                            role="menuitem" x-on:click="menuOpen = false"
-                                            class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-red-700 hover:bg-red-50 disabled:opacity-50"><x-icon
-                                                name="refresh"
-                                                class="size-4" />{{ __('ui.quiz_room_reset_member') }}</button>
+                            <div class="ml-auto flex shrink-0 items-center gap-1">
+                                @if ($member->completed_in_room && $isCreator)
+                                    <div x-data="{ resetOptionsOpen: false }" x-on:click.outside="resetOptionsOpen = false"
+                                        x-on:keydown.escape.window="resetOptionsOpen = false" class="relative">
+                                        <button type="button" x-on:click="resetOptionsOpen = ! resetOptionsOpen"
+                                            x-bind:aria-expanded="resetOptionsOpen.toString()" aria-haspopup="menu"
+                                            data-room-member-completed="{{ $member->id }}"
+                                            class="rounded-full bg-emerald-100 px-2 py-1 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nav">{{ __('ui.quiz_room_status_completed') }}</button>
+                                        <div x-show="resetOptionsOpen" x-cloak role="menu"
+                                            class="absolute right-0 top-full z-20 mt-2 min-w-36 overflow-hidden rounded-xl bg-white p-1.5 shadow-xl ring-1 ring-dark/10">
+                                            <button type="button" wire:click="resetMemberProgress({{ $member->id }})"
+                                                wire:loading.attr="disabled"
+                                                wire:target="resetMemberProgress({{ $member->id }})"
+                                                data-confirm="{{ __('ui.quiz_room_reset_member_confirm', ['name' => $member->name]) }}"
+                                                role="menuitem" x-on:click="resetOptionsOpen = false"
+                                                class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-red-700 hover:bg-red-50 disabled:opacity-50"><x-icon
+                                                    name="refresh"
+                                                    class="size-4" />{{ __('ui.quiz_room_reset_member') }}</button>
+                                        </div>
                                     </div>
-                                </div>
-                            @endif
+                                @elseif ($member->completed_in_room)
+                                    <span data-room-member-completed="{{ $member->id }}"
+                                        class="rounded-full bg-emerald-100 px-2 py-1 text-xs font-semibold text-emerald-800">{{ __('ui.quiz_room_status_completed') }}</span>
+                                @endif
+                            </div>
                         </div>
                     @endforeach
                 </div>
@@ -124,6 +163,8 @@
                     @include('livewire.partials.quiz-pagination', [
                         'paginator' => $members,
                         'pageName' => 'membersPage',
+                        'itemsLabel' => __('ui.quiz_pagination_items_participants'),
+                        'sticky' => true,
                     ])
                 @endif
             </section>
@@ -168,6 +209,8 @@
         @include('livewire.partials.quiz-pagination', [
             'paginator' => $leaderboard,
             'pageName' => 'leaderboardPage',
+            'itemsLabel' => __('ui.quiz_pagination_items_leaderboard'),
+            'sticky' => true,
         ])
     @endif
     </section>
@@ -194,6 +237,7 @@
                     @include('livewire.partials.quiz-pagination', [
                         'paginator' => $visibleResults,
                         'pageName' => 'resultsPage',
+                        'itemsLabel' => __('ui.quiz_pagination_items_results'),
                     ])
                 @endif
         </section>

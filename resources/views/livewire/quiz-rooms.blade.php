@@ -96,6 +96,7 @@
                 @include('livewire.partials.quiz-pagination', [
                     'paginator' => $createdRooms,
                     'pageName' => 'createdPage',
+                    'itemsLabel' => __('ui.quiz_pagination_items_rooms'),
                 ])
             @endif
         </section>
@@ -123,6 +124,7 @@
                 @include('livewire.partials.quiz-pagination', [
                     'paginator' => $joinedRooms,
                     'pageName' => 'joinedPage',
+                    'itemsLabel' => __('ui.quiz_pagination_items_rooms'),
                 ])
             @endif
         </section>
@@ -153,6 +155,7 @@
                     @include('livewire.partials.quiz-pagination', [
                         'paginator' => $allCreatedRooms,
                         'pageName' => 'allCreatedPage',
+                        'itemsLabel' => __('ui.quiz_pagination_items_rooms'),
                     ])
                 @endif
             </section>
@@ -186,6 +189,7 @@
                     @include('livewire.partials.quiz-pagination', [
                         'paginator' => $allJoinedRooms,
                         'pageName' => 'allJoinedPage',
+                        'itemsLabel' => __('ui.quiz_pagination_items_rooms'),
                     ])
                 @endif
             </section>

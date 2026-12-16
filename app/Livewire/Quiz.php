@@ -131,6 +131,13 @@ class Quiz extends Component
     public ?int $quizElapsedSeconds = null;
 
     #[Locked]
+    public ?int $activeCategoryTimerStartedAt = null;
+
+    /** @var array<int, int> */
+    #[Locked]
+    public array $categoryElapsedSecondsByIndex = [];
+
+    #[Locked]
     public bool $answerChecked = false;
 
     #[Locked]
@@ -345,6 +352,13 @@ class Quiz extends Component
             $attemptQuestionCount,
         );
         $questionNavigationDoubtful = $this->questionNavigationDoubts;
+        $categoryDurationMode = $this->usesSeparateCategoryDurations();
+        $categoryTimeRemaining = $categoryDurationMode ? $this->currentCategoryRemainingSeconds() : null;
+        $categoryLastQuestion = $categoryDurationMode && $this->currentQuestionIsLastInCategory();
+        $categoryHasNext = $categoryDurationMode && $this->nextCategoryQuestionIndex($this->activeCategoryIndex()) !== null;
+        $activeTimerEndAt = $categoryDurationMode
+            ? $this->activeCategoryTimerEndAt()
+            : (int) (($this->quizStartedAt ?? now()->timestamp) + (($this->quizDurationMinutes ?? $playingQuiz?->duration_minutes ?? 1) * 60));
 
         $pendingQuiz = $this->pendingQuizId ? QuizModel::query()->findOrFail($this->pendingQuizId) : null;
         $pendingQuestionCount = $pendingQuiz ? $this->selectedQuestionCount($pendingQuiz) : 0;
@@ -365,7 +379,7 @@ class Quiz extends Component
             ? $globalLeaderboard->search(fn (object $player): bool => (int) $player->user_id === (int) Auth::id())
             : null;
 
-        return view('livewire.quiz', compact('ownQuizzes', 'searchResults', 'popularQuizzes', 'allQuizzes', 'playingQuiz', 'playingQuestion', 'attemptQuestionCount', 'questionNavigationEnabled', 'questionNavigationAnswered', 'questionNavigationAnswers', 'questionNavigationDoubtful', 'pendingQuiz', 'pendingQuestionCount', 'historyQuiz', 'historyAttempts', 'historyAttempt', 'rankingQuiz', 'quizLeaderboard', 'playerRank', 'globalLeaderboard', 'globalPlayerRank', 'pendingTeamInvitationCount', 'activeTeam', 'unfinishedActiveRoomCount'));
+        return view('livewire.quiz', compact('ownQuizzes', 'searchResults', 'popularQuizzes', 'allQuizzes', 'playingQuiz', 'playingQuestion', 'attemptQuestionCount', 'questionNavigationEnabled', 'questionNavigationAnswered', 'questionNavigationAnswers', 'questionNavigationDoubtful', 'categoryDurationMode', 'categoryTimeRemaining', 'categoryLastQuestion', 'categoryHasNext', 'activeTimerEndAt', 'pendingQuiz', 'pendingQuestionCount', 'historyQuiz', 'historyAttempts', 'historyAttempt', 'rankingQuiz', 'quizLeaderboard', 'playerRank', 'globalLeaderboard', 'globalPlayerRank', 'pendingTeamInvitationCount', 'activeTeam', 'unfinishedActiveRoomCount'));
     }
 
     /**

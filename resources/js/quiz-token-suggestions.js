@@ -19,121 +19,29 @@ function readImageRefs(host) {
     }
 }
 
-function hasConnectedAnswer(field) {
-    const question = field.closest('[data-quiz-answer-key-state]');
-    if (!question) return false;
-    if (question.querySelector('input[name$="[answers][]"]:checked')) return true;
-    return [...question.querySelectorAll('input[name*="[choice_points]"]')]
-        .some((input) => Number(input.value) > 0);
-}
-
-function refreshQuestionTokenHighlights(target) {
-    const question = target.closest?.('[data-quiz-answer-key-state]');
-    question?.querySelectorAll('[data-quiz-token-input]').forEach(renderTokenHighlights);
-}
-
-function positionTokenHighlight(field) {
-    const id = CSS.escape(field.id);
-    const host = field.parentElement?.querySelector(`[data-quiz-token-highlight="${id}"]`);
-    if (!host) return;
-    const rect = field.getBoundingClientRect();
-    const parentRect = field.parentElement.getBoundingClientRect();
-    host.style.left = `${rect.left - parentRect.left - field.parentElement.clientLeft + field.parentElement.scrollLeft}px`;
-    host.style.top = `${rect.top - parentRect.top - field.parentElement.clientTop + field.parentElement.scrollTop}px`;
-    host.style.width = `${field.clientWidth}px`;
-    host.style.height = `${field.clientHeight}px`;
-    host.firstElementChild.style.transform = `translate(${-field.scrollLeft}px, ${-field.scrollTop}px)`;
-}
-
-function renderTokenHighlights(field) {
-    if (!field.id || !field.parentElement) return;
-    const matches = [...field.value.matchAll(/@jawaban|@gambar/gi)];
+function clearLegacyTokenHighlight(field) {
     const parent = field.parentElement;
-    let host = parent.querySelector(`[data-quiz-token-highlight="${CSS.escape(field.id)}"]`);
+    parent?.querySelector('[data-quiz-token-highlight]')?.remove();
 
-    if (matches.length === 0) {
-        host?.remove();
-        if (parent.dataset.quizTokenHighlightPositionManaged === 'true'
-            && !parent.querySelector('[data-quiz-token-highlight]')) {
-            parent.style.position = parent.dataset.quizTokenOriginalParentPosition || '';
-            delete parent.dataset.quizTokenHighlightPositionManaged;
-            delete parent.dataset.quizTokenOriginalParentPosition;
-        }
-        if (field.dataset.quizTokenHighlighting === 'true') {
-            field.style.color = field.dataset.quizTokenOriginalColor || '';
-            field.style.backgroundColor = field.dataset.quizTokenOriginalBackground || '';
-            field.style.position = field.dataset.quizTokenOriginalPosition || '';
-            field.style.zIndex = field.dataset.quizTokenOriginalZIndex || '';
-            field.style.webkitTextFillColor = field.dataset.quizTokenOriginalTextFill || '';
-            delete field.dataset.quizTokenHighlighting;
-        }
-        return;
+    if (parent?.dataset.quizTokenHighlightPositionManaged === 'true') {
+        parent.style.position = parent.dataset.quizTokenOriginalParentPosition || '';
+        delete parent.dataset.quizTokenHighlightPositionManaged;
+        delete parent.dataset.quizTokenOriginalParentPosition;
     }
 
-    if (!host) {
-        if (getComputedStyle(parent).position === 'static') {
-            parent.dataset.quizTokenOriginalParentPosition = parent.style.position;
-            parent.dataset.quizTokenHighlightPositionManaged = 'true';
-            parent.style.position = 'relative';
-        }
-        host = document.createElement('div');
-        host.dataset.quizTokenHighlight = field.id;
-        host.setAttribute('aria-hidden', 'true');
-        host.style.cssText = 'position:absolute;overflow:hidden;pointer-events:none;z-index:0;';
-        const content = document.createElement('div');
-        content.style.cssText = 'position:absolute;left:0;top:0;min-width:100%;min-height:100%;';
-        host.append(content);
-        parent.append(host);
+    if (field.dataset.quizTokenHighlighting !== 'true') return;
 
-        const style = getComputedStyle(field);
-        field.dataset.quizTokenOriginalColor = field.style.color;
-        field.dataset.quizTokenOriginalBackground = field.style.backgroundColor;
-        field.dataset.quizTokenOriginalPosition = field.style.position;
-        field.dataset.quizTokenOriginalZIndex = field.style.zIndex;
-        field.dataset.quizTokenOriginalTextFill = field.style.webkitTextFillColor;
-        field.dataset.quizTokenHighlighting = 'true';
-        field.style.color = 'transparent';
-        field.style.webkitTextFillColor = 'transparent';
-        field.style.backgroundColor = 'transparent';
-        field.style.position = 'relative';
-        field.style.zIndex = '1';
-        Object.assign(content.style, {
-            boxSizing: style.boxSizing,
-            font: style.font,
-            lineHeight: style.lineHeight,
-            letterSpacing: style.letterSpacing,
-            textAlign: style.textAlign,
-            textTransform: style.textTransform,
-            direction: style.direction,
-            whiteSpace: field.tagName === 'TEXTAREA' ? 'pre-wrap' : 'pre',
-            overflowWrap: field.tagName === 'TEXTAREA' ? 'break-word' : 'normal',
-            padding: style.padding,
-            color: style.color,
-        });
-    }
-
-    const content = host.firstElementChild;
-    content.replaceChildren();
-    const imageHostElement = imageHost(field);
-    const slots = [...(imageHostElement?.querySelectorAll('[data-quiz-image-slot]') || [])];
-    const refs = imageHostElement ? readImageRefs(imageHostElement) : [];
-    let imageIndex = 0;
-    let lastIndex = 0;
-    for (const match of matches) {
-        content.append(document.createTextNode(field.value.slice(lastIndex, match.index)));
-        const token = document.createElement('span');
-        token.className = match[0].toLowerCase() === '@jawaban'
-            ? (hasConnectedAnswer(field) ? 'quiz-token-highlight-answer' : 'quiz-token-highlight-pending')
-            : (slots[imageIndex]?.dataset.imageReady === 'true' || typeof refs[imageIndex] === 'string'
-                ? 'quiz-token-highlight-image-ready'
-                : 'quiz-token-highlight-image-pending');
-        token.textContent = match[0];
-        content.append(token);
-        if (match[0].toLowerCase() === '@gambar') imageIndex++;
-        lastIndex = match.index + match[0].length;
-    }
-    content.append(document.createTextNode(field.value.slice(lastIndex) + (field.value.endsWith('\n') ? '\u200b' : '')));
-    positionTokenHighlight(field);
+    field.style.color = field.dataset.quizTokenOriginalColor || '';
+    field.style.backgroundColor = field.dataset.quizTokenOriginalBackground || '';
+    field.style.position = field.dataset.quizTokenOriginalPosition || '';
+    field.style.zIndex = field.dataset.quizTokenOriginalZIndex || '';
+    field.style.webkitTextFillColor = field.dataset.quizTokenOriginalTextFill || '';
+    delete field.dataset.quizTokenHighlighting;
+    delete field.dataset.quizTokenOriginalColor;
+    delete field.dataset.quizTokenOriginalBackground;
+    delete field.dataset.quizTokenOriginalPosition;
+    delete field.dataset.quizTokenOriginalZIndex;
+    delete field.dataset.quizTokenOriginalTextFill;
 }
 
 function renderImageSlots(field) {
@@ -142,14 +50,12 @@ function renderImageSlots(field) {
 
     const matches = field.value.match(/@gambar/gi) || [];
     if (host.dataset.renderedCount === String(matches.length)) {
-        renderTokenHighlights(field);
         return;
     }
 
     host.replaceChildren();
     host.dataset.renderedCount = String(matches.length);
     if (matches.length === 0) {
-        renderTokenHighlights(field);
         return;
     }
 
@@ -198,7 +104,6 @@ function renderImageSlots(field) {
         slot.append(content);
         host.append(slot);
     }
-    renderTokenHighlights(field);
 }
 
 async function compressToWebp(file) {
@@ -267,8 +172,6 @@ function bindQuizImageUploads() {
                 slot.prepend(thumbnail);
             }
             slot.dataset.imageReady = 'true';
-            const field = document.getElementById(host.dataset.quizImageSlots);
-            if (field) renderTokenHighlights(field);
             if (status) status.textContent = '';
         } catch (_) {
             if (status) status.textContent = host.dataset.quizImageError || '';
@@ -295,8 +198,8 @@ function bindQuizTokenSuggestions() {
             ? [root]
             : [...root.querySelectorAll('[data-quiz-token-input]')];
         fields.forEach((field) => {
+            clearLegacyTokenHighlight(field);
             renderImageSlots(field);
-            renderTokenHighlights(field);
         });
     };
 
@@ -372,21 +275,8 @@ function bindQuizTokenSuggestions() {
 
     document.addEventListener('input', (event) => {
         if (event.target.matches('[data-quiz-token-input]')) {
-            renderTokenHighlights(event.target);
             update(event.target);
         }
-        if (event.target.matches('input[name*="[choice_points]"]')) refreshQuestionTokenHighlights(event.target);
-    });
-
-    document.addEventListener('change', (event) => {
-        if (event.target.matches('input[name$="[answers][]"]')) refreshQuestionTokenHighlights(event.target);
-    });
-
-    document.addEventListener('scroll', (event) => {
-        if (event.target.matches?.('[data-quiz-token-input]')) positionTokenHighlight(event.target);
-    }, true);
-    window.addEventListener('resize', () => {
-        document.querySelectorAll('[data-quiz-token-input]').forEach(positionTokenHighlight);
     });
 
     document.addEventListener('keydown', (event) => {

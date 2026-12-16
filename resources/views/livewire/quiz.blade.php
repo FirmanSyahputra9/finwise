@@ -251,7 +251,9 @@
                     x-data="{
                         remaining: 0,
                         expired: false,
+                        timerEnd: {{ $activeTimerEndAt }},
                         navigationOpen: false,
+                        categoryTransitionOpen: false,
                         navigationIdle: false,
                         navigationIdleTimer: null,
                         wakeNavigationToggle() {
@@ -261,20 +263,26 @@
                         scheduleNavigationIdle() {
                             window.clearTimeout(this.navigationIdleTimer);
                             this.navigationIdleTimer = window.setTimeout(() => {
-                                if (!this.navigationOpen && !this.$refs.questionNavigationToggle.matches(':hover, :focus-visible')) {
+                                if (!this.navigationOpen && !this.$refs.questionNavigationToggle?.matches(':hover, :focus-visible')) {
                                     this.navigationIdle = true;
                                 }
                             }, 250);
                         },
                         updateTimer() {
-                            const end = {{ ($quizStartedAt ?? now()->timestamp) + ($quizDurationMinutes ?? $playingQuiz->duration_minutes) * 60 }};
-                            this.remaining = Math.max(0, end - Math.floor(Date.now() / 1000));
+                            this.remaining = Math.max(0, this.timerEnd - Math.floor(Date.now() / 1000));
                             if (this.remaining === 0 && !this.expired) {
                                 this.expired = true;
                                 this.$wire.expireQuiz();
                             }
+                        },
+                        resetTimer(endsAt) {
+                            this.timerEnd = Number(endsAt);
+                            this.expired = false;
+                            this.updateTimer();
                         }
                     }" x-on:open-question-navigation.window="wakeNavigationToggle(); navigationOpen = true"
+                    x-on:quiz-category-timer-updated.window="resetTimer($event.detail.endsAt)"
+                    x-on:category-transition-completed.window="categoryTransitionOpen = false; navigationOpen = false; scheduleNavigationIdle()"
                     x-init="scheduleNavigationIdle();
                     updateTimer();
                     setInterval(() => updateTimer(), 1000)">
@@ -331,14 +339,47 @@
                                     <span
                                         class="font-medium text-amber-900">{{ __('ui.quiz_doubtful_label') }}</span>
                                 </div>
-                                @php($navigationQuestionGroups = collect(range(0, $attemptQuestionCount - 1))->groupBy(fn (int $index): string => $categorizedAttempt ? (string) ($attemptQuestions[$index]['category'] ?? __('ui.quiz_category')) : ''))
+                                @php($currentNavigationCategoryIndex = (int) ($attemptQuestions[$activeQuestionIndex]['category_index'] ?? 0))
+                                @php($navigationQuestionGroups = collect(range(0, $attemptQuestionCount - 1))->groupBy(fn (int $index): int => $categorizedAttempt ? (int) ($attemptQuestions[$index]['category_index'] ?? 0) : -1))
                                 <nav aria-label="{{ __('ui.quiz_question_navigation') }}" class="space-y-4">
-                                    @foreach ($navigationQuestionGroups as $navigationCategory => $navigationIndexes)
-                                        <div class="space-y-2">
+                                    @foreach ($navigationQuestionGroups as $navigationCategoryIndex => $navigationIndexes)
+                                        @php($navigationCategory = $categorizedAttempt ? (string) ($attemptQuestions[$navigationIndexes->first()]['category'] ?? __('ui.quiz_category')) : '')
+                                        @php($navigationCategoryLocked = $categoryDurationMode && $navigationCategoryIndex !== $currentNavigationCategoryIndex)
+                                        @php($navigationCategoryDuration = $categorizedAttempt ? ($attemptQuestions[$navigationIndexes->first()]['category_duration_minutes'] ?? null) : null)
+                                        <div @if ($categorizedAttempt) x-data="{ expanded: false }" @endif class="space-y-2">
                                             @if ($categorizedAttempt)
-                                                <h3 class="text-sm font-semibold text-dark">{{ $navigationCategory }}</h3>
+                                                <div class="flex items-center justify-between gap-3">
+                                                    @if ($navigationCategoryLocked)
+                                                        <div class="flex min-w-0 items-center gap-2" data-question-navigation-locked>
+                                                            <h3 class="truncate text-sm font-semibold text-dark">{{ $navigationCategory }}</h3>
+                                                            <span aria-label="{{ __('ui.quiz_category_locked', ['category' => $navigationCategory]) }}">
+                                                                <x-icon name="lock" class="size-4 shrink-0 text-dark/60" />
+                                                            </span>
+                                                        </div>
+                                                    @else
+                                                        <button type="button"
+                                                            x-on:click="expanded = !expanded"
+                                                            aria-expanded="false"
+                                                            x-bind:aria-expanded="expanded.toString()"
+                                                            aria-controls="quiz-navigation-category-{{ $navigationCategoryIndex }}"
+                                                            class="flex min-w-0 flex-1 items-center gap-2 text-left">
+                                                            <h3 class="truncate text-sm font-semibold text-dark">{{ $navigationCategory }}</h3>
+                                                            <x-icon name="chevron-down" class="size-4 shrink-0 text-dark/60 transition-transform"
+                                                                x-bind:class="expanded ? 'rotate-180' : ''" />
+                                                        </button>
+                                                    @endif
+                                                    @if ($categoryDurationMode && !$navigationCategoryLocked && $navigationCategoryIndex === $currentNavigationCategoryIndex && is_numeric($navigationCategoryDuration))
+                                                        <span class="shrink-0 text-xs font-medium tabular-nums text-dark/70"
+                                                            aria-label="{{ __('ui.quiz_category_time_remaining') }}"
+                                                            x-text="Math.floor(remaining / 60) + ':' + String(remaining % 60).padStart(2, '0')">
+                                                            {{ intdiv($categoryTimeRemaining, 60) }}:{{ str_pad((string) ($categoryTimeRemaining % 60), 2, '0', STR_PAD_LEFT) }}
+                                                        </span>
+                                                    @endif
+                                                </div>
                                             @endif
-                                            <div class="grid grid-cols-5 gap-2 sm:grid-cols-6">
+                                            @if (!$categorizedAttempt || !$navigationCategoryLocked)
+                                            <div @if ($categorizedAttempt) id="quiz-navigation-category-{{ $navigationCategoryIndex }}" x-cloak x-show="expanded" @endif
+                                                class="grid grid-cols-5 gap-2 sm:grid-cols-6">
                                                 @foreach ($navigationIndexes as $navigationIndex)
                                         @php($navigationIsDoubtful = $questionNavigationDoubtful[$navigationIndex] ?? false)
                                         @php($navigationIsAnswered = $questionNavigationAnswered[$navigationIndex] ?? false)
@@ -361,9 +402,40 @@
                                         </div>
                                                 @endforeach
                                             </div>
+                                            @endif
                                         </div>
                                     @endforeach
                                 </nav>
+                            </section>
+                        </div>
+                    @endif
+                    @if ($categoryDurationMode && $categoryLastQuestion)
+                        <div x-cloak x-show="categoryTransitionOpen"
+                            x-on:click.self="categoryTransitionOpen = false"
+                            x-on:keydown.escape.window="categoryTransitionOpen = false"
+                            x-on:category-transition-completed.window="categoryTransitionOpen = false"
+                            class="fixed inset-0 z-[90] flex items-center justify-center bg-black/50 p-4">
+                            <section role="alertdialog" aria-modal="true"
+                                aria-labelledby="quiz-category-transition-title"
+                                class="w-full max-w-sm space-y-4 rounded-2xl bg-mint p-5 text-dark shadow-2xl"
+                                x-on:click.stop>
+                                <div class="space-y-2">
+                                    <h2 id="quiz-category-transition-title" class="font-semibold">
+                                        {{ $categoryHasNext ? __('ui.quiz_category_transition_title') : __('ui.quiz_finish_timed_quiz_title') }}
+                                    </h2>
+                                    <p class="text-sm text-dark/75">
+                                        {{ $categoryHasNext ? __('ui.quiz_category_transition_message') : __('ui.quiz_finish_timed_quiz_message') }}
+                                    </p>
+                                </div>
+                                @error('categoryTransition')
+                                    <p class="text-sm text-red-700">{{ $message }}</p>
+                                @enderror
+                                <div class="flex justify-end gap-2">
+                                    <button type="button" x-on:click="categoryTransitionOpen = false"
+                                        class="btn-soft px-4 py-2 text-sm">{{ __('ui.cancel') }}</button>
+                                    <button type="button" wire:click="advanceToNextCategory"
+                                        class="btn px-4 py-2 text-sm">{{ $categoryHasNext ? __('ui.quiz_next_category') : __('ui.quiz_finish_timed_quiz') }}</button>
+                                </div>
                             </section>
                         </div>
                     @endif
@@ -438,6 +510,7 @@
                         @endif
                     </div>
                     @if ($answerChecked)
+                        @php($timedCategoryActionLabel = $categoryHasNext ? __('ui.quiz_next_category') : __('ui.quiz_finish_timed_quiz'))
                         @php($nextActionLabel = $activeQuestionIndex + 1 === $attemptQuestionCount ? __('ui.quiz_show_result') : __('ui.quiz_next'))
                         <div class="flex items-center gap-2">
                             @if ($questionNavigationEnabled)
@@ -449,7 +522,10 @@
                                     class="grid size-12 shrink-0 place-items-center rounded-xl transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nav {{ $currentQuestionDoubtful ? 'bg-amber-100 text-amber-900' : 'bg-light text-dark hover:bg-dark/10' }}"><x-icon
                                         name="help" class="size-5" /></button>
                             @endif
-                            @if ($activeQuestionIndex + 1 === $attemptQuestionCount)
+                            @if ($categoryDurationMode && $categoryLastQuestion)
+                                <button type="button" x-on:click="categoryTransitionOpen = true"
+                                    class="btn h-12 {{ $questionNavigationEnabled ? 'flex-1' : 'w-full' }} px-5 py-3 text-base">{{ $timedCategoryActionLabel }}</button>
+                            @elseif ($activeQuestionIndex + 1 === $attemptQuestionCount)
                                 <button type="button" wire:click="nextQuestion"
                                     class="btn h-12 {{ $questionNavigationEnabled ? 'flex-1' : 'w-full' }} px-8 py-3 text-base">{{ $nextActionLabel }}</button>
                             @else
@@ -461,7 +537,7 @@
                         </div>
                     @elseif ($categorizedAttempt && !($attemptSettings['immediate_correction'] ?? false))
                         <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-                            @if ($activeQuestionIndex > 0)
+                            @if ($activeQuestionIndex > 0 && (!$categoryDurationMode || (int) ($attemptQuestions[$activeQuestionIndex - 1]['category_index'] ?? -1) === $this->activeCategoryIndex()))
                                 <button type="button" wire:click="previousQuestion"
                                     aria-label="{{ __('ui.quiz_previous') }}" title="{{ __('ui.quiz_previous') }}"
                                     class="user-text-color-control btn-soft grid size-12 shrink-0 place-items-center"><x-icon
@@ -476,7 +552,11 @@
                                     class="col-start-2 row-start-1 grid size-12 shrink-0 place-items-center justify-self-center rounded-xl transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nav {{ $currentQuestionDoubtful ? 'bg-amber-100 text-amber-900' : 'bg-light text-dark hover:bg-dark/10' }}"><x-icon
                                         name="help" class="size-5" /></button>
                             @endif
-                            @if ($activeQuestionIndex + 1 === $attemptQuestionCount)
+                            @if ($categoryDurationMode && $categoryLastQuestion)
+                                @php($timedCategoryActionLabel = $categoryHasNext ? __('ui.quiz_next_category') : __('ui.quiz_finish_timed_quiz'))
+                                <button type="button" x-on:click="categoryTransitionOpen = true"
+                                    class="btn col-start-3 min-h-12 justify-self-end px-4 text-sm">{{ $timedCategoryActionLabel }}</button>
+                            @elseif ($activeQuestionIndex + 1 === $attemptQuestionCount)
                                 <button type="button" wire:click="nextQuestion"
                                     class="btn col-start-3 min-h-12 justify-self-end px-4 text-sm">{{ __('ui.quiz_submit_answers') }}</button>
                             @else
@@ -575,7 +655,7 @@
                             data-quiz-token-input data-quiz-token-suggestion-label="{{ __('ui.quiz_token_suggestion_label') }}"
                             data-quiz-token-label="{{ __('ui.quiz_token_answer') }}"
                             data-quiz-token-description="{{ __('ui.quiz_token_answer_description') }}"
-                            class="mt-3 w-full rounded-xl border border-dark/15 bg-white p-3 text-sm"
+                            class="user-text-color-control mt-3 w-full rounded-xl border border-dark/15 bg-white p-3 text-sm"
                             aria-label="{{ __('ui.quiz_extracted_text') }}"></textarea>
                         <div wire:ignore data-quiz-token-menu="quiz-extracted-text"></div>
                         <div wire:ignore data-quiz-token-menu="quiz-extracted-text"></div>
@@ -866,7 +946,7 @@
                                                             data-quiz-token-input data-quiz-token-suggestion-label="{{ __('ui.quiz_token_suggestion_label') }}"
                                                             data-quiz-token-label="{{ __('ui.quiz_token_answer') }}" data-quiz-token-description="{{ __('ui.quiz_token_answer_description') }}"
                                                             data-quiz-token-image="{{ __('ui.quiz_token_image') }}" data-quiz-token-image-description="{{ __('ui.quiz_token_image_description') }}"
-                                                            class="mt-1 w-full whitespace-pre-wrap rounded-xl border border-dark/15 bg-white p-3"></textarea>
+                                                            class="text-base mt-1 w-full whitespace-pre-wrap rounded-xl border border-dark/15 bg-white p-3"></textarea>
                                                         @error("advancedCategories.$categoryIndex.questions.$questionIndex.prompt")
                                                             <span
                                                                 class="mt-1 block text-red-600">{{ $message }}</span>
@@ -1466,7 +1546,13 @@
                                 <h2 class="font-semibold">{{ __('ui.quiz_room_join') }}</h2>
                                 <p class="text-xs text-dark/60">{{ __('ui.quiz_room_join_hint') }}</p>
                             </div><a href="{{ route('quiz.rooms') }}" wire:navigate
-                                class="user-text-color-control button-secondary grid min-h-9 place-items-center rounded-lg px-3 text-xs">{{ __('ui.quiz_rooms_title') }}</a>
+                                class="user-text-color-control button-secondary relative grid min-h-9 place-items-center rounded-lg px-3 text-xs">{{ __('ui.quiz_rooms_title') }}
+                                @if ($unfinishedActiveRoomCount > 0)
+                                    <span data-room-unfinished-count="{{ $unfinishedActiveRoomCount }}"
+                                        aria-hidden="true"
+                                        class="absolute -right-1 -top-1 grid min-h-4 min-w-4 place-items-center rounded-full bg-red-600 px-1 text-[9px] font-bold text-white">{{ $unfinishedActiveRoomCount > 99 ? '99+' : $unfinishedActiveRoomCount }}</span>
+                                @endif
+                            </a>
                         </div>
                         <form wire:submit="joinRoom" class="flex gap-2"><input id="quiz-room-token" name="roomInput"
                                 wire:model="roomInput" autocomplete="off"
@@ -1506,6 +1592,7 @@
                         @include('livewire.partials.quiz-pagination', [
                             'paginator' => $searchResults,
                             'pageName' => 'searchPage',
+                            'itemsLabel' => __('ui.quiz_pagination_items_quizzes'),
                         ])
                     @endif
                 </section>
@@ -1520,6 +1607,7 @@
                         @include('livewire.partials.quiz-pagination', [
                             'paginator' => $allQuizzes,
                             'pageName' => 'allPage',
+                            'itemsLabel' => __('ui.quiz_pagination_items_quizzes'),
                         ])
                     @endif
                 </section>
@@ -1539,6 +1627,7 @@
                         @include('livewire.partials.quiz-pagination', [
                             'paginator' => $ownQuizzes,
                             'pageName' => 'ownPage',
+                            'itemsLabel' => __('ui.quiz_pagination_items_quizzes'),
                             'sticky' => true,
                         ])
                     @endif
@@ -1561,6 +1650,7 @@
                         @include('livewire.partials.quiz-pagination', [
                             'paginator' => $popularQuizzes,
                             'pageName' => 'popularPage',
+                            'itemsLabel' => __('ui.quiz_pagination_items_quizzes'),
                             'sticky' => true,
                             'nextPageAction' => 'nextPopularPage',
                         ])

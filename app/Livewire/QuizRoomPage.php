@@ -59,6 +59,7 @@ class QuizRoomPage extends Component
 
         DB::transaction(function () use ($room, $userId): void {
             $room->members()->whereKey($userId)->lockForUpdate()->firstOrFail();
+            abort_unless(QuizAttempt::query()->where('quiz_room_id', $room->id)->where('user_id', $userId)->where('status', 'completed')->exists(), 404);
             QuizAttempt::query()->where('quiz_room_id', $room->id)->where('user_id', $userId)->delete();
         });
 
@@ -99,7 +100,17 @@ class QuizRoomPage extends Component
         $myAttempts = QuizAttempt::query()->where('quiz_room_id', $this->room->id)->where('user_id', Auth::id())->where('status', 'completed')->orderByDesc('created_at')->orderByDesc('id')->get();
         $memberCount = $this->room->members()->count();
         $members = ($isMember || $isCreator)
-            ? $this->room->members()->orderBy('users.name')->orderBy('users.id')->paginate(10, pageName: 'membersPage')
+            ? $this->room->members()
+                ->addSelect(['completed_in_room' => QuizAttempt::query()
+                    ->selectRaw('1')
+                    ->whereColumn('quiz_attempts.user_id', 'users.id')
+                    ->where('quiz_room_id', $this->room->id)
+                    ->where('status', 'completed')
+                    ->limit(1)])
+                ->orderBy('completed_in_room')
+                ->orderBy('users.name')
+                ->orderBy('users.id')
+                ->paginate(5, pageName: 'membersPage')
             : null;
         $canSeeLeaderboard = $isCreator || ($this->room->leaderboard_visibility === 'all_joined' && $isMember)
             || ($this->room->leaderboard_visibility === 'completed_only' && $isMember && $completed);
@@ -112,7 +123,7 @@ class QuizRoomPage extends Component
         if ($canSeeLeaderboard) {
             $leaderboard = QuizAttempt::query()->with('user')->where('quiz_room_id', $this->room->id)->where('status', 'completed')
                 ->orderByDesc('score_points')->orderByDesc('score')->orderBy('duration_seconds')->orderBy('created_at')->orderBy('user_id')->orderBy('id')
-                ->paginate(10, pageName: 'leaderboardPage');
+                ->paginate(5, pageName: 'leaderboardPage');
         }
         $selectedAttempt = $this->selectedAttemptId === null ? null : QuizAttempt::query()->whereKey($this->selectedAttemptId)->where('quiz_room_id', $this->room->id)->where('status', 'completed')->firstOrFail();
 

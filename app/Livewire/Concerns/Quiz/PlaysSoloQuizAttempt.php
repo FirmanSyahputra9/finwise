@@ -36,6 +36,15 @@ trait PlaysSoloQuizAttempt
 
     public function cancelQuizIntro(): void
     {
+        if ($this->pendingRoomId !== null) {
+            $room = QuizRoom::query()->whereKey($this->pendingRoomId)->firstOrFail();
+            abort_unless($room->members()->whereKey(Auth::id())->exists(), 403);
+
+            $this->redirectRoute('quiz.room.show', ['uuid' => $room->uuid], navigate: true);
+
+            return;
+        }
+
         $this->pendingQuizId = null;
     }
 
@@ -72,6 +81,8 @@ trait PlaysSoloQuizAttempt
         $this->quizStartedAt = (int) now()->timestamp;
         $this->quizDurationMinutes = $quiz->duration_minutes;
         $this->quizElapsedSeconds = null;
+        $this->activeCategoryTimerStartedAt = null;
+        $this->categoryElapsedSecondsByIndex = [];
         $this->pendingQuizId = null;
 
         $this->categorizedAttempt = is_array($quiz->settings) && ($quiz->settings['categorized'] ?? false);
@@ -137,9 +148,19 @@ trait PlaysSoloQuizAttempt
         abort_unless($this->quizStartedAt !== null, 403);
         abort_unless($this->quizHasExpired(), 403);
 
+        if ($this->usesSeparateCategoryDurations() && $this->activeCategoryTimerHasExpired() && ! $this->activeRoomHasExpired()) {
+            $this->expireActiveCategory();
+
+            return;
+        }
+
         if ($this->categorizedAttempt) {
-            if (! ($this->attemptSettings['immediate_correction'] ?? false) && ! $this->answerChecked) {
+            if ($this->usesSeparateCategoryDurations() || (! ($this->attemptSettings['immediate_correction'] ?? false) && ! $this->answerChecked)) {
                 $this->storeCategorizedSelection($this->activeQuestionIndex, $this->currentSelectedIds(), false);
+            }
+            if ($this->usesSeparateCategoryDurations()) {
+                $this->recordActiveCategoryTime();
+                $this->captureQuizElapsedSeconds();
             }
             $this->completeCategorizedAttempt();
         } else {
@@ -150,6 +171,44 @@ trait PlaysSoloQuizAttempt
         $this->answerChecked = false;
         $this->showQuestionReviewPrompt = false;
         $this->questionReviewTargetIndex = null;
+    }
+
+    public function advanceToNextCategory(): void
+    {
+        abort_unless($this->activeQuizId !== null && $this->activeAttemptId !== null && ! $this->quizFinished, 403);
+        abort_unless($this->usesSeparateCategoryDurations(), 403);
+        abort_unless($this->currentQuestionIsLastInCategory(), 403);
+
+        if ($this->quizHasExpired()) {
+            $this->expireQuiz();
+
+            return;
+        }
+
+        $this->storeCategorizedSelection($this->activeQuestionIndex, $this->currentSelectedIds(), $this->answerChecked);
+        if (! $this->currentCategoryHasAllAnswers()) {
+            $this->addError('categoryTransition', __('ui.quiz_category_answers_required'));
+
+            return;
+        }
+
+        $nextQuestionIndex = $this->nextCategoryQuestionIndex($this->activeCategoryIndex());
+        $this->recordActiveCategoryTime();
+        if ($nextQuestionIndex === null) {
+            $this->captureQuizElapsedSeconds();
+            $this->completeCategorizedAttempt();
+            $this->quizFinished = true;
+            $this->answerChecked = false;
+            $this->dispatch('category-transition-completed');
+
+            return;
+        }
+
+        $this->activeQuestionIndex = $nextQuestionIndex;
+        $this->startCategoryTimer();
+        $this->loadCategorizedSelection($nextQuestionIndex);
+        $this->resetValidation('categoryTransition');
+        $this->dispatch('category-transition-completed');
     }
 
     public function submitAnswer(): void
@@ -208,6 +267,11 @@ trait PlaysSoloQuizAttempt
         }
 
         if ($this->categorizedAttempt) {
+            $currentCategoryIndex = (int) ($this->attemptQuestions[$this->activeQuestionIndex]['category_index'] ?? 0);
+            $targetCategoryIndex = (int) ($this->attemptQuestions[$index]['category_index'] ?? 0);
+            if ($this->usesSeparateCategoryDurations()) {
+                abort_unless($targetCategoryIndex === $currentCategoryIndex, 403);
+            }
             $this->storeCategorizedSelection($this->activeQuestionIndex, $this->currentSelectedIds(), $this->answerChecked);
             $this->activeQuestionIndex = $index;
             $this->loadCategorizedSelection($index);
@@ -232,6 +296,14 @@ trait PlaysSoloQuizAttempt
             $this->expireQuiz();
 
             return;
+        }
+
+        if ($this->categorizedAttempt) {
+            $currentCategoryIndex = (int) ($this->attemptQuestions[$this->activeQuestionIndex]['category_index'] ?? 0);
+            $targetCategoryIndex = (int) ($this->attemptQuestions[$index]['category_index'] ?? 0);
+            if ($this->usesSeparateCategoryDurations()) {
+                abort_unless($targetCategoryIndex === $currentCategoryIndex, 403);
+            }
         }
 
         $this->questionNavigationDoubts[$index] = ! ($this->questionNavigationDoubts[$index] ?? false);
@@ -281,6 +353,12 @@ trait PlaysSoloQuizAttempt
             $this->expireQuiz();
 
             return;
+        }
+        if ($this->usesSeparateCategoryDurations()) {
+            abort_unless(
+                (int) ($this->attemptQuestions[$this->activeQuestionIndex - 1]['category_index'] ?? 0) === $this->activeCategoryIndex(),
+                403,
+            );
         }
         $this->storeCategorizedSelection($this->activeQuestionIndex, $this->currentSelectedIds(), false);
         $this->activeQuestionIndex--;
@@ -339,6 +417,8 @@ trait PlaysSoloQuizAttempt
         $this->quizStartedAt = null;
         $this->quizDurationMinutes = null;
         $this->quizElapsedSeconds = null;
+        $this->activeCategoryTimerStartedAt = null;
+        $this->categoryElapsedSecondsByIndex = [];
         $this->activeQuestionIndex = 0;
         $this->score = 0;
         $this->questionNavigationState = [];
@@ -370,6 +450,7 @@ trait PlaysSoloQuizAttempt
     {
         return [
             'activeQuizId', 'activeQuestionIndex', 'score', 'quizStartedAt', 'quizDurationMinutes', 'quizElapsedSeconds',
+            'activeCategoryTimerStartedAt', 'categoryElapsedSecondsByIndex',
             'answerChecked', 'quizFinished', 'selectedAnswer', 'selectedAnswers', 'attemptQuestions', 'activeAttemptId',
             'finalSnapshot', 'categorizedAttempt', 'lastAnswerPointsHundredths', 'revealedCorrectAnswers',
             'revealedExplanation', 'scorePointsHundredths', 'maxScorePointsHundredths', 'categoryScores',
@@ -480,15 +561,220 @@ trait PlaysSoloQuizAttempt
 
     private function quizHasExpired(): bool
     {
-        $quizExpired = $this->quizStartedAt !== null
-            && $this->quizDurationMinutes !== null
-            && now()->timestamp >= $this->quizStartedAt + ($this->quizDurationMinutes * 60);
+        $quizExpired = $this->usesSeparateCategoryDurations()
+            ? $this->activeCategoryTimerHasExpired()
+            : ($this->quizStartedAt !== null
+                && $this->quizDurationMinutes !== null
+                && now()->timestamp >= $this->quizStartedAt + ($this->quizDurationMinutes * 60));
+
+        return $quizExpired || $this->activeRoomHasExpired();
+    }
+
+    private function activeRoomHasExpired(): bool
+    {
         if ($this->activeRoomId === null) {
-            return $quizExpired;
+            return false;
         }
+
         $room = QuizRoom::query()->whereKey($this->activeRoomId)->firstOrFail();
 
-        return $quizExpired || now()->greaterThanOrEqualTo($room->ends_at);
+        return now()->greaterThanOrEqualTo($room->ends_at);
+    }
+
+    private function expireActiveCategory(): void
+    {
+        $this->storeCategorizedSelection($this->activeQuestionIndex, $this->currentSelectedIds(), $this->answerChecked);
+        $nextQuestionIndex = $this->nextCategoryQuestionIndex($this->activeCategoryIndex());
+        $this->recordActiveCategoryTime(timedOut: true);
+        if ($nextQuestionIndex === null) {
+            $this->captureQuizElapsedSeconds();
+            $this->completeCategorizedAttempt();
+            $this->quizFinished = true;
+            $this->answerChecked = false;
+            $this->showQuestionReviewPrompt = false;
+            $this->questionReviewTargetIndex = null;
+            $this->dispatch('category-transition-completed');
+
+            return;
+        }
+
+        $this->activeQuestionIndex = $nextQuestionIndex;
+        $this->answerChecked = false;
+        $this->startCategoryTimer();
+        $this->loadCategorizedSelection($nextQuestionIndex);
+        $this->dispatch('category-transition-completed');
+    }
+
+    private function usesSeparateCategoryDurations(): bool
+    {
+        if (! $this->categorizedAttempt || ($this->attemptSettings['same_category_duration'] ?? false)) {
+            return false;
+        }
+
+        $durationsByCategory = [];
+        foreach ($this->attemptQuestions as $question) {
+            $categoryIndex = (int) ($question['category_index'] ?? 0);
+            $durationsByCategory[$categoryIndex] ??= $question['category_duration_minutes'] ?? null;
+        }
+
+        return count($durationsByCategory) > 1
+            && collect($durationsByCategory)->every(fn (mixed $minutes): bool => is_numeric($minutes) && (int) $minutes > 0);
+    }
+
+    private function activeCategoryIndex(): int
+    {
+        return (int) ($this->attemptQuestions[$this->activeQuestionIndex]['category_index'] ?? 0);
+    }
+
+    private function categoryDurationSeconds(int $categoryIndex): int
+    {
+        foreach ($this->attemptQuestions as $question) {
+            if ((int) ($question['category_index'] ?? 0) === $categoryIndex) {
+                $minutes = (int) ($question['category_duration_minutes'] ?? $this->quizDurationMinutes ?? 1);
+
+                return max(1, $minutes) * 60;
+            }
+        }
+
+        return max(1, (int) ($this->quizDurationMinutes ?? 1)) * 60;
+    }
+
+    private function activeCategoryTimerEndAt(): int
+    {
+        $categoryEnd = (int) ($this->activeCategoryTimerStartedAt ?? now()->timestamp)
+            + $this->categoryDurationSeconds($this->activeCategoryIndex());
+        if ($this->activeRoomId === null) {
+            return $categoryEnd;
+        }
+
+        $room = QuizRoom::query()->whereKey($this->activeRoomId)->firstOrFail();
+
+        return min($categoryEnd, $room->ends_at->getTimestamp());
+    }
+
+    private function activeCategoryTimerHasExpired(): bool
+    {
+        return $this->activeCategoryTimerStartedAt !== null
+            && now()->timestamp >= $this->activeCategoryTimerEndAt();
+    }
+
+    private function categoryTimerState(): array
+    {
+        return [
+            'active_category_index' => $this->activeCategoryIndex(),
+            'active_started_at' => $this->activeCategoryTimerStartedAt,
+            'elapsed_seconds_by_category' => $this->categoryElapsedSecondsByIndex,
+        ];
+    }
+
+    private function persistCategoryTimerState(): void
+    {
+        if ($this->activeAttemptId === null) {
+            return;
+        }
+
+        $attempt = QuizAttempt::query()->whereKey($this->activeAttemptId)->where('user_id', Auth::id())->where('status', 'in_progress')->firstOrFail();
+        $snapshot = $attempt->result_snapshot ?? [];
+        $snapshot['category_timing'] = $this->categoryTimerState();
+        $attempt->result_snapshot = $snapshot;
+        $attempt->save();
+    }
+
+    private function recordActiveCategoryTime(bool $timedOut = false): void
+    {
+        if (! $this->usesSeparateCategoryDurations() || $this->activeCategoryTimerStartedAt === null) {
+            return;
+        }
+
+        $categoryIndex = $this->activeCategoryIndex();
+        $elapsed = max(0, (int) now()->timestamp - $this->activeCategoryTimerStartedAt);
+        $this->categoryElapsedSecondsByIndex[$categoryIndex] = min(
+            $this->categoryDurationSeconds($categoryIndex),
+            $timedOut ? $this->categoryDurationSeconds($categoryIndex) : $elapsed,
+        );
+        $this->activeCategoryTimerStartedAt = null;
+        $this->persistCategoryTimerState();
+    }
+
+    private function startCategoryTimer(): void
+    {
+        $this->activeCategoryTimerStartedAt = (int) now()->timestamp;
+        $this->persistCategoryTimerState();
+        $this->dispatch('quiz-category-timer-updated', endsAt: $this->activeCategoryTimerEndAt());
+    }
+
+    /** @return list<int> */
+    private function categoryQuestionIndexes(int $categoryIndex): array
+    {
+        $indexes = [];
+        foreach ($this->attemptQuestions as $index => $question) {
+            if ((int) ($question['category_index'] ?? 0) === $categoryIndex) {
+                $indexes[] = $index;
+            }
+        }
+
+        return $indexes;
+    }
+
+    private function nextCategoryQuestionIndex(int $categoryIndex): ?int
+    {
+        foreach ($this->attemptQuestions as $index => $question) {
+            if ((int) ($question['category_index'] ?? 0) > $categoryIndex) {
+                return $index;
+            }
+        }
+
+        return null;
+    }
+
+    private function currentCategoryHasAllAnswers(): bool
+    {
+        if ($this->activeAttemptId === null) {
+            return false;
+        }
+
+        $savedQuestions = QuizAttempt::query()->whereKey($this->activeAttemptId)->where('user_id', Auth::id())->value('result_snapshot')['questions'] ?? [];
+        foreach ($this->categoryQuestionIndexes($this->activeCategoryIndex()) as $index) {
+            $selected = $index === $this->activeQuestionIndex
+                ? $this->currentSelectedIds()
+                : ($savedQuestions[$index]['selected_answers'] ?? []);
+            if ($selected === []) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private function currentQuestionIsLastInCategory(): bool
+    {
+        $indexes = $this->categoryQuestionIndexes($this->activeCategoryIndex());
+
+        return $indexes !== [] && $this->activeQuestionIndex === $indexes[array_key_last($indexes)];
+    }
+
+    private function currentCategoryRemainingSeconds(): int
+    {
+        if ($this->activeCategoryTimerStartedAt === null) {
+            return $this->categoryDurationSeconds($this->activeCategoryIndex());
+        }
+
+        return max(0, $this->activeCategoryTimerEndAt() - (int) now()->timestamp);
+    }
+
+    private function totalCategoryElapsedSeconds(): int
+    {
+        $elapsed = array_sum($this->categoryElapsedSecondsByIndex);
+        if ($this->activeCategoryTimerStartedAt !== null) {
+            $elapsed += min(
+                $this->categoryDurationSeconds($this->activeCategoryIndex()),
+                max(0, (int) now()->timestamp - $this->activeCategoryTimerStartedAt),
+            );
+        }
+
+        return $this->quizDurationMinutes === null
+            ? max(0, $elapsed)
+            : min(max(0, $elapsed), $this->quizDurationMinutes * 60);
     }
 
     private function startCategorizedAttempt(QuizModel $quiz, int $userId): void
@@ -542,6 +828,7 @@ trait PlaysSoloQuizAttempt
                 $attemptQuestions[] = [
                     'category' => (string) $category['name'],
                     'category_index' => (int) $categoryIndex,
+                    'category_duration_minutes' => isset($category['duration_minutes']) ? (int) $category['duration_minutes'] : null,
                     'number' => (int) $question['number'],
                     'prompt' => (string) $question['prompt'],
                     'choices' => $choices,
@@ -591,6 +878,11 @@ trait PlaysSoloQuizAttempt
 
             return $question;
         }, $attemptQuestions);
+        if ($this->usesSeparateCategoryDurations()) {
+            $this->activeCategoryTimerStartedAt = (int) now()->timestamp;
+            $this->categoryElapsedSecondsByIndex = [];
+            $this->persistCategoryTimerState();
+        }
         $this->maxScorePointsHundredths = array_sum(array_map(static function (array $question): int {
             if (! isset($question['choice_points'])) {
                 return QuizScoring::pointsToHundredths($question['points']);
@@ -680,6 +972,9 @@ trait PlaysSoloQuizAttempt
             $this->expireQuiz();
 
             return;
+        }
+        if ($this->usesSeparateCategoryDurations()) {
+            abort_unless(! $this->currentQuestionIsLastInCategory(), 403);
         }
 
         $instant = (bool) ($this->attemptSettings['immediate_correction'] ?? false);
@@ -797,6 +1092,12 @@ trait PlaysSoloQuizAttempt
 
     private function captureQuizElapsedSeconds(): void
     {
+        if ($this->usesSeparateCategoryDurations()) {
+            $this->quizElapsedSeconds = $this->totalCategoryElapsedSeconds();
+
+            return;
+        }
+
         if ($this->quizStartedAt === null) {
             $this->quizElapsedSeconds = 0;
 
@@ -871,6 +1172,16 @@ trait PlaysSoloQuizAttempt
         if ($this->quizStartedAt === null) {
             return 0;
         }
+        if ($this->usesSeparateCategoryDurations()) {
+            $elapsed = $this->totalCategoryElapsedSeconds();
+            if ($this->activeRoomId !== null) {
+                $room = QuizRoom::query()->whereKey($this->activeRoomId)->firstOrFail();
+                $elapsed = min($elapsed, max(0, $room->ends_at->getTimestamp() - $this->quizStartedAt));
+            }
+
+            return max(0, $elapsed);
+        }
+
         $elapsed = max(0, (int) now()->timestamp - $this->quizStartedAt);
         if ($this->quizDurationMinutes !== null) {
             $elapsed = min($elapsed, $this->quizDurationMinutes * 60);

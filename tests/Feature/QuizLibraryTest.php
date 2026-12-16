@@ -243,10 +243,10 @@ it('lists quizzes from all users with pagination in the quiz library', function 
         ->assertSee('Semua kuis')
         ->assertSee('Open quiz')
         ->assertSee('11')
-        ->assertSee(__('ui.quiz_pagination_progress', ['shown' => 10, 'total' => 12]))
+        ->assertSee(__('ui.quiz_pagination_progress', ['shown' => 10, 'total' => 12, 'items' => __('ui.quiz_pagination_items_quizzes')]))
         ->assertDontSee('Halaman ')
         ->call('nextPage', 'allPage')
-        ->assertSee(__('ui.quiz_pagination_progress', ['shown' => 12, 'total' => 12]))
+        ->assertSee(__('ui.quiz_pagination_progress', ['shown' => 12, 'total' => 12, 'items' => __('ui.quiz_pagination_items_quizzes')]))
         ->set('quizCreatorFilter', 'mine')
         ->assertSee('My own quiz')
         ->assertDontSee('Open quiz');
@@ -278,8 +278,9 @@ it('paginates popular quizzes three at a time independently', function () {
         ->assertSee('Kuis populer 6')
         ->assertSee('Kuis populer 5')
         ->assertDontSee('Kuis populer 4')
-        ->assertSee(__('ui.quiz_pagination_progress', ['shown' => 3, 'total' => 7]))
+        ->assertSee(__('ui.quiz_pagination_progress', ['shown' => 3, 'total' => 7, 'items' => __('ui.quiz_pagination_items_quizzes')]))
         ->assertSeeHtml('sticky bottom-[96px] z-20')
+        ->assertSeeHtml('bg-white/95')
         ->assertSeeHtml('wire:click="nextPopularPage"')
         ->assertSeeHtml('wire:target="nextPopularPage"');
 
@@ -289,18 +290,18 @@ it('paginates popular quizzes three at a time independently', function () {
         ->assertSee('Kuis populer 2')
         ->assertDontSee('Kuis populer 5')
         ->assertDontSee('Kuis populer 1')
-        ->assertSee(__('ui.quiz_pagination_progress', ['shown' => 6, 'total' => 7]));
+        ->assertSee(__('ui.quiz_pagination_progress', ['shown' => 6, 'total' => 7, 'items' => __('ui.quiz_pagination_items_quizzes')]));
 
     $component->call('nextPopularPage')
         ->assertSee('Kuis populer 1')
-        ->assertSee(__('ui.quiz_pagination_progress', ['shown' => 7, 'total' => 7]))
+        ->assertSee(__('ui.quiz_pagination_progress', ['shown' => 7, 'total' => 7, 'items' => __('ui.quiz_pagination_items_quizzes')]))
         ->assertSet('paginators.popularPage', 3)
         ->call('nextPopularPage')
-        ->assertSee(__('ui.quiz_pagination_progress', ['shown' => 7, 'total' => 7]))
+        ->assertSee(__('ui.quiz_pagination_progress', ['shown' => 7, 'total' => 7, 'items' => __('ui.quiz_pagination_items_quizzes')]))
         ->assertSet('paginators.popularPage', 3)
         ->set('paginators.popularPage', 9)
         ->assertSet('paginators.popularPage', 3)
-        ->assertSee(__('ui.quiz_pagination_progress', ['shown' => 7, 'total' => 7]));
+        ->assertSee(__('ui.quiz_pagination_progress', ['shown' => 7, 'total' => 7, 'items' => __('ui.quiz_pagination_items_quizzes')]));
 });
 
 it('normalizes quiz library pagination URLs past the last page', function () {
@@ -322,12 +323,12 @@ it('normalizes quiz library pagination URLs past the last page', function () {
     $component->call('showAllQuizzes')
         ->set('paginators.allPage', 99)
         ->assertSet('paginators.allPage', 2)
-        ->assertSee(__('ui.quiz_pagination_progress', ['shown' => 12, 'total' => 12]));
+        ->assertSee(__('ui.quiz_pagination_progress', ['shown' => 12, 'total' => 12, 'items' => __('ui.quiz_pagination_items_quizzes')]));
 
     $component->set('quizSearch', 'Kuis nomor')
         ->set('paginators.searchPage', 99)
         ->assertSet('paginators.searchPage', 2)
-        ->assertSee(__('ui.quiz_pagination_progress', ['shown' => 12, 'total' => 12]));
+        ->assertSee(__('ui.quiz_pagination_progress', ['shown' => 12, 'total' => 12, 'items' => __('ui.quiz_pagination_items_quizzes')]));
 });
 
 it('shows one owned quiz at a time and opens all owned quizzes from the section link', function () {
@@ -352,7 +353,7 @@ it('shows one owned quiz at a time and opens all owned quizzes from the section 
         ->assertSee('Kuis saya 5')
         ->assertDontSee('Kuis saya 2')
         ->assertDontSee('Kuis orang lain')
-        ->assertSee(__('ui.quiz_pagination_progress', ['shown' => 1, 'total' => 5]))
+        ->assertSee(__('ui.quiz_pagination_progress', ['shown' => 1, 'total' => 5, 'items' => __('ui.quiz_pagination_items_quizzes')]))
         ->assertDontSee('Halaman ')
         ->assertSeeHtml('sticky bottom-[96px] z-20')
         ->assertSee('sticky top-0 z-30', false)
@@ -366,7 +367,7 @@ it('shows one owned quiz at a time and opens all owned quizzes from the section 
 
     $component->call('nextPage', 'ownPage')
         ->assertSee('Kuis saya 4')
-        ->assertSee(__('ui.quiz_pagination_progress', ['shown' => 2, 'total' => 5]))
+        ->assertSee(__('ui.quiz_pagination_progress', ['shown' => 2, 'total' => 5, 'items' => __('ui.quiz_pagination_items_quizzes')]))
         ->assertDontSee('Halaman ')
         ->assertSeeHtml('wire:click="gotoPage(1, \'ownPage\')"')
         ->assertSeeHtml('wire:click="gotoPage(2, \'ownPage\')"')
@@ -375,7 +376,7 @@ it('shows one owned quiz at a time and opens all owned quizzes from the section 
         ->assertSeeHtml('&hellip;')
         ->assertDontSeeHtml('wire:click="gotoPage(4, \'ownPage\')"')
         ->call('gotoPage', 3, 'ownPage')
-        ->assertSee(__('ui.quiz_pagination_progress', ['shown' => 3, 'total' => 5]))
+        ->assertSee(__('ui.quiz_pagination_progress', ['shown' => 3, 'total' => 5, 'items' => __('ui.quiz_pagination_items_quizzes')]))
         ->assertDontSeeHtml('wire:click="gotoPage(1, \'ownPage\')"')
         ->assertSeeHtml('wire:click="gotoPage(2, \'ownPage\')"')
         ->assertSeeHtml('wire:click="gotoPage(3, \'ownPage\')"')
@@ -453,6 +454,7 @@ it('shows question number navigation and restores standard quiz answers when nav
         ->assertSee(__('ui.quiz_navigate_question', ['number' => 3]))
         ->assertSee('navigationOpen = !navigationOpen', false)
         ->assertSee("'is-idle': navigationIdle && !navigationOpen", false)
+        ->assertSee("!this.\$refs.questionNavigationToggle?.matches(':hover, :focus-visible')", false)
         ->assertSee('quiz-question-navigation-float', false)
         ->assertSee('data-current-question-number', false)
         ->assertSee('data-question-status="unanswered"', false)
@@ -502,6 +504,7 @@ it('groups categorized question navigation by category', function () {
             'show_count' => null,
             'points_mode' => 'fixed',
             'points_value' => '1',
+            'duration_minutes' => 5,
             'questions' => [$question('TWK satu?', 1), $question('TWK dua?', 2)],
         ],
         [
@@ -509,29 +512,188 @@ it('groups categorized question navigation by category', function () {
             'show_count' => null,
             'points_mode' => 'fixed',
             'points_value' => '1',
+            'duration_minutes' => 8,
             'questions' => [$question('TIU satu?', 1)],
         ],
     ];
     $quiz = Quiz::query()->create([
         'user_id' => $owner->id,
         'title' => 'Kuis navigasi berkategori',
-        'settings' => ['categorized' => true, 'question_number_navigation' => true],
+        'settings' => [
+            'categorized' => true,
+            'question_number_navigation' => true,
+            'custom_category_duration' => true,
+            'same_category_duration' => false,
+        ],
         'categories' => array_map(static fn (array $category): array => ['name' => $category['name']], $questionBank),
         'question_bank' => $questionBank,
+        'questions' => array_merge(...array_map(static fn (array $category): array => $category['questions'], $questionBank)),
+    ]);
+
+    $component = Livewire::actingAs($owner)->test(QuizLibrary::class)
+        ->call('startQuiz', $quiz->id)
+        ->call('beginQuiz')
+        ->assertSet('categorizedAttempt', true)
+        ->assertSee('x-data="{ expanded: false }"', false)
+        ->assertSee('5:00')
+        ->assertSee('data-question-navigation-locked', false)
+        ->assertSeeInOrder([
+            'TWK',
+            '5:00',
+            __('ui.quiz_navigate_question', ['number' => 1]),
+            __('ui.quiz_navigate_question', ['number' => 2]),
+            'TIU',
+            __('ui.quiz_category_locked', ['category' => 'TIU']),
+        ])
+        ->assertDontSee(__('ui.quiz_navigate_question', ['number' => 3]));
+
+    $this->travel(20)->seconds();
+    $component->set('selectedAnswer', 'A')
+        ->call('navigateToQuestion', 1);
+    $this->travel(15)->seconds();
+    $component->set('selectedAnswer', 'B')
+        ->call('advanceToNextCategory')
+        ->assertSet('activeQuestionIndex', 2)
+        ->assertSet('categoryElapsedSecondsByIndex.0', 35);
+
+    $this->travel(10)->seconds();
+    $component->set('selectedAnswer', 'A')
+        ->call('advanceToNextCategory')
+        ->assertSet('quizFinished', true)
+        ->assertSet('quizElapsedSeconds', 45);
+
+    expect(QuizAttempt::query()->where('quiz_id', $quiz->id)->value('duration_seconds'))->toBe(45);
+});
+
+it('rejects direct navigation into a locked category', function () {
+    $owner = User::factory()->create();
+    $category = fn (string $name, int $number): array => [
+        'name' => $name,
+        'duration_minutes' => 1,
+        'points_mode' => 'fixed',
+        'points_value' => '1',
+        'questions' => [[
+            'number' => $number,
+            'prompt' => "$name question?",
+            'choices' => ['A' => 'Answer'],
+            'answers' => ['A'],
+            'points' => '1',
+        ]],
+    ];
+    $questionBank = [$category('First', 1), $category('Second', 1)];
+    $quiz = Quiz::query()->create([
+        'user_id' => $owner->id,
+        'title' => 'Locked category quiz',
+        'duration_minutes' => 2,
+        'settings' => ['categorized' => true, 'question_number_navigation' => true, 'same_category_duration' => false],
+        'categories' => array_map(static fn (array $item): array => ['name' => $item['name']], $questionBank),
+        'question_bank' => $questionBank,
+        'questions' => array_merge(...array_map(static fn (array $item): array => $item['questions'], $questionBank)),
+    ]);
+
+    Livewire::actingAs($owner)->test(QuizLibrary::class)
+        ->call('startQuiz', $quiz->id)
+        ->call('beginQuiz')
+        ->call('navigateToQuestion', 1)
+        ->assertForbidden();
+});
+
+it('auto-advances timed categories and scores unanswered questions as wrong', function () {
+    $owner = User::factory()->create();
+    $question = fn (string $prompt, int $number): array => [
+        'number' => $number,
+        'prompt' => $prompt,
+        'choices' => ['A' => 'Benar', 'B' => 'Salah'],
+        'answers' => ['A'],
+        'points' => '1',
+    ];
+    $questionBank = [
+        [
+            'name' => 'Pertama',
+            'duration_minutes' => 1,
+            'points_mode' => 'fixed',
+            'points_value' => '1',
+            'questions' => [$question('Soal pertama?', 1)],
+        ],
+        [
+            'name' => 'Kedua',
+            'duration_minutes' => 1,
+            'points_mode' => 'fixed',
+            'points_value' => '1',
+            'questions' => [$question('Soal kedua?', 1)],
+        ],
+    ];
+    $quiz = Quiz::query()->create([
+        'user_id' => $owner->id,
+        'title' => 'Kuis kategori bertimer',
+        'duration_minutes' => 2,
+        'settings' => [
+            'categorized' => true,
+            'question_number_navigation' => true,
+            'custom_category_duration' => true,
+            'same_category_duration' => false,
+        ],
+        'categories' => array_map(static fn (array $category): array => ['name' => $category['name']], $questionBank),
+        'question_bank' => $questionBank,
+        'questions' => array_merge(...array_map(static fn (array $category): array => $category['questions'], $questionBank)),
+    ]);
+
+    $component = Livewire::actingAs($owner)->test(QuizLibrary::class)
+        ->call('startQuiz', $quiz->id)
+        ->call('beginQuiz');
+
+    $this->travel(61)->seconds();
+
+    $component->call('expireQuiz')
+        ->assertSet('activeQuestionIndex', 1)
+        ->assertSet('quizFinished', false)
+        ->assertSet('categoryElapsedSecondsByIndex.0', 60)
+        ->set('selectedAnswer', 'A')
+        ->call('advanceToNextCategory')
+        ->assertSet('quizFinished', true)
+        ->assertSet('score', 1)
+        ->assertSet('quizElapsedSeconds', 60);
+
+    $attempt = QuizAttempt::query()->where('quiz_id', $quiz->id)->firstOrFail();
+    expect($attempt->duration_seconds)->toBe(60)
+        ->and($attempt->result_snapshot['questions'][0]['selected_answers'])->toBe([])
+        ->and($attempt->result_snapshot['questions'][0]['is_correct'])->toBeFalse();
+});
+
+it('keeps category navigation open under one shared duration', function () {
+    $owner = User::factory()->create();
+    $question = fn (string $prompt, int $number): array => [
+        'number' => $number,
+        'prompt' => $prompt,
+        'choices' => ['A' => 'Benar', 'B' => 'Salah'],
+        'answers' => ['A'],
+        'points' => '1',
+    ];
+    $questionBank = [
+        ['name' => 'Pertama', 'duration_minutes' => 30, 'questions' => [$question('Soal pertama?', 1)]],
+        ['name' => 'Kedua', 'duration_minutes' => 30, 'questions' => [$question('Soal kedua?', 1)]],
+    ];
+    $quiz = Quiz::query()->create([
+        'user_id' => $owner->id,
+        'title' => 'Kuis durasi bersama',
+        'duration_minutes' => 30,
+        'settings' => [
+            'categorized' => true,
+            'question_number_navigation' => true,
+            'custom_category_duration' => true,
+            'same_category_duration' => true,
+        ],
+        'categories' => array_map(static fn (array $category): array => ['name' => $category['name']], $questionBank),
+        'question_bank' => array_map(static fn (array $category): array => $category + ['points_mode' => 'fixed', 'points_value' => '1'], $questionBank),
         'questions' => array_merge(...array_map(static fn (array $category): array => $category['questions'], $questionBank)),
     ]);
 
     Livewire::actingAs($owner)->test(QuizLibrary::class)
         ->call('startQuiz', $quiz->id)
         ->call('beginQuiz')
-        ->assertSet('categorizedAttempt', true)
-        ->assertSeeInOrder([
-            'TWK',
-            __('ui.quiz_navigate_question', ['number' => 1]),
-            __('ui.quiz_navigate_question', ['number' => 2]),
-            'TIU',
-            __('ui.quiz_navigate_question', ['number' => 3]),
-        ]);
+        ->assertDontSee('data-question-navigation-locked', false)
+        ->call('navigateToQuestion', 1)
+        ->assertSet('activeQuestionIndex', 1);
 });
 
 it('redirects to the first unanswered question and opens navigation before finishing a standard quiz', function () {
@@ -1128,6 +1290,7 @@ Deskripsi kuis: Latihan TWK dan TKP
 Waktu pengerjaan (menit): 30
 Acak soal: Tidak
 Acak pilihan: Ya
+Samakan durasi: Ya
 Label pilihan: 123
 Koreksi langsung: Ya
 Koreksi akhir: Ya

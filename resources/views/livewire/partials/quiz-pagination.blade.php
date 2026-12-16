@@ -7,13 +7,13 @@
     $nextPageAction = $nextPageAction ?? "nextPage('{$pageName}')";
     $stickyClasses = ($sticky ?? false)
         ? (($activeTeam ?? null)
-            ? 'sticky bottom-[168px] z-20 rounded-2xl border border-dark/5 bg-mint/95 px-2 py-2 shadow-lg backdrop-blur'
-            : 'sticky bottom-[96px] z-20 rounded-2xl border border-dark/5 bg-mint/95 px-2 py-2 shadow-lg backdrop-blur')
+            ? 'sticky bottom-[168px] z-20 rounded-2xl border border-dark/5 bg-white/95 px-2 py-2 shadow-lg backdrop-blur'
+            : 'sticky bottom-[96px] z-20 rounded-2xl border border-dark/5 bg-white/95 px-2 py-2 shadow-lg backdrop-blur')
         : '';
 @endphp
 
 <div class="min-w-0 space-y-2 {{ $stickyClasses }}">
-    <p class="truncate px-1 text-center text-xs font-semibold text-dark">{{ __('ui.quiz_pagination_progress', ['shown' => $shownItems, 'total' => $paginator->total()]) }}</p>
+    <p class="truncate px-1 text-center text-xs font-semibold text-dark">{{ __('ui.quiz_pagination_progress', ['shown' => $shownItems, 'total' => $paginator->total(), 'items' => $itemsLabel ?? __('ui.quiz_pagination_items_quizzes')]) }}</p>
 
     <nav aria-label="{{ __('ui.quiz_pagination_label') }}">
         <div class="flex items-center justify-center gap-1">
