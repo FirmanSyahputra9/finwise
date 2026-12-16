@@ -271,7 +271,7 @@ return [
     'quiz_finished' => 'Kuis selesai',
     'quiz_result_score_label' => 'Skor',
     'quiz_result_duration_label' => 'Waktu pengerjaan',
-    'quiz_result_time_format' => ':minutes menit :seconds detik',
+    'quiz_result_time_format' => ':minutes min :seconds det',
     'quiz_result_accuracy_label' => 'Ketepatan',
     'quiz_progress' => 'Soal :current dari :total',
     'quiz_correct' => 'Jawaban benar!',

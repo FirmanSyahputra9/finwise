@@ -95,6 +95,7 @@
                                     @endif
                                 </span>
                                 <span class="user-text-color-control truncate">{{ $member->name }}</span></span>
+
                             @if ($isCreator)
                                 <div x-data="{ menuOpen: false }" x-on:click.outside="menuOpen = false"
                                     x-on:keydown.escape.window="menuOpen = false" class="relative ml-auto"><button
@@ -153,7 +154,8 @@
                             {{ $attempt->user->name }}</span></span><span
                         class="shrink-0 text-right tabular-nums">{{ $attempt->score_points ?? $attempt->score }} /
                         {{ $attempt->max_score_points ?? $attempt->total_questions }}<span
-                            class="block text-xs text-dark/60">{{ __('ui.quiz_room_status_completed') }} ·
+                            class="block text-xs text-dark/60">
+                            {{-- {{ __('ui.quiz_room_status_completed') }} · --}}
                             {{ $attempt->duration_seconds !== null ? __('ui.quiz_result_time_format', ['minutes' => intdiv($attempt->duration_seconds, 60), 'seconds' => $attempt->duration_seconds % 60]) : '—' }}</span></span>
                     @if ($canOpenAttemptResult)
                         </button>
