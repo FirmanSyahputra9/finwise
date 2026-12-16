@@ -67,7 +67,7 @@
                         <p class="font-medium">{{ __('ui.quiz_room_invite_link') }}</p>
                         <div class="mt-2 flex items-center gap-2"><input id="quiz-room-invite-url" name="inviteUrl"
                                 readonly value="{{ route('quiz.room.show', $inviteToken) }}"
-                                class="min-w-0 flex-1 rounded-lg border border-dark/10 bg-white px-2 py-2 text-xs"><button
+                                class="user-text-color-control min-w-0 flex-1 rounded-lg border border-dark/10 bg-white px-2 py-2 text-xs"><button
                                 type="button"
                                 x-on:click="navigator.clipboard.writeText(@js(route('quiz.room.show', $inviteToken))); window.finwiseToast?.show(@js(__('ui.quiz_room_link_copied')), 'success')"
                                 class="user-text-color-control button-secondary rounded-lg px-3 py-2">{{ __('ui.quiz_room_copy_link') }}</button>
