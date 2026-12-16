@@ -17,9 +17,9 @@
                 @error('leaderboardVisibility')<p class="text-sm text-red-700">{{ $message }}</p>@enderror
                 <label class="block space-y-1 text-sm"><span>{{ __('ui.quiz_room_results_access') }}</span><select id="quiz-room-results" name="resultVisibility" wire:model="resultVisibility" class="w-full rounded-xl border border-dark/15 bg-white px-3 py-2"><option value="all_members">{{ __('ui.quiz_room_all_members') }}</option><option value="completed_only">{{ __('ui.quiz_room_completed') }}</option><option value="none">{{ __('ui.quiz_room_no_access') }}</option></select></label>
                 @error('resultVisibility')<p class="text-sm text-red-700">{{ $message }}</p>@enderror
-                <div class="flex gap-2"><button class="button-primary min-h-11 rounded-xl px-4 disabled:opacity-60" type="submit" wire:loading.attr="disabled" wire:target="saveRoom">{{ __('ui.quiz_room_save') }}</button><a href="{{ route('quiz.rooms') }}" wire:navigate class="button-secondary grid min-h-11 place-items-center rounded-xl px-4">{{ __('ui.quiz_back') }}</a></div>
+                <div class="flex gap-2"><button class="button-primary min-h-11 rounded-xl px-4 disabled:opacity-60" type="submit" wire:loading.attr="disabled" wire:target="saveRoom">{{ __('ui.quiz_room_save') }}</button><a href="{{ route('quiz.rooms') }}" wire:navigate class="user-text-color-control button-secondary grid min-h-11 place-items-center rounded-xl px-4">{{ __('ui.quiz_back') }}</a></div>
                 @if ($inviteToken !== '')
-                    <div class="rounded-xl bg-light/60 p-3 text-sm"><p class="font-medium">{{ __('ui.quiz_room_invite_link') }}</p><div class="mt-2 flex items-center gap-2"><input id="quiz-room-invite-url" name="inviteUrl" readonly value="{{ route('quiz.room.show', $inviteToken) }}" class="min-w-0 flex-1 rounded-lg border border-dark/10 bg-white px-2 py-2 text-xs"><button type="button" x-on:click="navigator.clipboard.writeText(@js(route('quiz.room.show', $inviteToken))); window.finwiseToast?.show(@js(__('ui.quiz_room_link_copied')), 'success')" class="button-secondary rounded-lg px-3 py-2">{{ __('ui.quiz_room_copy_link') }}</button></div></div>
+                    <div class="rounded-xl bg-light/60 p-3 text-sm"><p class="font-medium">{{ __('ui.quiz_room_invite_link') }}</p><div class="mt-2 flex items-center gap-2"><input id="quiz-room-invite-url" name="inviteUrl" readonly value="{{ route('quiz.room.show', $inviteToken) }}" class="min-w-0 flex-1 rounded-lg border border-dark/10 bg-white px-2 py-2 text-xs"><button type="button" x-on:click="navigator.clipboard.writeText(@js(route('quiz.room.show', $inviteToken))); window.finwiseToast?.show(@js(__('ui.quiz_room_link_copied')), 'success')" class="user-text-color-control button-secondary rounded-lg px-3 py-2">{{ __('ui.quiz_room_copy_link') }}</button></div></div>
                 @endif
             </form>
         @endif
@@ -43,7 +43,7 @@
             @endforelse
             @if ($joinedRooms->hasPages())@include('livewire.partials.quiz-pagination', ['paginator' => $joinedRooms, 'pageName' => 'joinedPage'])@endif
         </section>
-        <a href="{{ route('quiz') }}" wire:navigate class="button-secondary grid min-h-11 place-items-center rounded-xl">{{ __('ui.quiz_back') }}</a>
+        <a href="{{ route('quiz') }}" wire:navigate class="user-text-color-control button-secondary grid min-h-11 place-items-center rounded-xl">{{ __('ui.quiz_back') }}</a>
     </div>
 
     @if ($showCreatedRoomsLayer && $allCreatedRooms)

@@ -67,6 +67,22 @@
     </div>
 
     <script defer src="{{ asset('app/games/bloom/bloom-battle.js') }}?v=4"></script>
+    <script defer src="{{ asset('app/games/bloom/modules/i18n.js') }}?v=1"></script>
+    <script defer src="{{ asset('app/games/bloom/modules/config-and-economy.js') }}?v=1"></script>
+    <script defer src="{{ asset('app/games/bloom/modules/pass-config-and-admin.js') }}?v=1"></script>
+    <script defer src="{{ asset('app/games/bloom/modules/fantasy-data.js') }}?v=1"></script>
+    <script defer src="{{ asset('app/games/bloom/modules/audio.js') }}?v=1"></script>
+    <script defer src="{{ asset('app/games/bloom/modules/persistence.js') }}?v=1"></script>
+    <script defer src="{{ asset('app/games/bloom/modules/quests.js') }}?v=1"></script>
+    <script defer src="{{ asset('app/games/bloom/modules/pass.js') }}?v=1"></script>
+    <script defer src="{{ asset('app/games/bloom/modules/wheel-and-prismatic-crate.js') }}?v=1"></script>
+    <script defer src="{{ asset('app/games/bloom/modules/inventory-and-sell.js') }}?v=1"></script>
+    <script defer src="{{ asset('app/games/bloom/modules/garden-and-weather.js') }}?v=1"></script>
+    <script defer src="{{ asset('app/games/bloom/modules/shop-and-crates.js') }}?v=1"></script>
+    <script defer src="{{ asset('app/games/bloom/modules/profile-and-leaderboard.js') }}?v=1"></script>
+    <script defer src="{{ asset('app/games/bloom/modules/spirit-grove-and-codex.js') }}?v=1"></script>
+    <script defer src="{{ asset('app/games/bloom/modules/battle-arena-ui.js') }}?v=1"></script>
+    <script defer src="{{ asset('app/games/bloom/modules/battle-animation-and-flow.js') }}?v=1"></script>
     <script defer src="{{ asset('app/games/bloom/bloom-game.js') }}?v=34"></script>
 
     @script

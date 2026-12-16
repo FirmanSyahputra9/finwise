@@ -1,0 +1,333 @@
+/* ── INVENTORY ───────────────────────────────────────────── */
+/* min-width:0 on grid items + container prevents the classic CSS Grid
+   "blowout" bug where a long unbreakable word (for example, a plant name)
+   forces its track to grow past 1fr, making that one cell huge. */
+#inventory-grid { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 7px; }
+.inv-slot {
+  background: rgba(255,255,255,0.18); border: 2px solid rgba(255,255,255,0.28);
+  border-radius: 12px; aspect-ratio: 1; min-height: 0; min-width: 0; max-width: 100%;
+  position: relative; overflow: hidden;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  cursor: pointer; transition: all 0.12s; padding: 2px;
+}
+.inv-slot.empty { cursor: default; opacity: 0.32; }
+.inv-slot.seed-selected { border-color: #4ade80; box-shadow: 0 0 0 2px #4ade80, 0 0 10px rgba(74,222,128,0.5); background: rgba(74,222,128,0.2); }
+.inv-slot:not(.empty):active { transform: scale(0.9); }
+.inv-slot.prismatic-item { position: relative; z-index: 1; }
+.inv-slot.prismatic-item::before {
+  content: ''; position: absolute; inset: -2px; border-radius: 14px; z-index: -1;
+  background: conic-gradient(red,orange,yellow,lime,cyan,blue,violet,red);
+  animation: rainbowSpin 3s linear infinite; filter: blur(1px);
+}
+.inv-emoji { font-size: clamp(16px, 5.5vw, 22px); line-height: 1; }
+.inv-count { font-size: clamp(8px, 2.2vw, 9px); color: rgba(255,255,255,0.95); font-weight: 800; }
+
+#inventory-fab {
+  position: absolute; right: 0; top: calc(50% + 58px - var(--bloom-floating-rise, 0px)); z-index: 50;
+  display: grid; place-items: center; width: 46px; height: 46px; padding: 0;
+  border: 2px solid rgba(255,255,255,0.4); border-radius: 14px;
+  background: linear-gradient(135deg, #16a34a, #0e7490); color: #fff;
+  font: inherit; font-size: 23px; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,0.35);
+  transition: transform 0.12s;
+}
+#inventory-fab:active { transform: scale(0.9); }
+#inventory-panel {
+  position: absolute; right: 54px; top: var(--bloom-inventory-top, 50%); z-index: 45;
+  width: min(270px, calc(100% - 66px));
+  padding: 10px; border: 1.5px solid rgba(255,255,255,0.24); border-radius: 16px;
+  background: linear-gradient(160deg, #083344 0%, #0f172a 100%); color: #fff;
+  box-shadow: 0 8px 26px rgba(0,0,0,0.42); opacity: 0; visibility: hidden; pointer-events: none;
+  transform: translate(8px, 0); transition: opacity 0.16s, transform 0.16s, visibility 0.16s;
+}
+#inventory-panel.open { opacity: 1; visibility: visible; pointer-events: auto; transform: translate(0, 0); }
+.inventory-panel-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; font-size: 12px; font-weight: 800; }
+.inventory-panel-header button { width: 28px; height: 28px; border: 1px solid rgba(255,255,255,0.25); border-radius: 9px; background: rgba(255,255,255,0.1); color: #fff; font: inherit; cursor: pointer; }
+#inventory-panel #inventory-grid { gap: 6px; }
+#inventory-panel .inv-slot { border-radius: 10px; }
+.inv-name  { font-size: clamp(6.5px, 1.9vw, 7.5px); color: rgba(255,255,255,0.72); text-align: center; max-width: 95%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ── SIDE BUTTONS (left=Items, right=Shop) ───────────────── */
+.side-btn {
+  position: absolute; top: 50%; z-index: 50;
+  color: #fff; font-size: 20px;
+  display: flex; flex-direction: column; align-items: center; gap: 5px;
+  transition: padding 0.15s; cursor: pointer;
+}
+.side-btn:active { transform: translateY(-50%) scale(0.94) !important; }
+.side-btn-label { font-size: 9px; font-weight: 700; color: rgba(255,255,255,0.9); writing-mode: vertical-rl; letter-spacing: 1px; text-transform: uppercase; }
+
+#shop-arrow-btn {
+  right: 0; top: calc(50% - var(--bloom-floating-rise, 0px)); transform: translateY(-50%);
+  background: linear-gradient(135deg, #f97316, #ef4444);
+  border: 2px solid rgba(255,255,255,0.4); border-right: none;
+  border-radius: 12px 0 0 12px; padding: 16px 10px;
+  box-shadow: -3px 0 14px rgba(0,0,0,0.25);
+}
+
+/* ── PANELS (shared styles) ──────────────────────────────── */
+.side-panel {
+  position: absolute; top: 0; height: 100%; width: 100%; max-width: 430px;
+  z-index: 100; overflow: hidden;
+  display: flex; flex-direction: column;
+}
+.panel-header {
+  padding: 14px 16px 12px; background: rgba(255,255,255,0.07);
+  border-bottom: 1px solid rgba(255,255,255,0.12);
+  display: flex; align-items: center; gap: 10px;
+}
+.panel-title    { color: #fff; font-size: 19px; font-weight: 800; flex: 1; }
+.panel-coins    { color: #fde047; font-size: 14px; font-weight: 800; }
+.panel-close-btn {
+  background: rgba(255,255,255,0.12); border: 1.5px solid rgba(255,255,255,0.25);
+  border-radius: 9px; color: #fff; font-family: inherit;
+  font-size: 13px; font-weight: 700; padding: 6px 13px; cursor: pointer;
+}
+.panel-close-btn:active { background: rgba(255,255,255,0.25); }
+.panel-body { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-y; padding: 14px; display: flex; flex-direction: column; gap: 14px; }
+
+/* ── MAIN SHOP PANEL (slides from RIGHT) ─────────────────── */
+#shop-panel {
+  right: -105%; transition: right 0.3s cubic-bezier(0.25,0.8,0.25,1);
+  background: linear-gradient(160deg, #1e1b4b 0%, #0f172a 100%);
+  border-left: 2px solid rgba(255,255,255,0.12);
+}
+#shop-panel.open { right: 0; }
+.shop-section-label { font-size: 11px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: rgba(255,255,255,0.5); margin-bottom: 9px; display:flex; align-items:center; gap:6px; }
+
+/* Shop: Plot upgrade */
+.shop-upgrade-card {
+  background: linear-gradient(135deg, rgba(101,67,33,0.55), rgba(78,42,10,0.75));
+  border: 2px solid #a16207; border-radius: 16px; padding: 14px 16px;
+  display: flex; align-items: center; gap: 14px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.35); margin-bottom: 10px;
+}
+.upgrade-icon  { font-size: 36px; flex-shrink:0; }
+.upgrade-info  { flex: 1; }
+.upgrade-title { font-size: 13px; font-weight: 800; color: #fde047; margin-bottom: 2px; }
+.upgrade-level { font-size: 10px; color: rgba(255,255,255,0.5); margin-bottom: 4px; }
+.upgrade-next  { font-size: 10.5px; color: #fde047; font-weight: 800; }
+
+.field2-card {
+  background: linear-gradient(135deg, rgba(14,116,144,0.5), rgba(3,68,94,0.7));
+  border: 2px solid #22d3ee; border-radius: 16px; padding: 14px 16px;
+  display: flex; align-items: center; gap: 14px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.35);
+}
+
+/* Shop: Tool cards */
+#shop-tools-row { display: flex; gap: 10px; }
+.shop-tool-card {
+  flex: 1; border-radius: 16px; padding: 16px 8px;
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  box-shadow: 0 4px 14px rgba(0,0,0,0.3);
+}
+.shop-essence-card { display:flex; flex-direction:column; align-items:center; gap:7px; width:100%; padding:12px; border-radius:14px; background:linear-gradient(135deg,#3b2467,#5b3286); border:2px solid #c084fc; }
+.shop-tool-card.water-card  { background: linear-gradient(135deg, #0c4a6e, #075985); border: 2px solid #38bdf8; }
+.shop-tool-card.shovel-card { background: linear-gradient(135deg, #44240a, #6b3a1f); border: 2px solid #a16207; }
+.shop-tool-emoji  { font-size: 38px; }
+.shop-tool-name   { font-size: 13px; color: #fff; font-weight: 800; }
+.shop-tool-price  { font-size: 11px; color: #fde047; font-weight: 800; }
+.shop-tool-stock  { font-size: 10px; color: rgba(255,255,255,0.5); }
+
+/* Buy button */
+.buy-btn {
+  background: linear-gradient(135deg, #f97316, #ef4444);
+  border: none; border-radius: 9px; color: #fff;
+  font-family: inherit; font-size: 11px; font-weight: 800;
+  padding: 7px 15px; cursor: pointer; margin-top: 3px;
+  box-shadow: 0 2px 8px rgba(239,68,68,0.4);
+  transition: opacity 0.15s, transform 0.1s;
+}
+.buy-btn:disabled { opacity: 0.35; cursor: not-allowed; box-shadow: none; }
+.buy-btn:not(:disabled):active { transform: scale(0.93); }
+.buy-btn.green-btn  { background: linear-gradient(135deg, #16a34a, #15803d); box-shadow: 0 2px 8px rgba(22,163,74,0.4); }
+.buy-btn.brown-btn  { background: linear-gradient(135deg, #92400e, #78350f); box-shadow: 0 2px 8px rgba(120,53,15,0.4); }
+.buy-btn.cyan-btn   { background: linear-gradient(135deg, #0891b2, #0e7490); box-shadow: 0 2px 8px rgba(8,145,178,0.4); }
+.buy-btn.purple-btn { background: linear-gradient(135deg, #7c3aed, #5b21b6); box-shadow: 0 2px 8px rgba(124,58,237,0.4); }
+
+/* Crate cards (3 types) */
+#shop-crates-row { display: flex; gap: 8px; }
+.crate-card {
+  flex: 1; border-radius: 16px; padding: 13px 6px;
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  box-shadow: 0 4px 14px rgba(0,0,0,0.3); cursor: pointer; transition: transform 0.1s; position: relative;
+}
+.crate-card:active { transform: scale(0.93); }
+.crate-card.crate-free  { background: linear-gradient(135deg,#166534,#14532d); border: 2px solid #4ade80; }
+.crate-card.crate-paid  { background: linear-gradient(135deg,#4c1d95,#6d28d9); border: 2px solid #a78bfa; }
+.crate-card.crate-xp    { background: linear-gradient(135deg,#9a3412,#c2410c); border: 2px solid #fb923c; }
+.crate-card.disabled    { opacity: 0.45; cursor: not-allowed; }
+.crate-emoji { font-size: 32px; }
+.crate-name  { font-size: 11px; color: #fff; font-weight: 800; text-align: center; }
+.crate-sub   { font-size: 9px; color: rgba(255,255,255,0.65); text-align: center; }
+.crate-info-btn { position: absolute; top: 6px; right: 7px; font-size: 13px; cursor: pointer; opacity: 0.7; }
+
+/* Lootboxes */
+#shop-lootboxes-row { display: flex; gap: 10px; }
+.lootbox-card {
+  flex: 1; background: linear-gradient(135deg, #4c1d95, #6d28d9);
+  border: 2px solid #a78bfa; border-radius: 16px; padding: 14px 8px;
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  cursor: pointer; box-shadow: 0 4px 18px rgba(109,40,217,0.4);
+  transition: transform 0.1s; position: relative;
+}
+
+/* Seed rows */
+#shop-seeds-grid { display: flex; flex-direction: column; gap: 8px; perspective: 600px; }
+.shop-seed-row {
+  border-radius: 14px; padding: 11px 13px;
+  display: flex; align-items: center; gap: 11px;
+  box-shadow: 0 3px 10px rgba(0,0,0,0.3);
+}
+.shop-seed-row.rarity-common    { background: linear-gradient(135deg, rgba(55,65,81,0.8), rgba(31,41,55,0.9)); border: 1.5px solid rgba(156,163,175,0.45); }
+.shop-seed-row.rarity-rare      { background: linear-gradient(135deg, rgba(30,58,138,0.7), rgba(29,78,216,0.5)); border: 1.5px solid rgba(96,165,250,0.65); }
+.shop-seed-row.rarity-epic      { background: linear-gradient(135deg, rgba(76,29,149,0.7), rgba(109,40,217,0.5)); border: 1.5px solid rgba(167,139,250,0.7); }
+.shop-seed-row.rarity-legendary { background: linear-gradient(135deg, rgba(120,53,15,0.7), rgba(146,64,14,0.6)); border: 2px solid rgba(251,191,36,0.85); box-shadow: 0 0 14px rgba(251,191,36,0.3); }
+.shop-seed-row.sold-out         { background: rgba(30,30,40,0.6); border: 1.5px solid rgba(100,100,120,0.3); opacity: 0.5; pointer-events: none; }
+.shop-seed-emoji { font-size: 28px; min-width: 34px; text-align: center; }
+.shop-seed-info  { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.shop-seed-name  { font-size: 13px; color: #fff; font-weight: 700; }
+.rarity-badge    { font-size: 9px; font-weight: 800; }
+.rarity-common   .rarity-badge { color: #9ca3af; }
+.rarity-rare     .rarity-badge { color: #60a5fa; }
+.rarity-epic     .rarity-badge { color: #c084fc; }
+.rarity-legendary .rarity-badge { color: #fbbf24; }
+.shop-seed-meta  { font-size: 9px; color: rgba(255,255,255,0.45); }
+.shop-seed-buy   { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.shop-seed-price { font-size: 11px; color: #fde047; font-weight: 800; white-space: nowrap; }
+.shop-seed-qty   { font-size: 9px; color: rgba(255,255,255,0.42); }
+#shop-refresh-info { text-align: center; color: rgba(255,255,255,0.38); font-size: 11px; padding-bottom: 10px; }
+@keyframes cardFlip {
+  0%   { transform: rotateY(90deg); opacity: 0; }
+  100% { transform: rotateY(0);     opacity: 1; }
+}
+.flip-anim { animation: cardFlip 0.4s ease-out both; }
+
+/* XP crate progress */
+.xp-progress-wrap { background: rgba(255,255,255,0.08); border-radius: 14px; padding: 10px 13px; margin-top: 8px; display:flex; align-items:center; gap:10px; }
+.xp-progress-bar-bg { flex:1; height: 8px; background: rgba(0,0,0,0.3); border-radius: 5px; overflow:hidden; }
+.xp-progress-bar { height: 100%; background: linear-gradient(90deg,#fb923c,#f97316); border-radius:5px; }
+.xp-progress-text { font-size: 10px; color: rgba(255,255,255,0.6); white-space: nowrap; }
+
+/* ── SELL POPUP ──────────────────────────────────────────── */
+#sell-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.65); z-index: 200;
+  display: flex; align-items: center; justify-content: center;
+  opacity: 0; pointer-events: none; transition: opacity 0.2s;
+}
+#sell-overlay.open { opacity: 1; pointer-events: all; }
+#sell-popup {
+  background: #fff; border-radius: 22px; padding: 28px 22px 20px;
+  width: 82%; max-width: 310px; text-align: center;
+  box-shadow: 0 16px 50px rgba(0,0,0,0.5);
+  transform: scale(0.75); transition: transform 0.22s cubic-bezier(0.34,1.56,0.64,1);
+}
+#sell-overlay.open #sell-popup { transform: scale(1); }
+#sell-popup-emoji { font-size: 56px; display: block; margin-bottom: 10px; }
+#sell-popup-title { font-size: 15px; font-weight: 800; color: #1e293b; margin-bottom: 4px; }
+#sell-popup-price { font-size: 20px; font-weight: 800; color: #f97316; margin-bottom: 16px; }
+#sell-popup-btns  { display: flex; gap: 10px; margin-bottom: 8px; }
+#sell-yes-btn { flex:1; padding:11px; background: linear-gradient(135deg,#16a34a,#22c55e); border:none; border-radius:12px; color:#fff; font-family:inherit; font-size:14px; font-weight:800; cursor:pointer; }
+#sell-no-btn  { flex:1; padding:11px; background: linear-gradient(135deg,#dc2626,#f43f5e); border:none; border-radius:12px; color:#fff; font-family:inherit; font-size:14px; font-weight:800; cursor:pointer; }
+#sell-yes-btn:active, #sell-no-btn:active { opacity: 0.82; }
+#sell-all-btn {
+  width: 100%; padding: 11px;
+  background: linear-gradient(135deg, #7c3aed, #5b21b6);
+  border: none; border-radius: 12px; color: #fff;
+  font-family: inherit; font-size: 13px; font-weight: 800; cursor: pointer;
+  box-shadow: 0 2px 8px rgba(124,58,237,0.4);
+}
+#sell-all-btn:active { opacity: 0.82; }
+
+/* ── CRATE OPEN POPUP ────────────────────────────────────── */
+#lb-open-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.8); z-index: 220;
+  display: flex; align-items: center; justify-content: center;
+  opacity: 0; pointer-events: none; transition: opacity 0.22s;
+}
+#lb-open-overlay.open { opacity: 1; pointer-events: all; }
+#lb-open-popup {
+  background: linear-gradient(145deg, #2e1065, #1e1b4b);
+  border: 2px solid #a78bfa; border-radius: 26px; padding: 30px 24px;
+  width: 84%; max-width: 320px; text-align: center;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.7);
+  transform: scale(0.75); transition: transform 0.22s cubic-bezier(0.34,1.56,0.64,1), background 0.3s, border-color 0.3s;
+}
+#lb-open-overlay.open #lb-open-popup { transform: scale(1); }
+#lb-open-popup h3 { color: #c4b5fd; font-size: 13px; font-weight: 700; margin-bottom: 20px; letter-spacing: 1px; text-transform: uppercase; }
+#lb-box-stage { cursor: pointer; }
+#lb-box-emoji { font-size: 88px; display: block; margin: 0 auto 10px; transition: transform 0.15s; }
+@keyframes lbTapShake { 0%,100% { transform: rotate(0) scale(1); } 25% { transform: rotate(-14deg) scale(1.15); } 75% { transform: rotate(14deg) scale(1.15); } }
+.lb-shaking { animation: lbTapShake 0.28s ease !important; }
+#lb-tap-dots { font-size: 22px; letter-spacing: 8px; color: #a78bfa; margin-bottom: 8px; }
+#lb-tap-hint { font-size: 13px; color: rgba(255,255,255,0.55); }
+
+/* Reward window: whole popup re-skins to the rarity colour */
+#lb-open-popup.reward-common    { background: linear-gradient(160deg, #6b7280, #374151); border-color: #9ca3af; }
+#lb-open-popup.reward-rare      { background: linear-gradient(160deg, #2563eb, #1d4ed8); border-color: #60a5fa; }
+#lb-open-popup.reward-epic      { background: linear-gradient(160deg, #7c3aed, #5b21b6); border-color: #c084fc; }
+#lb-open-popup.reward-legendary { background: linear-gradient(160deg, #d97706, #92400e); border-color: #fbbf24; }
+#lb-open-popup.reward-prismatic { background: conic-gradient(red,orange,yellow,lime,cyan,blue,violet,red); animation: rainbowSpin 5s linear infinite; border-color: #fff; }
+#lb-reward-stage { display: none; }
+@keyframes rewardPop { 0% { transform: scale(0.3); opacity:0; } 60% { transform: scale(1.2); } 100% { transform: scale(1); opacity:1; } }
+#lb-reward-emoji  { font-size: 74px; display: block; margin-bottom: 8px; animation: rewardPop 0.55s cubic-bezier(0.34,1.56,0.64,1) both; }
+#lb-reward-name   { font-size: 21px; font-weight: 800; color: #fff; margin-bottom: 4px; text-shadow: 0 2px 8px rgba(0,0,0,0.4); }
+#lb-reward-rarity { font-size: 12px; font-weight: 800; margin-bottom: 14px; color: rgba(255,255,255,0.85); text-shadow: 0 1px 4px rgba(0,0,0,0.4); }
+#lb-reward-qty    { font-size: 22px; font-weight: 800; color: #fde047; margin-bottom: 16px; text-shadow: 0 2px 8px rgba(0,0,0,0.4); }
+#lb-close-btn {
+  display: none; width: 100%; padding: 13px; margin-top: 8px;
+  background: rgba(0,0,0,0.32); border: 1.5px solid rgba(255,255,255,0.4);
+  border-radius: 14px; color: #fff;
+  font-family: inherit; font-size: 15px; font-weight: 800; cursor: pointer;
+}
+
+/* ── GENERIC OVERLAY ─────────────────────────────────────── */
+.overlay-backdrop {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.65); z-index: 210;
+  display: flex; align-items: center; justify-content: center;
+  opacity: 0; pointer-events: none; transition: opacity 0.2s;
+}
+.overlay-backdrop.open { opacity: 1; pointer-events: all; }
+.generic-popup {
+  background: linear-gradient(145deg, #1e1b4b, #0f172a);
+  border: 2px solid rgba(167,139,250,0.5);
+  border-radius: 22px; padding: 24px 20px; width: 88%; max-width: 340px;
+  box-shadow: 0 16px 50px rgba(0,0,0,0.6);
+  transform: scale(0.78); transition: transform 0.22s cubic-bezier(0.34,1.56,0.64,1);
+  overflow-y: auto; max-height: 88vh;
+}
+.overlay-backdrop.open .generic-popup { transform: scale(1); }
+.generic-popup h2 { color: #fff; font-size: 17px; font-weight: 800; margin-bottom: 14px; text-align: center; }
+.popup-close-btn {
+  width: 100%; margin-top: 16px; padding: 12px;
+  background: linear-gradient(135deg, #6d28d9, #4c1d95);
+  border: none; border-radius: 12px; color: #fff;
+  font-family: inherit; font-size: 14px; font-weight: 800; cursor: pointer;
+}
+#patch-popup h2 { color: #fde047; }
+.patch-item { display: flex; gap: 8px; margin-bottom: 8px; font-size: 12px; color: rgba(255,255,255,0.85); line-height: 1.4; }
+.patch-dot  { color: #4ade80; font-weight: 800; flex-shrink: 0; margin-top: 1px; }
+#lbinfo-popup .rate-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.08); }
+#lbinfo-popup .rate-label, #lbinfo-popup .rate-val { font-size: 13px; font-weight: 700; }
+#lbinfo-popup h3 { color: #c4b5fd; font-size: 12px; margin: 12px 0 6px; text-transform: uppercase; letter-spacing: 1px; }
+
+/* ── TOAST ───────────────────────────────────────────────── */
+#toast {
+  position: fixed; bottom: 28px; left: 50%;
+  transform: translateX(-50%) translateY(65px);
+  background: rgba(15,23,42,0.92); color: #fff;
+  padding: 10px 22px; border-radius: 24px; font-size: 13px; font-weight: 600;
+  z-index: 500; transition: transform 0.28s ease;
+  white-space: nowrap; max-width: 92vw; overflow: hidden; text-overflow: ellipsis;
+  pointer-events: none; box-shadow: 0 4px 16px rgba(0,0,0,0.45);
+}
+#toast.show { transform: translateX(-50%) translateY(0); }
+.coin-float {
+  position: fixed; pointer-events: none; z-index: 400;
+  font-size: 18px; font-weight: 800; color: #fde047;
+  text-shadow: 0 2px 6px rgba(0,0,0,0.5); animation: coinFly 1.3s ease-out forwards;
+}
+@keyframes coinFly { 0% { opacity:1; transform:translateY(0) scale(1); } 80% { opacity:1; } 100% { opacity:0; transform:translateY(-100px) scale(1.4); } }
+.harvest-flash { position: absolute; inset: 0; border-radius: inherit; background: rgba(253,224,71,0.5); animation: flashOut 0.38s ease-out forwards; pointer-events: none; z-index: 5; }
+@keyframes flashOut { 0% { opacity:1; } 100% { opacity:0; } }
+

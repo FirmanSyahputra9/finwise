@@ -6,6 +6,22 @@ use App\Models\BloomGardenSave;
 use App\Models\User;
 use Livewire\Livewire;
 
+function bloomScriptSources(): string
+{
+    $files = array_merge(glob(public_path('app/games/bloom/modules/*.js')) ?: [], [public_path('app/games/bloom/bloom-game.js')]);
+    sort($files);
+
+    return implode("\n", array_map(static fn (string $file): string => (string) file_get_contents($file), $files));
+}
+
+function bloomStyleSources(): string
+{
+    $files = array_merge([public_path('app/games/bloom/bloom-game.css')], glob(public_path('app/games/bloom/styles/*.css')) ?: []);
+    sort($files);
+
+    return implode("\n", array_map(static fn (string $file): string => (string) file_get_contents($file), $files));
+}
+
 function bloomPayload(int $coins, int $totalCoins, int $seasonCoins): string
 {
     return json_encode([
@@ -61,7 +77,7 @@ it('lists Bloom Garden in More and renders its Blade game with the database acco
 
 it('offers a localized five-essence RPG pack for 250 coins and persists its reward in Bloom state', function () {
     $view = file_get_contents(resource_path('views/livewire/bloom-game.blade.php'));
-    $script = file_get_contents(public_path('app/games/bloom/bloom-game.js'));
+    $script = bloomScriptSources();
 
     expect($view)->toContain("__('ui.bloom_static.essence_shop')")
         ->and($script)->toContain('const ESSENCE_PACK_AMOUNT = 5;')
@@ -82,7 +98,7 @@ it('offers a localized five-essence RPG pack for 250 coins and persists its rewa
 });
 
 it('supports spirit training through level 100 and keeps it aligned with save validation', function () {
-    $script = file_get_contents(public_path('app/games/bloom/bloom-game.js'));
+    $script = bloomScriptSources();
     $component = file_get_contents(app_path('Livewire/BloomGame.php'));
 
     expect($script)
@@ -167,9 +183,9 @@ it('supports spirit training through level 100 and keeps it aligned with save va
 
 it('provides Bloom interface translations for each supported application locale', function () {
     $player = User::factory()->create();
-    expect(preg_match('/\p{Cyrillic}/u', file_get_contents(public_path('app/games/bloom/bloom-game.js'))))->toBe(0)
+    expect(preg_match('/\p{Cyrillic}/u', bloomScriptSources()))->toBe(0)
         ->and(preg_match('/\p{Cyrillic}/u', file_get_contents(resource_path('views/livewire/bloom-game.blade.php'))))->toBe(0)
-        ->and(preg_match('/\p{Cyrillic}/u', file_get_contents(public_path('app/games/bloom/bloom-game.css'))))->toBe(0);
+        ->and(preg_match('/\p{Cyrillic}/u', bloomStyleSources()))->toBe(0);
     $translations = [
         'id' => ['Kebun', 'Panen semua', 'Jual hasil panen ini?', 'Panen hasil', '🌸 Bloom v0.5! 🌱 Garden Pass ada di menu kiri, 🎡💠 tersedia di Toko.'],
         'en' => ['Garden beds', 'Harvest all', 'Sell this crop?', null, null],
@@ -224,7 +240,7 @@ it('uses named locale keys for Bloom field and tool labels', function () {
 });
 
 it('provides a locale entry for every named Bloom message used by JavaScript', function () {
-    $script = file_get_contents(public_path('app/games/bloom/bloom-game.js'));
+    $script = bloomScriptSources();
     preg_match_all("/bloomT\('((?:msg|static)_[a-z0-9_]+)'/", $script, $matches);
     $usedKeys = array_unique($matches[1]);
 
@@ -240,7 +256,7 @@ it('provides a locale entry for every named Bloom message used by JavaScript', f
 });
 
 it('localizes Garden Pass crate names with named locale keys', function () {
-    $script = file_get_contents(public_path('app/games/bloom/bloom-game.js'));
+    $script = bloomScriptSources();
 
     expect($script)
         ->toContain('free: ["📦", "static_pass_free_crate"]')
@@ -265,7 +281,7 @@ it('localizes Garden Pass crate names with named locale keys', function () {
 });
 
 it('applies validated admin game settings to Bloom mechanics before loading a save', function () {
-    $script = file_get_contents(public_path('app/games/bloom/bloom-game.js'));
+    $script = bloomScriptSources();
     $view = file_get_contents(resource_path('views/livewire/bloom-game.blade.php'));
 
     expect($view)->toContain('data-game-settings=')
@@ -279,7 +295,7 @@ it('applies validated admin game settings to Bloom mechanics before loading a sa
 });
 
 it('repairs saved quest icons and descriptions from the current quest templates', function () {
-    $script = file_get_contents(public_path('app/games/bloom/bloom-game.js'));
+    $script = bloomScriptSources();
 
     expect($script)
         ->toContain('icon: "🧺"')
@@ -314,13 +330,13 @@ it('uses named keys for Bloom copy catalogs in every locale', function () {
     expect(array_keys($catalogues['id']['bloom_text']))
         ->toEqualCanonicalizing(array_keys($catalogues['en']['bloom_text']))
         ->toEqualCanonicalizing(array_keys($catalogues['ja']['bloom_text']))
-        ->and(file_get_contents(public_path('app/games/bloom/bloom-game.js')))
+        ->and(bloomScriptSources())
         ->not->toContain('bloomTextMap');
 });
 
 it('keeps the collect-all basket emoji rendered by Blade', function () {
     $view = file_get_contents(resource_path('views/livewire/bloom-game.blade.php'));
-    $script = file_get_contents(public_path('app/games/bloom/bloom-game.js'));
+    $script = bloomScriptSources();
 
     expect($view)
         ->toContain('<button id="collect-all-btn" onclick="collectAll()">🧺 {{ __(\'ui.bloom.collect_all\') }}</button>')
@@ -330,7 +346,7 @@ it('keeps the collect-all basket emoji rendered by Blade', function () {
 
 it('keeps the garden seedling emoji rendered by Blade', function () {
     $view = file_get_contents(resource_path('views/livewire/bloom-game.blade.php'));
-    $script = file_get_contents(public_path('app/games/bloom/bloom-game.js'));
+    $script = bloomScriptSources();
 
     expect($view)
         ->toContain('<div class="section-label">🌱 {{ __(\'ui.bloom.beds\') }}</div>')
@@ -339,8 +355,8 @@ it('keeps the garden seedling emoji rendered by Blade', function () {
 });
 
 it('keeps the Bloom header visible without a hidden ready state', function () {
-    $styles = file_get_contents(public_path('app/games/bloom/bloom-game.css'));
-    $script = file_get_contents(public_path('app/games/bloom/bloom-game.js'));
+    $styles = bloomStyleSources();
+    $script = bloomScriptSources();
 
     expect($styles)
         ->not->toContain('#topbar:not(.is-ready)')
@@ -348,9 +364,9 @@ it('keeps the Bloom header visible without a hidden ready state', function () {
 });
 
 it('removes the Bloom update compensation card and claim action', function () {
-    $gameScript = file_get_contents(public_path('app/games/bloom/bloom-game.js'));
+    $gameScript = bloomScriptSources();
     $gameView = file_get_contents(resource_path('views/livewire/bloom-game.blade.php'));
-    $gameStyles = file_get_contents(public_path('app/games/bloom/bloom-game.css'));
+    $gameStyles = bloomStyleSources();
 
     expect($gameScript)
         ->not->toContain('renderCompensationCard')
@@ -361,7 +377,7 @@ it('removes the Bloom update compensation card and claim action', function () {
 });
 
 it('formats Bloom countdowns with localized hour and second units', function () {
-    $gameScript = file_get_contents(public_path('app/games/bloom/bloom-game.js'));
+    $gameScript = bloomScriptSources();
 
     expect($gameScript)
         ->toContain('if (locale === "id")')
@@ -375,7 +391,7 @@ it('formats Bloom countdowns with localized hour and second units', function () 
 });
 
 it('keeps Bloom shop and leaderboard panels scrollable', function () {
-    $styles = file_get_contents(public_path('app/games/bloom/bloom-game.css'));
+    $styles = bloomStyleSources();
 
     expect($styles)
         ->toContain('position: relative; width: min(100%, 430px); max-width: 430px;')
@@ -395,7 +411,7 @@ it('keeps Bloom shop and leaderboard panels scrollable', function () {
 
 it('puts Bloom weather in the former clock position and Garden Pass below the field tabs', function () {
     $view = file_get_contents(resource_path('views/livewire/bloom-game.blade.php'));
-    $script = file_get_contents(public_path('app/games/bloom/bloom-game.js'));
+    $script = bloomScriptSources();
 
     expect($view)
         ->toContain('<div id="weather-pill"')
@@ -409,7 +425,7 @@ it('puts Bloom weather in the former clock position and Garden Pass below the fi
         ->toBeLessThan(strpos($view, 'id="leaderboard-fab"'))
         ->and(strpos($view, 'id="leaderboard-fab"'))
         ->toBeLessThan(strpos($view, 'id="garden-grid"'))
-        ->and(file_get_contents(public_path('app/games/bloom/bloom-game.css')))
+        ->and(bloomStyleSources())
         ->toContain('#garden-section { position: relative; }')
         ->and($script)
         ->not->toContain('passFab.offsetHeight')
@@ -417,8 +433,8 @@ it('puts Bloom weather in the former clock position and Garden Pass below the fi
 });
 
 it('shows the inventory in a compact popover whose icon follows the selected seed', function () {
-    $styles = file_get_contents(public_path('app/games/bloom/bloom-game.css'));
-    $script = file_get_contents(public_path('app/games/bloom/bloom-game.js'));
+    $styles = bloomStyleSources();
+    $script = bloomScriptSources();
     $view = file_get_contents(resource_path('views/livewire/bloom-game.blade.php'));
     preg_match('/#inventory-panel\s*\{([^}]*)\}/', $styles, $inventoryRule);
 
@@ -452,18 +468,18 @@ it('caps the shared application shell at the requested 430-pixel layout width', 
 });
 
 it('lays out the maximum 20-plot Bloom field in five columns and four rows', function () {
-    expect(file_get_contents(public_path('app/games/bloom/bloom-game.js')))
+    expect(bloomScriptSources())
         ->toContain('{ plots: 20, cols: 5, rows: 4, label: "5×4", price: 2000 }');
 });
 
 it('lays out the 12-plot Bloom field in three columns and four rows', function () {
-    expect(file_get_contents(public_path('app/games/bloom/bloom-game.js')))
+    expect(bloomScriptSources())
         ->toContain('{ plots: 12, cols: 3, rows: 4, label: "3×4", price: 250 }');
 });
 
 it('sizes the starting Bloom plots to keep the garden view compact', function () {
-    $styles = file_get_contents(public_path('app/games/bloom/bloom-game.css'));
-    $script = file_get_contents(public_path('app/games/bloom/bloom-game.js'));
+    $styles = bloomStyleSources();
+    $script = bloomScriptSources();
 
     expect($styles)
         ->toContain('padding: 12px;')
@@ -478,7 +494,7 @@ it('sizes the starting Bloom plots to keep the garden view compact', function ()
 });
 
 it('keeps Bloom tools pinned at the bottom of the game viewport', function () {
-    $styles = file_get_contents(public_path('app/games/bloom/bloom-game.css'));
+    $styles = bloomStyleSources();
     $view = file_get_contents(resource_path('views/livewire/bloom-game.blade.php'));
 
     expect($styles)
@@ -551,7 +567,7 @@ it('saves Bloom progress without allowing the game to change the account profile
 });
 
 it('keeps an account-scoped browser recovery snapshot and restores it when newer than the database', function () {
-    $gameScript = file_get_contents(public_path('app/games/bloom/bloom-game.js'));
+    $gameScript = bloomScriptSources();
     $gameView = file_get_contents(resource_path('views/livewire/bloom-game.blade.php'));
 
     expect($gameScript)
@@ -707,9 +723,9 @@ it('keeps all animated battle controls and result labels translated', function (
 });
 
 it('renders unique public sprites for every battle spirit and boss', function () {
-    $script = file_get_contents(public_path('app/games/bloom/bloom-game.js'));
+    $script = bloomScriptSources();
     $battleScript = file_get_contents(public_path('app/games/bloom/bloom-battle.js'));
-    $styles = file_get_contents(public_path('app/games/bloom/bloom-game.css'));
+    $styles = bloomStyleSources();
 
     expect($script)
         ->toContain('class="boss-art"')
@@ -863,8 +879,8 @@ it('renders unique public sprites for every battle spirit and boss', function ()
 });
 
 it('provides CC0 battle sound effects, arena sound toggle, and impact VFX hooks', function () {
-    $script = file_get_contents(public_path('app/games/bloom/bloom-game.js'));
-    $styles = file_get_contents(public_path('app/games/bloom/bloom-game.css'));
+    $script = bloomScriptSources();
+    $styles = bloomStyleSources();
     $soundsDir = public_path('app/games/bloom/sounds');
 
     $soundFiles = [
