@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\ChatCall;
 use App\Models\ChatCallSignal;
 use App\Models\ChatConnection;
+use App\Models\ChatContactNickname;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
@@ -66,7 +67,8 @@ class ChatCallController extends Controller
             'id' => $call->uuid,
             'connection_id' => $call->connection_id,
             'status' => $call->status,
-            'caller' => $call->caller?->name,
+            'caller' => ChatContactNickname::query()->where('owner_id', auth()->id())->where('contact_id', $call->caller_id)->value('nickname') ?: $call->caller?->name,
+            'caller_account_name' => $call->caller?->name,
         ] : null]);
     }
 

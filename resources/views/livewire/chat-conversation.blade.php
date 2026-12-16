@@ -1,19 +1,20 @@
 <div wire:poll.5s class="h-dvh overflow-hidden bg-white">
     @php($person = $connection?->otherUser(auth()->id()))
+    @php($displayName = $person?->display_name ?? $person?->name)
     @php($isGroupAdmin = $group?->members->firstWhere('id', auth()->id())?->pivot->role === 'admin')
-    <section class="mx-auto flex h-full min-h-0 w-full max-w-[430px] flex-col overflow-hidden bg-white" role="region" aria-label="{{ $group?->name ?? $person?->name }}">
+    <section class="mx-auto flex h-full min-h-0 w-full max-w-[430px] flex-col overflow-hidden bg-white" role="region" aria-label="{{ $group?->name ?? $displayName }}">
         <header class="flex shrink-0 items-center gap-3 border-b border-dark/10 bg-white px-4 py-3">
             <a href="{{ route('chat') }}" wire:navigate aria-label="{{ __('ui.close') }}" class="grid size-10 shrink-0 place-items-center rounded-full bg-light text-dark"><x-icon name="back" class="size-5" /></a>
             <button type="button" wire:click="openContactInfo" aria-label="{{ __('ui.chat_contact_info') }}" class="flex min-w-0 flex-1 items-center gap-3 rounded-xl text-left">
                 @if ($group)
                     <span class="grid size-11 shrink-0 place-items-center rounded-full bg-dark font-semibold text-mint">{{ mb_strtoupper(mb_substr($group->name, 0, 1)) }}</span>
                 @else
-                    <span class="grid size-11 shrink-0 place-items-center overflow-hidden rounded-full bg-sky font-semibold text-on-sky">@if ($person?->profile_photo_path)<img src="{{ route('profile.photo.show', ['path' => $person->profile_photo_path]) }}" alt="" class="h-full w-full object-cover">@else{{ mb_strtoupper(mb_substr($person?->name ?? '?', 0, 1)) }}@endif</span>
+                    <span class="grid size-11 shrink-0 place-items-center overflow-hidden rounded-full bg-sky font-semibold text-on-sky">@if ($person?->profile_photo_path)<img src="{{ route('profile.photo.show', ['path' => $person->profile_photo_path]) }}" alt="" class="h-full w-full object-cover">@else{{ mb_strtoupper(mb_substr($displayName ?? '?', 0, 1)) }}@endif</span>
                 @endif
-                <span class="min-w-0 flex-1"><span class="block truncate font-semibold text-dark">{{ $group?->name ?? $person?->name }}</span><span class="block text-[11px] text-dark/50">{{ $group ? $group->members->count().' '.__('ui.chat_group_members_short') : ($person?->is_online ? __('ui.chat_online') : __('ui.chat_offline')) }}</span></span>
+                <span class="min-w-0 flex-1">@if ($group)<span class="block truncate font-semibold text-dark">{{ $group->name }}</span><span class="block text-[11px] text-dark/50">{{ $group->members->count().' '.__('ui.chat_group_members_short') }}</span>@else<span class="block truncate font-semibold text-dark">{{ $displayName }}</span>@if ($displayName !== $person?->name)<span class="block truncate text-[10px] leading-tight text-dark/50">{{ $person?->name }}</span>@endif<span class="block text-[11px] text-dark/50">{{ $person?->is_online ? __('ui.chat_online') : __('ui.chat_offline') }}</span>@endif</span>
             </button>
             @if ($connection)
-                <button type="button" data-voice-call-start data-start-url="{{ route('chat.calls.start', $connection->id) }}" data-remote-name="{{ $person?->name }}" aria-label="{{ __('ui.chat_call_start') }}" title="{{ __('ui.chat_call_start') }}" class="grid size-9 shrink-0 place-items-center rounded-full bg-light text-nav">☎</button>
+                <button type="button" data-voice-call-start data-start-url="{{ route('chat.calls.start', $connection->id) }}" data-remote-name="{{ $displayName }}" data-remote-account-name="{{ $person?->name }}" aria-label="{{ __('ui.chat_call_start') }}" title="{{ __('ui.chat_call_start') }}" class="grid size-9 shrink-0 place-items-center rounded-full bg-light text-nav">☎</button>
             @endif
         </header>
 
@@ -25,11 +26,27 @@
                         @if ($group)
                             <span class="mb-3 grid size-20 place-items-center rounded-full bg-dark text-2xl font-semibold text-mint">{{ mb_strtoupper(mb_substr($group->name, 0, 1)) }}</span>
                         @else
-                            <span class="mb-3 grid size-20 shrink-0 place-items-center overflow-hidden rounded-full bg-sky text-2xl font-semibold text-on-sky">@if ($person?->profile_photo_path)<img src="{{ route('profile.photo.show', ['path' => $person->profile_photo_path]) }}" alt="" class="h-full w-full object-cover">@else{{ mb_strtoupper(mb_substr($person?->name ?? '?', 0, 1)) }}@endif</span>
+                            <span class="mb-3 grid size-20 shrink-0 place-items-center overflow-hidden rounded-full bg-sky text-2xl font-semibold text-on-sky">@if ($person?->profile_photo_path)<img src="{{ route('profile.photo.show', ['path' => $person->profile_photo_path]) }}" alt="" class="h-full w-full object-cover">@else{{ mb_strtoupper(mb_substr($displayName ?? '?', 0, 1)) }}@endif</span>
                         @endif
-                        <h3 class="text-lg font-semibold text-dark">{{ $group?->name ?? $person?->name }}</h3>
+                        <h3 class="text-lg font-semibold text-dark">{{ $group?->name ?? $displayName }}</h3>
+                        @if ($person && $displayName !== $person->name)<p class="mt-1 text-sm text-dark/55">{{ $person->name }}</p>@endif
                         <p class="mt-1 text-sm text-dark/60">{{ $group ? $group->members->count().' '.__('ui.chat_group_members_short') : __('ui.chat_text_only') }}</p>
                     </div>
+                    @if ($connection)
+                        <section class="border-b border-dark/10 px-5 py-4">
+                            <h3 class="font-semibold text-dark">{{ __('ui.chat_nickname_title') }}</h3>
+                            <p class="mt-1 text-xs leading-relaxed text-dark/60">{{ __('ui.chat_nickname_hint') }}</p>
+                            <form wire:submit="saveContactNickname" class="mt-3 space-y-2">
+                                <label for="chat-contact-nickname" class="sr-only">{{ __('ui.chat_nickname_label') }}</label>
+                                <input id="chat-contact-nickname" name="contact_nickname" wire:model="contactNickname" maxlength="50" class="field" placeholder="{{ __('ui.chat_nickname_placeholder') }}">
+                                @error('contactNickname')<p class="text-xs text-red-600">{{ $message }}</p>@enderror
+                                <div class="flex gap-2">
+                                    <button class="btn flex-1">{{ __('ui.save') }}</button>
+                                    @if ($contactNickname !== '')<button type="button" wire:click="clearContactNickname" class="btn-soft flex-1">{{ __('ui.chat_nickname_reset') }}</button>@endif
+                                </div>
+                            </form>
+                        </section>
+                    @endif
                     @if ($group)
                         <section class="border-b border-dark/10 px-5 py-4">
                             <h3 class="font-semibold text-dark">{{ $isGroupAdmin ? __('ui.chat_group_manage') : __('ui.chat_group_members') }}</h3>
@@ -43,7 +60,7 @@
                             @endif
                             <ul class="mt-3 space-y-1">
                                 @foreach ($group->members as $member)
-                                    <li wire:key="group-member-{{ $group->id }}-{{ $member->id }}" class="flex items-center justify-between gap-3 rounded-xl px-2 py-2 text-sm"><span class="min-w-0 truncate text-dark">{{ $member->name }} @if ($member->pivot->role === 'admin') <span class="text-xs text-dark/50">· {{ __('ui.chat_group_admin') }}</span> @endif</span>@if ($isGroupAdmin && ($member->id !== auth()->id() || $group->members->where('pivot.role', 'admin')->count() > 1))<button type="button" wire:click="removeGroupMember({{ $group->id }}, {{ $member->id }})" data-confirm="{{ __('ui.chat_group_remove_confirm') }}" class="shrink-0 text-xs font-medium text-red-600">{{ __('ui.chat_group_remove') }}</button>@endif</li>
+                                    <li wire:key="group-member-{{ $group->id }}-{{ $member->id }}" class="flex items-center justify-between gap-3 rounded-xl px-2 py-2 text-sm"><span class="min-w-0 text-dark"><span class="block truncate">{{ $member->display_name ?? $member->name }} @if ($member->pivot->role === 'admin') <span class="text-xs text-dark/50">· {{ __('ui.chat_group_admin') }}</span> @endif</span>@if (($member->display_name ?? $member->name) !== $member->name)<span class="block truncate text-[10px] text-dark/50">{{ $member->name }}</span>@endif</span>@if ($isGroupAdmin && ($member->id !== auth()->id() || $group->members->where('pivot.role', 'admin')->count() > 1))<button type="button" wire:click="removeGroupMember({{ $group->id }}, {{ $member->id }})" data-confirm="{{ __('ui.chat_group_remove_confirm') }}" class="shrink-0 text-xs font-medium text-red-600">{{ __('ui.chat_group_remove') }}</button>@endif</li>
                                 @endforeach
                             </ul>
                         </section>
@@ -91,7 +108,7 @@
                             <span class="grid size-8 shrink-0 place-items-center overflow-hidden rounded-full bg-sky text-[10px] font-semibold text-on-sky">@if ($chatMessage->sender?->profile_photo_path)<img src="{{ route('profile.photo.show', ['path' => $chatMessage->sender->profile_photo_path]) }}" alt="" class="h-full w-full object-cover">@else{{ mb_strtoupper(mb_substr($chatMessage->sender?->name ?? '?', 0, 1)) }}@endif</span>
                         @endif
                         <div class="min-w-0">
-                            @if ($group)<p class="mb-1 truncate text-[10px] font-medium text-dark/60 {{ $chatMessage->sender_id === auth()->id() ? 'text-right' : '' }}">{{ $chatMessage->sender?->name }}</p>@endif
+                            @if ($group)<p class="mb-1 truncate text-[10px] font-medium text-dark/60 {{ $chatMessage->sender_id === auth()->id() ? 'text-right' : '' }}">{{ $chatMessage->sender?->display_name ?? $chatMessage->sender?->name }}</p>@if ($chatMessage->sender && ($chatMessage->sender->display_name ?? $chatMessage->sender->name) !== $chatMessage->sender->name)<p class="mb-1 truncate text-[9px] leading-tight text-dark/45 {{ $chatMessage->sender_id === auth()->id() ? 'text-right' : '' }}">{{ $chatMessage->sender->name }}</p>@endif @endif
                             <div class="rounded-2xl {{ $attachments !== [] ? 'px-1 py-1' : 'px-2 py-2' }} text-sm {{ $chatMessage->sender_id === auth()->id() ? ($group ? 'rounded-tr-md' : 'rounded-br-md').' bg-main text-on-main' : ($group ? 'rounded-tl-md' : 'rounded-bl-md').' bg-light text-dark' }}">
                                 @if ($sticker = $chatMessage->sticker())
                                     <p role="img" aria-label="{{ __('ui.chat_sticker') }}" class="px-2 py-1 text-5xl leading-none">{{ $sticker }}</p>

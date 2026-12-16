@@ -33,11 +33,14 @@ function showCall(state, status) {
     if (!node || !modal) return;
     modal.hidden = false;
     const title = modal.querySelector('[data-call-title]');
+    const accountName = modal.querySelector('[data-call-account-name]');
     const label = modal.querySelector('[data-call-status]');
     const incomingActions = modal.querySelector('[data-call-incoming-actions]');
     const activeActions = modal.querySelector('[data-call-active-actions]');
     const muteButton = modal.querySelector('[data-call-mute]');
     title.textContent = state.remoteName || node.dataset.labelIncoming;
+    accountName.textContent = state.remoteAccountName || '';
+    accountName.hidden = !state.remoteAccountName || state.remoteAccountName === state.remoteName;
     label.textContent = status;
     incomingActions.hidden = state.role !== 'callee' || state.call.status !== 'ringing' || state.accepted;
     activeActions.hidden = !state.accepted && state.role !== 'caller';
@@ -64,7 +67,7 @@ async function pollIncoming() {
         const call = response?.call;
         const callId = typeof call?.id === 'string' ? call.id : typeof call?.uuid === 'string' ? call.uuid : null;
         if (call && callId && !callState) {
-            callState = { id: callId, connectionId: call.connection_id, role: 'callee', call: { status: 'ringing' }, remoteName: call.caller, accepted: false, lastSignalId: 0, pendingCandidates: [], localCandidates: [], signalChain: Promise.resolve() };
+            callState = { id: callId, connectionId: call.connection_id, role: 'callee', call: { status: 'ringing' }, remoteName: call.caller, remoteAccountName: call.caller_account_name, accepted: false, lastSignalId: 0, pendingCandidates: [], localCandidates: [], signalChain: Promise.resolve() };
             showCall(callState, node.dataset.labelIncoming);
             scheduleCallPoll(600);
         }
@@ -239,7 +242,7 @@ document.addEventListener('click', async (event) => {
         startingCall = true;
         try {
             const call = await requestJson(button.dataset.startUrl, 'POST', {});
-            callState = { id: call.id, role: 'caller', call, remoteName: button.dataset.remoteName, accepted: false, lastSignalId: 0, pendingCandidates: [], localCandidates: [], signalChain: Promise.resolve() };
+            callState = { id: call.id, role: 'caller', call, remoteName: button.dataset.remoteName, remoteAccountName: button.dataset.remoteAccountName, accepted: false, lastSignalId: 0, pendingCandidates: [], localCandidates: [], signalChain: Promise.resolve() };
             showCall(callState, node.dataset.labelCalling);
             scheduleCallPoll(500);
         } catch (_) {

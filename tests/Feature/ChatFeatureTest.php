@@ -4,6 +4,7 @@ use App\Livewire\Chat;
 use App\Models\ChatCall;
 use App\Models\ChatCallSignal;
 use App\Models\ChatConnection;
+use App\Models\ChatContactNickname;
 use App\Models\ChatGroup;
 use App\Models\ChatMessage;
 use App\Models\ChatReadPosition;
@@ -297,9 +298,11 @@ it('allows voice calls and exchanges encrypted WebRTC signals only between conne
         ->assertCreated()->assertJsonPath('status', 'ringing');
     $call = ChatCall::query()->firstOrFail();
     $this->actingAs($caller)->postJson(route('chat.calls.start', $connection->id))->assertConflict();
+    ChatContactNickname::query()->create(['owner_id' => $callee->id, 'contact_id' => $caller->id, 'nickname' => 'Panggilan pribadi']);
 
     $this->actingAs($callee)->getJson(route('chat.calls.incoming'))
-        ->assertOk()->assertJsonPath('call.id', $call->uuid)->assertJsonPath('call.caller', $caller->name);
+        ->assertOk()->assertJsonPath('call.id', $call->uuid)->assertJsonPath('call.caller', 'Panggilan pribadi')
+        ->assertJsonPath('call.caller_account_name', $caller->name);
     $this->actingAs($callee)->postJson(route('chat.calls.accept', $call->uuid))
         ->assertOk()->assertJsonPath('status', 'accepted');
 
@@ -574,6 +577,65 @@ it('opens direct chats and groups on their own authorized routes', function () {
     $this->actingAs($outsider)->get(route('chat.conversation', ['type' => 'group', 'id' => $groupUuid]))
         ->assertNotFound();
     $this->actingAs($owner)->get('/chat/group/'.$group->id)->assertNotFound();
+});
+
+it('lets a user set a private nickname for a connected contact and shows both names', function () {
+    $owner = User::factory()->create(['name' => 'Account owner']);
+    $contact = User::factory()->create(['name' => 'Account contact']);
+    $connection = ChatConnection::create([
+        'user_one_id' => min($owner->id, $contact->id),
+        'user_two_id' => max($owner->id, $contact->id),
+        'requested_by' => $owner->id,
+        'status' => 'accepted',
+    ]);
+    $directUuid = ChatConversationUuid::from('direct', $connection->id);
+
+    Livewire::actingAs($owner)->test(Chat::class, ['type' => 'direct', 'id' => $directUuid])
+        ->call('openContactInfo')
+        ->assertSee(__('ui.chat_nickname_hint'))
+        ->set('contactNickname', 'Sahabat')
+        ->call('saveContactNickname')
+        ->assertSeeInOrder(['Sahabat', 'Account contact'])
+        ->assertDispatched('app-toast');
+
+    $nickname = ChatContactNickname::query()->firstOrFail();
+    expect($nickname->owner_id)->toBe($owner->id)
+        ->and($nickname->contact_id)->toBe($contact->id)
+        ->and($nickname->nickname)->toBe('Sahabat');
+
+    Livewire::actingAs($owner)->test(Chat::class)
+        ->assertSeeInOrder(['Sahabat', 'Account contact']);
+
+    Livewire::actingAs($contact)->test(Chat::class, ['type' => 'direct', 'id' => $directUuid])
+        ->assertSee('Account owner')
+        ->assertDontSee('Sahabat');
+
+    Livewire::actingAs($owner)->test(Chat::class, ['type' => 'direct', 'id' => $directUuid])
+        ->call('openContactInfo')
+        ->call('clearContactNickname')
+        ->assertSee('Account contact')
+        ->assertDontSee('Sahabat');
+
+    expect(ChatContactNickname::query()->whereKey($nickname->id)->exists())->toBeFalse();
+});
+
+it('rejects nickname changes for a connection that is not accepted', function () {
+    $owner = User::factory()->create();
+    $contact = User::factory()->create();
+    $connection = ChatConnection::create([
+        'user_one_id' => min($owner->id, $contact->id),
+        'user_two_id' => max($owner->id, $contact->id),
+        'requested_by' => $owner->id,
+        'status' => 'pending',
+    ]);
+
+    Livewire::actingAs($owner)->test(Chat::class)
+        ->set('selectedConnection', $connection->id)
+        ->set('contactNickname', 'Private alias')
+        ->call('saveContactNickname')
+        ->assertNotFound();
+
+    expect(ChatContactNickname::query()->exists())->toBeFalse();
 });
 
 it('marks all existing conversation messages read as soon as the conversation opens', function () {

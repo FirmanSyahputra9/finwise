@@ -184,6 +184,7 @@
                 <section class="w-full max-w-sm rounded-3xl bg-white p-6 text-center shadow-2xl">
                     <div class="mx-auto grid size-20 place-items-center rounded-full bg-sky/15 text-4xl text-nav">☎</div>
                     <h2 data-call-title class="mt-4 text-lg font-semibold text-dark">{{ __('ui.chat_call_title') }}</h2>
+                    <p data-call-account-name hidden class="mt-0.5 text-xs text-dark/55"></p>
                     <p data-call-status aria-live="polite" class="mt-2 text-sm text-dark/60"></p>
                     <audio data-call-remote autoplay playsinline></audio>
                     <div data-call-incoming-actions hidden class="mt-6 flex justify-center gap-3">

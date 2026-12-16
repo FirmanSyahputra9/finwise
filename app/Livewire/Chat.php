@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Models\ChatConnection;
+use App\Models\ChatContactNickname;
 use App\Models\ChatGroup;
 use App\Models\ChatMessage;
 use App\Models\ChatReadPosition;
@@ -45,6 +46,8 @@ class Chat extends Component
     public array $selectedInviteIds = [];
 
     public string $contactSearch = '';
+
+    public string $contactNickname = '';
 
     public ?int $inviteUserId = null;
 
@@ -241,14 +244,51 @@ class Chat extends Component
     public function openContactInfo(): void
     {
         if ($this->selectedConnection) {
-            $this->authorizedConnection($this->selectedConnection);
+            $connection = $this->authorizedConnection($this->selectedConnection);
+            $contact = $connection->otherUser((int) auth()->id());
+            abort_unless($contact, 404);
+            $this->contactNickname = ChatContactNickname::query()
+                ->where('owner_id', auth()->id())
+                ->where('contact_id', $contact->id)
+                ->value('nickname') ?? '';
         } elseif ($this->selectedGroup) {
             $this->authorizedGroup($this->selectedGroup);
+            $this->contactNickname = '';
         } else {
             abort(404);
         }
 
         $this->contactInfoOpen = true;
+    }
+
+    public function saveContactNickname(): void
+    {
+        abort_unless($this->selectedConnection !== null, 404);
+        $connection = $this->authorizedConnection($this->selectedConnection);
+        $contact = $connection->otherUser((int) auth()->id());
+        abort_unless($contact, 404);
+
+        $this->contactNickname = trim($this->contactNickname);
+        $this->validate(['contactNickname' => ['nullable', 'string', 'max:50']]);
+
+        if ($this->contactNickname === '') {
+            ChatContactNickname::query()->where('owner_id', auth()->id())->where('contact_id', $contact->id)->delete();
+            $this->dispatch('app-toast', message: __('ui.chat_nickname_cleared'));
+
+            return;
+        }
+
+        ChatContactNickname::query()->updateOrCreate(
+            ['owner_id' => auth()->id(), 'contact_id' => $contact->id],
+            ['nickname' => $this->contactNickname],
+        );
+        $this->dispatch('app-toast', message: __('ui.chat_nickname_saved'));
+    }
+
+    public function clearContactNickname(): void
+    {
+        $this->contactNickname = '';
+        $this->saveContactNickname();
     }
 
     public function closeContactInfo(): void
@@ -408,9 +448,15 @@ class Chat extends Component
     public function disconnect(int $connectionId): void
     {
         $connection = $this->authorizedConnection($connectionId);
-        DB::transaction(function () use ($connection) {
+        $contactId = (int) $connection->otherUser((int) auth()->id())->id;
+        DB::transaction(function () use ($connection, $contactId) {
             ChatMessage::where('connection_id', $connection->id)->get()->each(fn (ChatMessage $message) => $message->deleteAttachmentFile());
             ChatMessage::where('connection_id', $connection->id)->delete();
+            ChatContactNickname::query()->where(function ($query) use ($contactId) {
+                $query->where('owner_id', auth()->id())->where('contact_id', $contactId);
+            })->orWhere(function ($query) use ($contactId) {
+                $query->where('owner_id', $contactId)->where('contact_id', auth()->id());
+            })->delete();
             $connection->delete();
         });
         $this->reset('selectedConnection', 'message');
@@ -714,10 +760,49 @@ class Chat extends Component
             $previousMessageDate = $messageDate;
         }
         $connectedUsers = $this->connectedUsers();
-        $connectedUsers->each(fn (User $user) => $user->setAttribute('is_online', $onlineIds->contains((int) $user->id)));
+        $contactNicknames = ChatContactNickname::query()
+            ->where('owner_id', $me)
+            ->whereIn('contact_id', $connectedUsers->modelKeys())
+            ->pluck('nickname', 'contact_id');
+        $connectedUsers->each(function (User $user) use ($onlineIds, $contactNicknames): void {
+            $user->setAttribute('is_online', $onlineIds->contains((int) $user->id));
+            $user->setAttribute('display_name', $contactNicknames->get($user->id) ?: $user->name);
+        });
+        $connections->each(function (ChatConnection $item) use ($me, $contactNicknames): void {
+            $person = $item->otherUser($me);
+            if ($person) {
+                $person->setAttribute('display_name', $contactNicknames->get($person->id) ?: $person->name);
+            }
+            $item->latestMessage?->sender?->setAttribute(
+                'display_name',
+                $item->latestMessage->sender_id === $me
+                    ? $item->latestMessage->sender->name
+                    : ($contactNicknames->get($item->latestMessage->sender_id) ?: $item->latestMessage->sender->name),
+            );
+        });
+        $groups->each(function (ChatGroup $chatGroup) use ($contactNicknames): void {
+            $chatGroup->latestMessage?->sender?->setAttribute(
+                'display_name',
+                $chatGroup->latestMessage->sender_id === auth()->id()
+                    ? $chatGroup->latestMessage->sender->name
+                    : ($contactNicknames->get($chatGroup->latestMessage->sender_id) ?: $chatGroup->latestMessage->sender->name),
+            );
+        });
+        if ($group) {
+            $group->members->each(fn (User $member) => $member->setAttribute(
+                'display_name',
+                $member->id === $me ? $member->name : ($contactNicknames->get($member->id) ?: $member->name),
+            ));
+        }
+        $messages->each(fn (ChatMessage $chatMessage) => $chatMessage->sender?->setAttribute(
+            'display_name',
+            $chatMessage->sender_id === $me
+                ? $chatMessage->sender->name
+                : ($contactNicknames->get($chatMessage->sender_id) ?: $chatMessage->sender->name),
+        ));
         $filteredConnectedUsers = trim($this->contactSearch) === ''
             ? $connectedUsers
-            : $connectedUsers->filter(fn (User $user) => mb_stripos($user->name, trim($this->contactSearch)) !== false)->values();
+            : $connectedUsers->filter(fn (User $user) => mb_stripos($user->display_name, trim($this->contactSearch)) !== false || mb_stripos($user->name, trim($this->contactSearch)) !== false)->values();
         $filteredGroups = trim($this->contactSearch) === ''
             ? $groups
             : $groups->filter(fn (ChatGroup $chatGroup) => mb_stripos($chatGroup->name, trim($this->contactSearch)) !== false)->values();
@@ -749,12 +834,12 @@ class Chat extends Component
         if ($group) {
             $mentionOptions->push(['label' => __('ui.chat_mention_all'), 'token' => '@all', 'search' => 'all']);
             $group->members->where('id', '!=', $me)->each(fn (User $member) => $mentionOptions->push([
-                'label' => $member->name,
+                'label' => $member->display_name,
                 'token' => '@'.$member->name,
-                'search' => $member->name,
+                'search' => $member->display_name.' '.$member->name,
             ]));
         } elseif ($connection && ($person = $connection->otherUser($me))) {
-            $mentionOptions->push(['label' => $person->name, 'token' => '@'.$person->name, 'search' => $person->name]);
+            $mentionOptions->push(['label' => $person->display_name, 'token' => '@'.$person->name, 'search' => $person->display_name.' '.$person->name]);
         }
 
         $view = $connection || $group ? 'livewire.chat-conversation' : 'livewire.chat';
