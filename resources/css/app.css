@@ -29,6 +29,15 @@
     --color-on-sky: #093030;
 }
 
+.quiz-hanging-list-item {
+    padding-left: var(--quiz-hanging-indent);
+    text-indent: calc(var(--quiz-hanging-indent) * -1);
+}
+.quiz-hanging-empty-line {
+    display: block;
+    min-height: 1em;
+}
+
 :root { --user-text-color: var(--color-ink); --pattern-neutral: #fff; --pattern-accent: var(--color-main); --app-shell-background: radial-gradient(ellipse at 50% 0, color-mix(in srgb, var(--color-main) 12%, #fff) 0, #e5eeea 57%, #dce7e3 100%); scrollbar-gutter: stable; overflow-x: clip; }
 html[data-theme="dark"] { --pattern-neutral: #17252a; }
 html[data-pattern="fuzzy-duck-40"] body,

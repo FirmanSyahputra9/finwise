@@ -15,7 +15,7 @@ class QuizExplanationPreview
             static fn ($letter): bool => in_array((string) $letter, $answers, true),
         ));
 
-        return self::formattedHtml((string) ($question['explanation'] ?? ''), $labels);
+        return QuizTextFormatter::render((string) ($question['explanation'] ?? ''), $labels === [] ? null : implode(', ', $labels));
     }
 
     /** @param array<string, mixed> $question
@@ -40,25 +40,6 @@ class QuizExplanationPreview
             return $index === false ? (string) $answer : QuizScoring::choiceDisplayLabel($index, $labelStyle);
         })->all();
 
-        return self::formattedHtml((string) ($question['explanation'] ?? ''), $labels);
-    }
-
-    /** @param array<int, string> $labels */
-    private static function formattedHtml(string $explanation, array $labels): HtmlString
-    {
-        $token = chr(64).'jawaban';
-        $escapedExplanation = e($explanation);
-        if ($labels === [] || ! str_contains(strtolower($explanation), $token)) {
-            return new HtmlString($escapedExplanation);
-        }
-
-        $escapedLabel = e(implode(', ', $labels));
-        $html = preg_replace_callback(
-            '/'.preg_quote($token, '/').'/i',
-            static fn (): string => '<span class="font-semibold user-text-color-control">'.$escapedLabel.'</span>',
-            $escapedExplanation,
-        );
-
-        return new HtmlString($html ?? $escapedExplanation);
+        return QuizTextFormatter::render((string) ($question['explanation'] ?? ''), $labels === [] ? null : implode(', ', $labels));
     }
 }

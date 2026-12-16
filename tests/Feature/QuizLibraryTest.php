@@ -68,6 +68,7 @@ it('previews explanation answer tokens using the current correct choice labels',
         ->set('questions.0.answers', ['B'])
         ->set('questions.0.explanation', 'Pilihan @jawaban adalah kunci.')
         ->assertSee(__('ui.quiz_explanation_preview'))
+        ->assertSee('whitespace-pre-wrap break-words text-sm leading-relaxed', false)
         ->assertSee('Pilihan ')
         ->assertSee('<span class="font-semibold user-text-color-control">B</span>', false)
         ->assertSee('adalah kunci.')
@@ -77,6 +78,7 @@ it('previews explanation answer tokens using the current correct choice labels',
         ->set('advancedCategories.0.questions.0.answers', ['2'])
         ->set('advancedCategories.0.questions.0.explanation', 'Pilihan @jawaban adalah kunci.')
         ->assertSee(__('ui.quiz_explanation_preview'))
+        ->assertSee('whitespace-pre-wrap break-words text-sm leading-relaxed', false)
         ->assertSee('Pilihan ')
         ->assertSee('<span class="font-semibold user-text-color-control">B</span>', false)
         ->assertSee('adalah kunci.')
@@ -843,7 +845,7 @@ it('preserves question line breaks when saving and displays them in a quiz', fun
     $component->call('beginQuiz')
         ->assertSet('pendingQuizId', null)
         ->assertNotSet('quizStartedAt', null)
-        ->assertSee('whitespace-pre-line break-words')
+        ->assertSee('whitespace-pre-wrap break-words')
         ->assertSee('(1) Kreativitas merupakan sumber daya yang tidak terbatas dan inklusif.')
         ->assertSee('(2) Tidak terbatas karena semakin dimanfaatkan, kreativitas tidak akan habis.');
 

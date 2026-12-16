@@ -63,10 +63,10 @@
                                 <p class="text-xs font-semibold text-dark/60">{{ $historyQuestion['category'] }} ·
                                     {{ __('ui.quiz_progress', ['current' => $historyQuestionIndex + 1, 'total' => count($historyAttempt->result_snapshot['questions'])]) }}
                                 </p>
-                                <p class="whitespace-pre-wrap text-sm font-medium">{{ $historyQuestion['prompt'] }}</p>
+                                <p class="whitespace-pre-wrap text-sm font-medium">{{ \App\Support\Quiz\QuizTextFormatter::render((string) $historyQuestion['prompt']) }}</p>
                                 <ul class="space-y-1 text-sm">
                                     @foreach ($historyQuestion['choices'] as $historyChoice)
-                                        <li class="whitespace-pre-wrap">{{ $historyChoice['label'] }}. {{ $historyChoice['text'] }}</li>
+                                        <li class="whitespace-pre-wrap">{{ $historyChoice['label'] }}. {{ \App\Support\Quiz\QuizTextFormatter::render((string) $historyChoice['text']) }}</li>
                                     @endforeach
                                 </ul>
                                 <p class="text-sm">{{ __('ui.quiz_your_answer') }}:
@@ -79,7 +79,7 @@
                                     · {{ __('ui.quiz_points_earned') }}: {{ $historyQuestion['points_earned'] }} /
                                     {{ $historyQuestion['points'] }}</p>
                                 @if ($historyQuestion['explanation'] !== '')
-                                    <p class="whitespace-pre-wrap rounded-lg bg-light/60 p-2 text-sm">{{ str_ireplace('@jawaban', implode(', ', $historyCorrectLabels), (string) $historyQuestion['explanation']) }}</p>
+                                    <p class="whitespace-pre-wrap rounded-lg bg-light/60 p-2 text-sm">{{ \App\Support\Quiz\QuizTextFormatter::render(str_ireplace('@jawaban', implode(', ', $historyCorrectLabels), (string) $historyQuestion['explanation'])) }}</p>
                                 @endif
                             </article>
                         @endforeach
@@ -199,10 +199,10 @@
                                             ·
                                             {{ __('ui.quiz_progress', ['current' => $reviewIndex + 1, 'total' => $resultTotalQuestions]) }}
                                         </p>
-                                        <p class="whitespace-pre-wrap text-sm font-medium">{{ $reviewQuestion['prompt'] }}</p>
+                                        <p class="whitespace-pre-wrap text-sm font-medium">{{ \App\Support\Quiz\QuizTextFormatter::render((string) $reviewQuestion['prompt']) }}</p>
                                         <ul class="space-y-1 text-sm">
                                             @foreach ($reviewQuestion['choices'] as $reviewChoice)
-                                                <li class="whitespace-pre-wrap">{{ $reviewChoice['label'] }}. {{ $reviewChoice['text'] }}</li>
+                                                <li class="whitespace-pre-wrap">{{ $reviewChoice['label'] }}. {{ \App\Support\Quiz\QuizTextFormatter::render((string) $reviewChoice['text']) }}</li>
                                             @endforeach
                                         </ul>
                                         <p class="text-sm">{{ __('ui.quiz_your_answer') }}:
@@ -217,7 +217,7 @@
                                             {{ $reviewQuestion['points_earned'] }} / {{ $reviewQuestion['points'] }}
                                         </p>
                                         @if ($reviewQuestion['explanation'] !== '')
-                                            <p class="whitespace-pre-wrap rounded-lg bg-light/60 p-2 text-sm">{{ str_ireplace('@jawaban', implode(', ', $reviewCorrectLabels), (string) $reviewQuestion['explanation']) }}</p>
+                                            <p class="whitespace-pre-wrap rounded-lg bg-light/60 p-2 text-sm">{{ \App\Support\Quiz\QuizTextFormatter::render(str_ireplace('@jawaban', implode(', ', $reviewCorrectLabels), (string) $reviewQuestion['explanation'])) }}</p>
                                         @endif
                                     </article>
                                 @endforeach
@@ -341,8 +341,7 @@
                     @if ($categorizedAttempt)
                         <p class="-mt-2 text-xs font-medium text-dark/60">{{ $playingQuestion['category'] }}</p>
                     @endif
-                    <h2 class="whitespace-pre-line break-words text-lg font-semibold">
-                        {{ $playingQuestion['prompt'] }}</h2>
+                    <h2 class="whitespace-pre-wrap break-words text-lg font-semibold">{{ \App\Support\Quiz\QuizTextFormatter::render((string) $playingQuestion['prompt']) }}</h2>
                     @php($correctAnswers = $categorizedAttempt ? $revealedCorrectAnswers : $playingQuestion['answers'] ?? (isset($playingQuestion['answer']) ? [$playingQuestion['answer']] : []))
                     @php($revealedLabels = $categorizedAttempt ? collect($playingQuestion['choices'])->whereIn('id', $revealedCorrectAnswers)->pluck('label')->all() : array_values(array_map('strval', $correctAnswers)))
                     @php($displayExplanation = (string) ($categorizedAttempt ? $revealedExplanation : $playingQuestion['explanation'] ?? ''))
@@ -363,7 +362,7 @@
                                             @disabled($answerChecked) class="mt-1 accent-emerald-600">
                                     @endif
                                     <span><strong>{{ $choice['label'] }}.</strong> <span
-                                            class="whitespace-pre-wrap">{{ $choice['text'] }}</span></span>
+                                            class="whitespace-pre-wrap">{{ \App\Support\Quiz\QuizTextFormatter::render((string) $choice['text']) }}</span></span>
                                     @if ($answerChecked && $isCorrectOption)
                                         <span data-answer-feedback="correct"
                                             class="ml-auto grid size-6 shrink-0 place-items-center rounded-full bg-emerald-100 text-emerald-700"
@@ -497,7 +496,7 @@
                         @if (trim($displayExplanation) !== '')
                             <div class="rounded-xl bg-blue-50 p-3 text-sm text-blue-950">
                                 <h3 class="font-semibold">{{ __('ui.quiz_explanation') }}</h3>
-                                <p class="mt-1 whitespace-pre-wrap">{{ str_ireplace('@jawaban', implode(', ', $revealedLabels), $displayExplanation) }}</p>
+                                <p class="mt-1 whitespace-pre-wrap">{{ \App\Support\Quiz\QuizTextFormatter::render(str_ireplace('@jawaban', implode(', ', $revealedLabels), $displayExplanation)) }}</p>
                             </div>
                         @endif
                     @endif
@@ -923,7 +922,7 @@
                                                     @if ($question['explanation'] !== '')
                                                         <div class="mt-3 rounded-xl border border-dark/10 bg-light/60 p-3">
                                                             <p class="text-xs font-semibold text-dark/70">{{ __('ui.quiz_explanation_preview') }}</p>
-                                                            <p class="mt-1 whitespace-pre-wrap text-sm leading-relaxed">{{ \App\Support\Quiz\QuizExplanationPreview::categorizedHtml($question, $category, $advancedSettings) }}</p>
+                                                            <p class="mt-1 whitespace-pre-wrap break-words text-sm leading-relaxed">{{ \App\Support\Quiz\QuizExplanationPreview::categorizedHtml($question, $category, $advancedSettings) }}</p>
                                                         </div>
                                                     @endif
                                                 </div>
@@ -1214,7 +1213,7 @@
                                     @if ($question['explanation'] !== '')
                                         <div class="mt-3 rounded-xl border border-dark/10 bg-light/60 p-3">
                                             <p class="text-xs font-semibold text-dark/70">{{ __('ui.quiz_explanation_preview') }}</p>
-                                            <p class="mt-1 whitespace-pre-wrap text-sm leading-relaxed">{{ \App\Support\Quiz\QuizExplanationPreview::legacyHtml($question) }}</p>
+                                            <p class="mt-1 whitespace-pre-wrap break-words text-sm leading-relaxed">{{ \App\Support\Quiz\QuizExplanationPreview::legacyHtml($question) }}</p>
                                         </div>
                                     @endif
                                 @endif
