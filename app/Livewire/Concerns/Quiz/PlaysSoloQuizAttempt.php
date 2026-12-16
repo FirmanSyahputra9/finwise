@@ -117,6 +117,7 @@ trait PlaysSoloQuizAttempt
                             'selected_answers' => [],
                             'correct_answers' => array_values(array_map('strval', $answers)),
                             'explanation' => (string) ($question['explanation'] ?? ''),
+                            'images' => $question['_images'] ?? [],
                             'is_correct' => false,
                         ];
                     }, $quiz->questions ?? []),
@@ -538,6 +539,7 @@ trait PlaysSoloQuizAttempt
                     'multiple' => count($correctAnswers) > 1,
                     'correct_answers' => $correctAnswers,
                     'explanation' => (string) ($question['explanation'] ?? ''),
+                    'images' => $question['_images'] ?? [],
                     'points' => (string) ($question['points'] ?? '1'),
                     'selected_answers' => [],
                     'answer_checked' => false,

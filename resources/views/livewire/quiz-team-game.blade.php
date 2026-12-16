@@ -22,7 +22,7 @@
                     </div>
                     <a href="{{ route('quiz.teams.for', $room->quiz_id) }}" wire:navigate class="btn w-full text-center">{{ __('ui.quiz_team_back') }}</a>
                 @else
-                    <h2 class="whitespace-pre-line break-words text-lg font-semibold">{{ $question['prompt'] }}</h2>
+                    <h2 class="whitespace-pre-wrap break-words text-lg font-semibold">{{ \App\Support\Quiz\QuizTextFormatter::render((string) $question['prompt'], null, $question['prompt_images']) }}</h2>
                     @php($isLeader = (int) $room->team->leader_id === (int) auth()->id())
 
                     @if (! $isLeader && ! $isFinalized)
@@ -32,13 +32,13 @@
                         <fieldset class="space-y-2">
                             <legend class="sr-only">{{ __('ui.quiz_team_your_choice') }}</legend>
                             @foreach ($question['choices'] as $letter => $choice)
-                                <label class="quiz-choice-card">
+                                <label wire:key="team-{{ $room->id }}-question-{{ $room->question_index }}-choice-{{ $letter }}" class="quiz-choice-card">
                                     @if ($multipleAnswers)
                                         <input name="selected_answers[]" type="checkbox" wire:model="selectedAnswers" value="{{ $letter }}" class="mt-1 accent-nav">
                                     @else
                                         <input type="radio" name="team-member-single-answer" wire:model="selectedSingleAnswer" value="{{ $letter }}" class="mt-1 accent-nav">
                                     @endif
-                                    <span><strong>{{ $letter }}.</strong> {{ $choice }}</span>
+                                    <span><strong>{{ $letter }}.</strong> {{ \App\Support\Quiz\QuizTextFormatter::render((string) $choice, null, $question['choice_images'][$letter] ?? []) }}</span>
                                 </label>
                             @endforeach
                         </fieldset>
@@ -51,13 +51,13 @@
                                 @php($choiceId = (string) $letter)
                                 @php($isCorrectOption = in_array($choiceId, $correctAnswers, true))
                                 @php($isFinalWrongOption = in_array($choiceId, $room->final_answers, true) && ! $isCorrectOption)
-                                <label class="quiz-choice-card {{ $isCorrectOption ? 'quiz-choice-correct' : '' }} {{ $isFinalWrongOption ? 'quiz-choice-incorrect' : '' }}">
+                                <label wire:key="team-{{ $room->id }}-question-{{ $room->question_index }}-result-choice-{{ $letter }}" class="quiz-choice-card {{ $isCorrectOption ? 'quiz-choice-correct' : '' }} {{ $isFinalWrongOption ? 'quiz-choice-incorrect' : '' }}">
                                     @if ($multipleAnswers)
                                         <input name="final_answers_preview[]" type="checkbox" @checked(in_array($letter, $room->final_answers, true)) class="mt-1 accent-nav">
                                     @else
                                         <input type="radio" name="team-final-answer-result" @checked(in_array($letter, $room->final_answers, true)) class="mt-1 accent-nav">
                                     @endif
-                                    <span><strong>{{ $letter }}.</strong> {{ $choice }}</span>
+                                    <span><strong>{{ $letter }}.</strong> {{ \App\Support\Quiz\QuizTextFormatter::render((string) $choice, null, $question['choice_images'][$letter] ?? []) }}</span>
                                     @if ($isCorrectOption)
                                         <span data-answer-feedback="correct" class="ml-auto grid size-6 shrink-0 place-items-center rounded-full bg-emerald-100 text-emerald-700" aria-label="{{ __('ui.quiz_correct') }}"><x-icon name="check" class="size-4" /></span>
                                     @elseif ($isFinalWrongOption)
@@ -76,13 +76,13 @@
                         <fieldset class="space-y-2 rounded-xl border border-nav/15 p-3">
                             <legend class="px-1 text-sm font-semibold">{{ __('ui.quiz_team_final_answer') }}</legend>
                             @foreach ($question['choices'] as $letter => $choice)
-                                <label class="quiz-choice-card">
+                                <label wire:key="team-{{ $room->id }}-question-{{ $room->question_index }}-leader-choice-{{ $letter }}" class="quiz-choice-card">
                                     @if ($multipleAnswers)
                                         <input name="final_answers[]" type="checkbox" wire:model="finalAnswers" value="{{ $letter }}" class="mt-1 accent-nav">
                                     @else
                                         <input type="radio" name="team-final-single-answer" wire:model="finalSingleAnswer" value="{{ $letter }}" class="mt-1 accent-nav">
                                     @endif
-                                    <span><strong>{{ $letter }}.</strong> {{ $choice }}</span>
+                                    <span><strong>{{ $letter }}.</strong> {{ \App\Support\Quiz\QuizTextFormatter::render((string) $choice, null, $question['choice_images'][$letter] ?? []) }}</span>
                                 </label>
                             @endforeach
                             @error('finalAnswers') <p class="text-sm text-red-600">{{ $message }}</p> @enderror
@@ -103,7 +103,7 @@
                         @if (trim($question['explanation']) !== '')
                             <div class="rounded-xl bg-blue-50 p-3 text-sm text-blue-950">
                                 <h3 class="font-semibold">{{ __('ui.quiz_explanation') }}</h3>
-                                <p class="mt-1 whitespace-pre-line">{{ $question['explanation'] }}</p>
+                                <p class="mt-1 whitespace-pre-wrap break-words">{{ \App\Support\Quiz\QuizTextFormatter::render((string) $question['explanation'], null, $question['explanation_images']) }}</p>
                             </div>
                         @endif
                     @endif

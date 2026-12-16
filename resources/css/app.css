@@ -37,6 +37,15 @@
     display: block;
     min-height: 1em;
 }
+.quiz-inline-image {
+    display: inline-block;
+    width: 96px;
+    height: 96px;
+    margin-inline: .25rem;
+    border-radius: .75rem;
+    object-fit: contain;
+    vertical-align: middle;
+}
 
 :root { --user-text-color: var(--color-ink); --pattern-neutral: #fff; --pattern-accent: var(--color-main); --app-shell-background: radial-gradient(ellipse at 50% 0, color-mix(in srgb, var(--color-main) 12%, #fff) 0, #e5eeea 57%, #dce7e3 100%); scrollbar-gutter: stable; overflow-x: clip; }
 html[data-theme="dark"] { --pattern-neutral: #17252a; }

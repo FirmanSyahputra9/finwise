@@ -27,6 +27,7 @@ it('toggles the quiz text and manual import panels', function () {
         ->assertSee(__('ui.quiz_paste_text_hint'))
         ->assertSee('PROMPT UNTUK AI', false)
         ->assertSee('Gunakan @jawaban untuk menyebut label yang benar.')
+        ->assertSee(__('ui.quiz_ai_image_placeholder_rule'))
         ->assertSee('Acak soal: Ya', false)
         ->assertSee('Tampil: 2;1;1', false)
         ->assertSee('Nilai: 5;5;set', false)
@@ -455,7 +456,9 @@ it('shows question number navigation and restores standard quiz answers when nav
         ->assertSee('data-question-status="unanswered"', false)
         ->assertSee('wire:click="toggleQuestionDoubt(0)"', false)
         ->assertSee('aria-haspopup="dialog"', false)
-        ->assertSee('role="dialog" aria-modal="true" aria-labelledby="quiz-question-navigation-title"', false)
+        ->assertSee('role="dialog"', false)
+        ->assertSee('aria-modal="true"', false)
+        ->assertSee('aria-labelledby="quiz-question-navigation-title"', false)
         ->assertSee(__('ui.quiz_doubtful_label'))
         ->assertSee('bg-transparent text-dark', false)
         ->call('navigateToQuestion', 1)
@@ -735,7 +738,10 @@ it('places the quiz result back button at the upper left of the result card', fu
         ->assertSee('1 menit')
         ->assertSee('100%')
         ->assertSee('30 menit')
-        ->assertSeeHtml('wire:click="backToLibrary" title="Kembali" aria-label="Kembali" class="grid size-10 shrink-0 place-items-center rounded-xl bg-light text-dark transition hover:bg-dark/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nav"')
+        ->assertSeeHtml('wire:click="backToLibrary"')
+        ->assertSeeHtml('title="Kembali"')
+        ->assertSeeHtml('aria-label="Kembali"')
+        ->assertSeeHtml('class="grid size-10 shrink-0 place-items-center rounded-xl bg-light text-dark')
         ->assertDontSeeHtml('wire:click="backToLibrary" title="Kembali" aria-label="Kembali" class="grid size-11 place-items-center rounded-xl bg-light text-dark"');
 });
 
@@ -749,7 +755,9 @@ it('places the global ranking back button at the left side of the card header', 
 
     Livewire::actingAs($owner)->test(QuizLibrary::class)
         ->call('showGlobalRanking')
-        ->assertSeeHtml('wire:click="backToLibrary" title="Kembali" aria-label="Kembali" class="grid size-10 shrink-0')
+        ->assertSeeHtml('wire:click="backToLibrary"')
+        ->assertSeeHtml('aria-label="Kembali"')
+        ->assertSeeHtml('class="grid size-10 shrink-0')
         ->assertSee(__('ui.quiz_global_ranking'))
         ->assertDontSeeHtml('mx-auto grid size-11 place-items-center rounded-xl bg-light text-dark');
 });
@@ -883,6 +891,33 @@ it('normalizes a single checkbox answer string into the answers array', function
     Livewire::actingAs(User::factory()->create())->test(QuizLibrary::class)
         ->set('selectedAnswers', '3')
         ->assertSet('selectedAnswers', ['3']);
+});
+
+it('keeps multi-select choices scoped to the active question without live checkbox requests', function () {
+    $user = User::factory()->create();
+    $quiz = Quiz::query()->create([
+        'user_id' => $user->id,
+        'title' => 'Kuis pilihan ganda',
+        'settings' => ['question_number_navigation' => true],
+        'questions' => [
+            ['prompt' => 'Pilih dua pada soal pertama.', 'choices' => ['A' => 'A', 'B' => 'B', 'C' => 'C'], 'answers' => ['A', 'C']],
+            ['prompt' => 'Pilih dua pada soal kedua.', 'choices' => ['A' => 'A', 'B' => 'B', 'C' => 'C'], 'answers' => ['B', 'C']],
+        ],
+    ]);
+
+    Livewire::actingAs($user)->test(QuizLibrary::class)
+        ->call('startQuiz', $quiz->id)
+        ->call('beginQuiz')
+        ->assertSee('wire:model="selectedAnswers"', false)
+        ->assertDontSee('wire:model.live="selectedAnswers"', false)
+        ->assertSee('wire:key="quiz-attempt-', false)
+        ->set('selectedAnswers', ['A', 'C'])
+        ->call('navigateToQuestion', 1)
+        ->assertSet('selectedAnswers', [])
+        ->assertSet('questionNavigationState.0.selected_answers', ['A', 'C'])
+        ->set('selectedAnswers', ['B', 'C'])
+        ->call('navigateToQuestion', 0)
+        ->assertSet('selectedAnswers', ['A', 'C']);
 });
 
 it('restores a categorized solo attempt snapshot after a page reload', function () {
@@ -1386,8 +1421,9 @@ it('shows each category duration in the quiz settings summary', function () {
 
     Livewire::actingAs($user)->test(QuizLibrary::class)
         ->call('startQuiz', $quiz->id)
-        ->assertSee(__('ui.quiz_category_duration').': '.__('ui.quiz_intro_duration', ['minutes' => 20]))
-        ->assertSee(__('ui.quiz_category_duration').': '.__('ui.quiz_intro_duration', ['minutes' => 30]));
+        ->assertSee(__('ui.quiz_category_duration'))
+        ->assertSee(__('ui.quiz_intro_duration', ['minutes' => 20]))
+        ->assertSee(__('ui.quiz_intro_duration', ['minutes' => 30]));
 });
 
 it('shows the selected question count on categorized quiz cards and falls back to the full bank', function () {

@@ -81,6 +81,48 @@ it('keeps completed team results when the leader leaves', function () {
         ->and(QuizTeamSession::query()->find($session->id))->not->toBeNull();
 });
 
+it('renders inline quiz images from the team question snapshot', function () {
+    $imageIds = [
+        '794ef271-e6a5-4603-a2ca-37d043547f0f',
+        'ab330e77-c2f3-43f8-aa19-b5ca03abcad3',
+        '7cc82c91-8b53-4f1d-a11a-4b23077fd0c8',
+    ];
+    $quiz = Quiz::query()->create([
+        'user_id' => User::factory()->create()->id,
+        'title' => 'Team image quiz',
+        'duration_minutes' => 30,
+        'questions' => [[
+            'prompt' => 'Look @gambar',
+            'choices' => ['A' => 'Wrong', 'B' => 'Right @gambar'],
+            'answer' => 'B',
+            'explanation' => 'Answer @gambar',
+            '_images' => [
+                'prompt' => [$imageIds[0]],
+                'choices' => ['B' => [$imageIds[1]]],
+                'explanation' => [$imageIds[2]],
+            ],
+        ]],
+    ]);
+    $leader = User::factory()->create();
+    $team = QuizTeam::query()->create([
+        'quiz_id' => $quiz->id, 'leader_id' => $leader->id, 'name' => 'Picture team',
+        'member_ids' => [$leader->id], 'members' => [['id' => $leader->id, 'name' => $leader->name]],
+        'invitee_ids' => [],
+    ]);
+    $session = quizTeamSession($quiz, $team, $leader);
+    $session->update(['final_answers' => ['B']]);
+
+    $html = Livewire::actingAs($leader)->test(QuizTeamGame::class, ['session' => $session->id])
+        ->assertSee('Look ')
+        ->assertSee('Answer ')
+        ->html();
+
+    expect(substr_count($html, 'class="quiz-inline-image"'))->toBe(3);
+    foreach ($imageIds as $imageId) {
+        expect($html)->toContain(route('quiz.image.show', ['uuid' => $imageId]));
+    }
+});
+
 it('notifies a member removed by the team leader', function () {
     $quiz = quizTeamFixture();
     $leader = User::factory()->create();
@@ -581,6 +623,7 @@ it('shows multi-select controls and a hint when a question has multiple correct 
     Livewire::actingAs($member)->test(QuizTeamGame::class, ['session' => $room->id])
         ->assertSee(__('ui.quiz_multiple_answer_hint'))
         ->assertSeeHtml('type="checkbox"')
+        ->assertSee('wire:key="team-'.$room->id.'-question-0-choice-A"', false)
         ->assertDontSeeHtml('type="radio"')
         ->set('selectedAnswers', ['A', 'B'])
         ->call('saveSelection')

@@ -3,15 +3,18 @@
 namespace App\Support\Quiz;
 
 use Illuminate\Support\HtmlString;
+use Illuminate\Support\Str;
 
 class QuizTextFormatter
 {
-    public static function render(string $text, ?string $answerLabel = null): HtmlString
+    /** @param array<int, string> $imageIds */
+    public static function render(string $text, ?string $answerLabel = null, array $imageIds = []): HtmlString
     {
         $lines = preg_split('/\r\n|\r|\n/', $text) ?: [$text];
         $blocks = [];
         $current = null;
         $hasList = false;
+        $imageIndex = 0;
 
         foreach ($lines as $line) {
             if ($line === '') {
@@ -40,7 +43,7 @@ class QuizTextFormatter
 
         self::pushBlock($blocks, $current);
         if (! $hasList) {
-            return new HtmlString(self::inline($text, $answerLabel));
+            return new HtmlString(self::inline($text, $answerLabel, $imageIds, $imageIndex));
         }
 
         $html = '';
@@ -51,7 +54,7 @@ class QuizTextFormatter
                 continue;
             }
 
-            $content = self::inline($block['text'], $answerLabel);
+            $content = self::inline($block['text'], $answerLabel, $imageIds, $imageIndex);
             if ($block['indent'] !== null) {
                 $html .= '<span class="block quiz-hanging-list-item" style="--quiz-hanging-indent:'.$block['indent'].'em">'.$content.'</span>';
             } else {
@@ -64,6 +67,8 @@ class QuizTextFormatter
 
     /** @param array<int, array{text: string, indent: string|null, blank: bool}> $blocks
      * @param  array{text: string, indent: string|null, blank: bool}|null  $block
+     *
+     * @param-out null $block
      */
     private static function pushBlock(array &$blocks, ?array &$block): void
     {
@@ -73,19 +78,29 @@ class QuizTextFormatter
         }
     }
 
-    private static function inline(string $text, ?string $answerLabel): string
+    /** @param array<int, string> $imageIds */
+    private static function inline(string $text, ?string $answerLabel, array $imageIds, int &$imageIndex): string
     {
         $escaped = e($text);
-        if ($answerLabel === null || ! str_contains(strtolower($text), chr(64).'jawaban')) {
-            return $escaped;
+        if ($answerLabel !== null && str_contains(strtolower($text), chr(64).'jawaban')) {
+            $escapedLabel = e($answerLabel);
+            $escaped = preg_replace_callback(
+                '/@jawaban/i',
+                static fn (): string => '<span class="font-semibold user-text-color-control">'.$escapedLabel.'</span>',
+                $escaped,
+            ) ?? $escaped;
         }
 
-        $escapedLabel = e($answerLabel);
+        return preg_replace_callback('/@gambar/i', static function () use (&$imageIndex, $imageIds): string {
+            $imageId = $imageIds[$imageIndex] ?? null;
+            $imageIndex++;
+            if (! is_string($imageId) || ! Str::isUuid($imageId)) {
+                return '@gambar';
+            }
 
-        return preg_replace_callback(
-            '/@jawaban/i',
-            static fn (): string => '<span class="font-semibold user-text-color-control">'.$escapedLabel.'</span>',
-            $escaped,
-        ) ?? $escaped;
+            $url = e(route('quiz.image.show', ['uuid' => $imageId]));
+
+            return '<img class="quiz-inline-image" src="'.$url.'" alt="" loading="lazy">';
+        }, $escaped) ?? $escaped;
     }
 }

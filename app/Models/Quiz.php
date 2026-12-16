@@ -44,6 +44,12 @@ class Quiz extends Model
         return $this->hasMany(QuizAttempt::class);
     }
 
+    /** @return HasMany<QuizImage, $this> */
+    public function images(): HasMany
+    {
+        return $this->hasMany(QuizImage::class);
+    }
+
     /** @return HasMany<QuizRoom, $this> */
     public function rooms(): HasMany
     {

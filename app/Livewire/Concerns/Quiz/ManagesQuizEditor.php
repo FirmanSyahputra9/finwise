@@ -4,10 +4,14 @@ namespace App\Livewire\Concerns\Quiz;
 
 use App\Models\Quiz as QuizModel;
 use App\Support\Quiz\CategorizedQuizSerializer;
+use App\Support\Quiz\QuizImageStorage;
 use App\Support\QuizTextImporter;
 use App\Support\QuizTextParser;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
+use Throwable;
 
 trait ManagesQuizEditor
 {
@@ -419,10 +423,10 @@ trait ManagesQuizEditor
         $this->advancedCategories = $converted['categories'];
     }
 
-    public function saveQuiz(): void
+    public function saveQuiz(QuizImageStorage $imageStorage): void
     {
         if ($this->advancedQuizImport) {
-            $this->saveAdvancedQuiz();
+            $this->saveAdvancedQuiz($imageStorage);
 
             return;
         }
@@ -440,6 +444,7 @@ trait ManagesQuizEditor
                 'questions.*.answers' => ['required', 'array', 'min:1'],
                 'questions.*.answers.*' => ['required', 'in:A,B,C,D,E'],
                 'questions.*.explanation' => ['nullable', 'string', 'max:2000'],
+                'questions.*._images' => ['nullable', 'array'],
             ], [
                 'title.required' => __('ui.quiz_name_required'),
                 'title.max' => __('ui.quiz_name_limit'),
@@ -490,23 +495,46 @@ trait ManagesQuizEditor
                 'choices' => $choices,
                 'answers' => $answers,
                 'explanation' => trim((string) ($question['explanation'] ?? '')),
+                '_images' => $this->questions[$index]['_images'] ?? [],
             ];
         }
 
         $userId = Auth::id();
         abort_if($userId === null, 403);
-        $quiz = $this->editingId
-            ? QuizModel::query()->whereKey($this->editingId)->where('user_id', $userId)->firstOrFail()
-            : new QuizModel;
-        $quiz->title = trim($validated['title']);
-        $quiz->description = trim((string) ($validated['description'] ?? '')) ?: null;
-        $quiz->duration_minutes = $validated['durationMinutes'];
-        $quiz->questions = $normalizedQuestions;
-        $quiz->settings = $validated['questionNumberNavigation'] ? ['question_number_navigation' => true] : null;
-        $quiz->categories = null;
-        $quiz->question_bank = null;
-        $quiz->user_id = (int) $userId;
-        $quiz->save();
+        $createdPaths = [];
+        try {
+            DB::transaction(function () use ($validated, $userId, &$normalizedQuestions, $imageStorage, &$createdPaths): void {
+                $quiz = $this->editingId
+                    ? QuizModel::query()->whereKey($this->editingId)->where('user_id', $userId)->firstOrFail()
+                    : new QuizModel;
+                $quiz->title = trim($validated['title']);
+                $quiz->description = trim((string) ($validated['description'] ?? '')) ?: null;
+                $quiz->duration_minutes = $validated['durationMinutes'];
+                $quiz->settings = $validated['questionNumberNavigation'] ? ['question_number_navigation' => true] : null;
+                $quiz->categories = null;
+                $quiz->question_bank = null;
+                $quiz->questions = [];
+                $quiz->user_id = (int) $userId;
+                $quiz->save();
+
+                foreach ($normalizedQuestions as $index => &$question) {
+                    $question['_images'] = $this->persistQuestionImages(
+                        $quiz,
+                        $question,
+                        'questions.'.$index,
+                        $imageStorage,
+                        $createdPaths,
+                    );
+                }
+                unset($question);
+
+                $quiz->questions = $normalizedQuestions;
+                $quiz->save();
+            });
+        } catch (Throwable $exception) {
+            $imageStorage->deleteFiles($createdPaths);
+            throw $exception;
+        }
 
         $this->resetEditor();
         session()->flash('status', __('ui.quiz_saved'));
@@ -514,13 +542,16 @@ trait ManagesQuizEditor
 
     public function deleteQuiz(int $id): void
     {
-        QuizModel::query()->whereKey($id)->where('user_id', Auth::id())->firstOrFail()->delete();
+        $quiz = QuizModel::query()->whereKey($id)->where('user_id', Auth::id())->firstOrFail();
+        $imagePaths = $quiz->images()->pluck('path')->all();
+        $quiz->delete();
+        app(QuizImageStorage::class)->deleteFiles($imagePaths);
         session()->flash('status', __('ui.quiz_deleted'));
     }
 
     public function resetEditor(): void
     {
-        $this->reset(['title', 'description', 'durationMinutes', 'questionNumberNavigation', 'extractedText', 'questions', 'editingId', 'openQuestionIndex', 'pastingText', 'advancedQuizImport', 'manualCategorizedQuiz', 'advancedCategories', 'advancedSettings', 'advancedWarnings']);
+        $this->reset(['title', 'description', 'durationMinutes', 'questionNumberNavigation', 'extractedText', 'questions', 'quizImageUploads', 'editingId', 'openQuestionIndex', 'pastingText', 'advancedQuizImport', 'manualCategorizedQuiz', 'advancedCategories', 'advancedSettings', 'advancedWarnings']);
         $this->resetValidation();
     }
 
@@ -544,7 +575,7 @@ trait ManagesQuizEditor
         );
     }
 
-    private function saveAdvancedQuiz(): void
+    private function saveAdvancedQuiz(QuizImageStorage $imageStorage): void
     {
         $this->advancedSettings['question_number_navigation'] ??= false;
         $this->advancedSettings['custom_category_duration'] ??= false;
@@ -582,6 +613,7 @@ trait ManagesQuizEditor
             'advancedCategories.*.questions.*.points' => ['nullable', 'numeric', 'min:0', 'decimal:0,2'],
             'advancedCategories.*.questions.*.choice_label' => ['nullable', 'in:inherit,ABC,123,abc'],
             'advancedCategories.*.questions.*.explanation' => ['nullable', 'string', 'max:15000'],
+            'advancedCategories.*.questions.*._images' => ['nullable', 'array'],
             'advancedSettings' => ['required', 'array'],
             'advancedSettings.randomize_questions' => ['required', 'boolean'],
             'advancedSettings.randomize_choices' => ['required', 'boolean'],
@@ -683,9 +715,6 @@ trait ManagesQuizEditor
 
         $userId = Auth::id();
         abort_if($userId === null, 403);
-        $quiz = $this->editingId
-            ? QuizModel::query()->whereKey($this->editingId)->where('user_id', $userId)->firstOrFail()
-            : new QuizModel;
         $flatQuestions = [];
         $categoryMetadata = [];
         foreach ($bank as $categoryIndex => $category) {
@@ -703,18 +732,146 @@ trait ManagesQuizEditor
             }
         }
 
-        $quiz->title = trim($validated['title']);
-        $quiz->description = trim((string) ($validated['description'] ?? '')) ?: null;
-        $quiz->duration_minutes = $validated['durationMinutes'];
-        $quiz->questions = $flatQuestions;
-        $validated['advancedSettings']['categorized'] = true;
-        $quiz->settings = $validated['advancedSettings'];
-        $quiz->categories = $categoryMetadata;
-        $quiz->question_bank = $bank;
-        $quiz->user_id = (int) $userId;
-        $quiz->save();
+        $createdPaths = [];
+        try {
+            DB::transaction(function () use ($validated, $userId, &$bank, &$flatQuestions, $categoryMetadata, $imageStorage, &$createdPaths): void {
+                $quiz = $this->editingId
+                    ? QuizModel::query()->whereKey($this->editingId)->where('user_id', $userId)->firstOrFail()
+                    : new QuizModel;
+                $quiz->title = trim($validated['title']);
+                $quiz->description = trim((string) ($validated['description'] ?? '')) ?: null;
+                $quiz->duration_minutes = $validated['durationMinutes'];
+                $validated['advancedSettings']['categorized'] = true;
+                $quiz->settings = $validated['advancedSettings'];
+                $quiz->categories = $categoryMetadata;
+                $quiz->questions = [];
+                $quiz->user_id = (int) $userId;
+                $quiz->save();
+
+                foreach ($bank as $categoryIndex => &$category) {
+                    foreach ($category['questions'] as $questionIndex => &$question) {
+                        $question['_images'] = $this->persistQuestionImages(
+                            $quiz,
+                            $question,
+                            'advancedCategories.'.$categoryIndex.'.questions.'.$questionIndex,
+                            $imageStorage,
+                            $createdPaths,
+                        );
+                    }
+                    unset($question);
+                }
+                unset($category);
+
+                $flatQuestions = [];
+                foreach ($bank as $categoryIndex => $category) {
+                    foreach ($category['questions'] as $question) {
+                        $flatQuestions[] = $question + ['category' => $category['name'], 'category_index' => $categoryIndex];
+                    }
+                }
+                $quiz->questions = $flatQuestions;
+                $quiz->question_bank = $bank;
+                $quiz->save();
+            });
+        } catch (Throwable $exception) {
+            $imageStorage->deleteFiles($createdPaths);
+            throw $exception;
+        }
 
         $this->resetEditor();
         session()->flash('status', __('ui.quiz_saved'));
+    }
+
+    /**
+     * @param  array<string, mixed>  $question
+     * @param  array<int, string>  $createdPaths
+     * @return array<string, mixed>
+     */
+    private function persistQuestionImages(
+        QuizModel $quiz,
+        array $question,
+        string $basePath,
+        QuizImageStorage $imageStorage,
+        array &$createdPaths,
+    ): array {
+        $existing = is_array($question['_images'] ?? null) ? $question['_images'] : [];
+        $references = [];
+        $totalTokens = 0;
+
+        foreach (['prompt', 'explanation'] as $field) {
+            $text = (string) ($question[$field] ?? '');
+            $references[$field] = $this->persistImageField(
+                $quiz,
+                $text,
+                $existing[$field] ?? [],
+                $basePath.'.'.$field,
+                $imageStorage,
+                $createdPaths,
+            );
+            $totalTokens += count($references[$field]);
+        }
+
+        foreach (($question['choices'] ?? []) as $choiceId => $text) {
+            $references['choices'][$choiceId] = $this->persistImageField(
+                $quiz,
+                (string) $text,
+                $existing['choices'][$choiceId] ?? [],
+                $basePath.'.choices.'.$choiceId,
+                $imageStorage,
+                $createdPaths,
+            );
+            $totalTokens += count($references['choices'][$choiceId]);
+        }
+
+        if ($totalTokens > 20) {
+            throw ValidationException::withMessages([$basePath.'.prompt' => __('ui.quiz_image_limit')]);
+        }
+
+        return array_filter($references, static fn (mixed $fieldReferences): bool => $fieldReferences !== []);
+    }
+
+    /**
+     * @param  array<int, string>  $existing
+     * @param  array<int, string>  $createdPaths
+     * @return array<int, string>
+     */
+    private function persistImageField(
+        QuizModel $quiz,
+        string $text,
+        mixed $existing,
+        string $propertyPath,
+        QuizImageStorage $imageStorage,
+        array &$createdPaths,
+    ): array {
+        preg_match_all('/@gambar/i', $text, $matches);
+        $tokenCount = count($matches[0]);
+        if ($tokenCount === 0) {
+            return [];
+        }
+
+        $existing = is_array($existing) ? $existing : [];
+        $references = [];
+        for ($index = 0; $index < $tokenCount; $index++) {
+            $upload = data_get($this->quizImageUploads, $propertyPath.'.'.$index);
+            if ($upload instanceof TemporaryUploadedFile) {
+                try {
+                    $references[] = $imageStorage->store($quiz, $upload, $createdPaths);
+                } catch (\InvalidArgumentException) {
+                    throw ValidationException::withMessages([$propertyPath => __('ui.quiz_image_invalid')]);
+                }
+
+                continue;
+            }
+
+            $existingId = $existing[$index] ?? null;
+            if (is_string($existingId) && $imageStorage->belongsToQuiz($existingId, (int) $quiz->id)) {
+                $references[] = $existingId;
+
+                continue;
+            }
+
+            throw ValidationException::withMessages([$propertyPath => __('ui.quiz_image_missing')]);
+        }
+
+        return $references;
     }
 }

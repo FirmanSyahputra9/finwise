@@ -242,10 +242,10 @@
                         <h3 class="text-sm font-semibold">
                             {{ __('ui.quiz_progress', ['current' => $index + 1, 'total' => count($selectedAttempt->result_snapshot['questions'])]) }}
                         </h3>
-                        <p class="whitespace-pre-wrap text-sm">{{ \App\Support\Quiz\QuizTextFormatter::render((string) $question['prompt']) }}</p>
+                        <p class="whitespace-pre-wrap text-sm">{{ \App\Support\Quiz\QuizTextFormatter::render((string) $question['prompt'], null, $question['images']['prompt'] ?? []) }}</p>
                         <ul class="space-y-1 text-sm">
                             @foreach ($resultChoices as $choice)
-                                <li class="whitespace-pre-wrap">{{ $choice['label'] }}. {{ \App\Support\Quiz\QuizTextFormatter::render((string) $choice['text']) }}</li>
+                                <li class="whitespace-pre-wrap">{{ $choice['label'] }}. {{ \App\Support\Quiz\QuizTextFormatter::render((string) $choice['text'], null, $question['images']['choices'][$choice['id']] ?? []) }}</li>
                             @endforeach
                         </ul>
                         <p class="text-xs text-dark/65">{{ __('ui.quiz_your_answer') }}:
@@ -255,7 +255,7 @@
                                 {{ implode(', ', $correctResultLabels) }}</p>
                         @endif
                         @if (filled($question['explanation'] ?? null))
-                            <p class="whitespace-pre-wrap rounded-lg bg-light/60 p-2 text-sm">{{ \App\Support\Quiz\QuizTextFormatter::render(str_ireplace('@jawaban', implode(', ', $correctResultLabels), (string) $question['explanation'])) }}</p>
+                            <p class="whitespace-pre-wrap rounded-lg bg-light/60 p-2 text-sm">{{ \App\Support\Quiz\QuizTextFormatter::render(str_ireplace('@jawaban', implode(', ', $correctResultLabels), (string) $question['explanation']), null, $question['images']['explanation'] ?? []) }}</p>
                         @endif
                     </article>
                 @endforeach

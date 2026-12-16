@@ -18,6 +18,7 @@ use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 use Livewire\Component;
+use Livewire\WithFileUploads;
 use Livewire\WithPagination;
 
 #[Layout('layouts.app')]
@@ -26,6 +27,7 @@ class Quiz extends Component
     use DisplaysQuizLibraryAndHistory;
     use ManagesQuizEditor;
     use PlaysSoloQuizAttempt;
+    use WithFileUploads;
     use WithPagination;
 
     public string $title = '';
@@ -63,6 +65,9 @@ class Quiz extends Component
 
     /** @var array<int, array<string, mixed>> */
     public array $questions = [];
+
+    /** @var array<string, mixed> */
+    public array $quizImageUploads = [];
 
     public bool $advancedQuizImport = false;
 

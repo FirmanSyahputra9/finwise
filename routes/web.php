@@ -6,6 +6,7 @@ use App\Http\Controllers\ChatCallController;
 use App\Http\Controllers\OfflineTransactionSyncController;
 use App\Http\Controllers\ProfilePhotoController;
 use App\Http\Controllers\PushSubscriptionController;
+use App\Http\Controllers\QuizImageController;
 use App\Livewire\Admin\BloomGarden as AdminBloomGarden;
 use App\Livewire\Admin\Database as AdminDatabase;
 use App\Livewire\Admin\Users as AdminUsers;
@@ -56,6 +57,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/mario', Mario::class)->name('mario');
     Route::get('/bloom', BloomGame::class)->name('bloom');
     Route::get('/quiz', Quiz::class)->name('quiz');
+    Route::get('/quiz/images/{uuid}', QuizImageController::class)->whereUuid('uuid')->name('quiz.image.show');
     Route::get('/quiz/rooms', QuizRooms::class)->name('quiz.rooms');
     Route::get('/quiz/rooms/create/{quiz}', QuizRooms::class)->whereNumber('quiz')->name('quiz.rooms.create');
     Route::get('/quiz/room/{uuid}', QuizRoomPage::class)->whereUuid('uuid')->name('quiz.room.show');

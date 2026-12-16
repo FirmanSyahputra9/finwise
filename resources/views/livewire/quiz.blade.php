@@ -63,10 +63,10 @@
                                 <p class="text-xs font-semibold text-dark/60">{{ $historyQuestion['category'] }} ·
                                     {{ __('ui.quiz_progress', ['current' => $historyQuestionIndex + 1, 'total' => count($historyAttempt->result_snapshot['questions'])]) }}
                                 </p>
-                                <p class="whitespace-pre-wrap text-sm font-medium">{{ \App\Support\Quiz\QuizTextFormatter::render((string) $historyQuestion['prompt']) }}</p>
+                                <p class="whitespace-pre-wrap text-sm font-medium">{{ \App\Support\Quiz\QuizTextFormatter::render((string) $historyQuestion['prompt'], null, $historyQuestion['images']['prompt'] ?? []) }}</p>
                                 <ul class="space-y-1 text-sm">
                                     @foreach ($historyQuestion['choices'] as $historyChoice)
-                                        <li class="whitespace-pre-wrap">{{ $historyChoice['label'] }}. {{ \App\Support\Quiz\QuizTextFormatter::render((string) $historyChoice['text']) }}</li>
+                                        <li class="whitespace-pre-wrap">{{ $historyChoice['label'] }}. {{ \App\Support\Quiz\QuizTextFormatter::render((string) $historyChoice['text'], null, $historyQuestion['images']['choices'][$historyChoice['id']] ?? []) }}</li>
                                     @endforeach
                                 </ul>
                                 <p class="text-sm">{{ __('ui.quiz_your_answer') }}:
@@ -79,7 +79,7 @@
                                     · {{ __('ui.quiz_points_earned') }}: {{ $historyQuestion['points_earned'] }} /
                                     {{ $historyQuestion['points'] }}</p>
                                 @if ($historyQuestion['explanation'] !== '')
-                                    <p class="whitespace-pre-wrap rounded-lg bg-light/60 p-2 text-sm">{{ \App\Support\Quiz\QuizTextFormatter::render(str_ireplace('@jawaban', implode(', ', $historyCorrectLabels), (string) $historyQuestion['explanation'])) }}</p>
+                                    <p class="whitespace-pre-wrap rounded-lg bg-light/60 p-2 text-sm">{{ \App\Support\Quiz\QuizTextFormatter::render(str_ireplace('@jawaban', implode(', ', $historyCorrectLabels), (string) $historyQuestion['explanation']), null, $historyQuestion['images']['explanation'] ?? []) }}</p>
                                 @endif
                             </article>
                         @endforeach
@@ -172,18 +172,14 @@
                     <div class="rounded-2xl bg-light/70 px-4 py-5 text-center">
                         <p class="text-xs font-medium text-dark/60">{{ __('ui.quiz_result_score_label') }}</p>
                         <p class="mt-1 text-4xl font-bold tabular-nums text-nav">
-                            {{ $categorizedAttempt ? number_format($scorePointsHundredths / 100, 2) : $score }} /
-                            {{ $categorizedAttempt ? number_format($maxScorePointsHundredths / 100, 2) : $resultTotalQuestions }}
+                            {{ $categorizedAttempt ? number_format($scorePointsHundredths / 100, 2) : $score }} / {{ $categorizedAttempt ? number_format($maxScorePointsHundredths / 100, 2) : $resultTotalQuestions }}
                         </p>
                     </div>
                     @if ($categorizedAttempt)
                         <section class="space-y-2 rounded-xl bg-light/50 p-3">
                             <h3 class="text-sm font-semibold">{{ __('ui.quiz_category_results') }}</h3>
                             @foreach ($categoryScores as $categoryScore)
-                                <div class="flex justify-between gap-3 text-sm"><span
-                                        class="truncate">{{ $categoryScore['category'] }}</span><span
-                                        class="shrink-0 font-semibold tabular-nums">{{ number_format($categoryScore['score'] / 100, 2) }}
-                                        / {{ number_format($categoryScore['max'] / 100, 2) }}</span></div>
+                                <div class="flex justify-between gap-3 text-sm"><span class="truncate">{{ $categoryScore['category'] }}</span><span class="shrink-0 font-semibold tabular-nums">{{ number_format($categoryScore['score'] / 100, 2) }} / {{ number_format($categoryScore['max'] / 100, 2) }}</span></div>
                             @endforeach
                         </section>
                         @if (($attemptSettings['final_correction'] ?? false) && $finalSnapshot !== [])
@@ -199,10 +195,10 @@
                                             ·
                                             {{ __('ui.quiz_progress', ['current' => $reviewIndex + 1, 'total' => $resultTotalQuestions]) }}
                                         </p>
-                                        <p class="whitespace-pre-wrap text-sm font-medium">{{ \App\Support\Quiz\QuizTextFormatter::render((string) $reviewQuestion['prompt']) }}</p>
+                                        <p class="whitespace-pre-wrap text-sm font-medium">{{ \App\Support\Quiz\QuizTextFormatter::render((string) $reviewQuestion['prompt'], null, $reviewQuestion['images']['prompt'] ?? []) }}</p>
                                         <ul class="space-y-1 text-sm">
                                             @foreach ($reviewQuestion['choices'] as $reviewChoice)
-                                                <li class="whitespace-pre-wrap">{{ $reviewChoice['label'] }}. {{ \App\Support\Quiz\QuizTextFormatter::render((string) $reviewChoice['text']) }}</li>
+                                                <li class="whitespace-pre-wrap">{{ $reviewChoice['label'] }}. {{ \App\Support\Quiz\QuizTextFormatter::render((string) $reviewChoice['text'], null, $reviewQuestion['images']['choices'][$reviewChoice['id']] ?? []) }}</li>
                                             @endforeach
                                         </ul>
                                         <p class="text-sm">{{ __('ui.quiz_your_answer') }}:
@@ -217,7 +213,7 @@
                                             {{ $reviewQuestion['points_earned'] }} / {{ $reviewQuestion['points'] }}
                                         </p>
                                         @if ($reviewQuestion['explanation'] !== '')
-                                            <p class="whitespace-pre-wrap rounded-lg bg-light/60 p-2 text-sm">{{ \App\Support\Quiz\QuizTextFormatter::render(str_ireplace('@jawaban', implode(', ', $reviewCorrectLabels), (string) $reviewQuestion['explanation'])) }}</p>
+                                            <p class="whitespace-pre-wrap rounded-lg bg-light/60 p-2 text-sm">{{ \App\Support\Quiz\QuizTextFormatter::render(str_ireplace('@jawaban', implode(', ', $reviewCorrectLabels), (string) $reviewQuestion['explanation']), null, $reviewQuestion['images']['explanation'] ?? []) }}</p>
                                         @endif
                                     </article>
                                 @endforeach
@@ -341,7 +337,8 @@
                     @if ($categorizedAttempt)
                         <p class="-mt-2 text-xs font-medium text-dark/60">{{ $playingQuestion['category'] }}</p>
                     @endif
-                    <h2 class="whitespace-pre-wrap break-words text-lg font-semibold">{{ \App\Support\Quiz\QuizTextFormatter::render((string) $playingQuestion['prompt']) }}</h2>
+                    @php($playingImages = $categorizedAttempt ? ($playingQuestion['images'] ?? []) : ($playingQuestion['_images'] ?? []))
+                    <h2 class="whitespace-pre-wrap break-words text-lg font-semibold">{{ \App\Support\Quiz\QuizTextFormatter::render((string) $playingQuestion['prompt'], null, $playingImages['prompt'] ?? []) }}</h2>
                     @php($correctAnswers = $categorizedAttempt ? $revealedCorrectAnswers : $playingQuestion['answers'] ?? (isset($playingQuestion['answer']) ? [$playingQuestion['answer']] : []))
                     @php($revealedLabels = $categorizedAttempt ? collect($playingQuestion['choices'])->whereIn('id', $revealedCorrectAnswers)->pluck('label')->all() : array_values(array_map('strval', $correctAnswers)))
                     @php($displayExplanation = (string) ($categorizedAttempt ? $revealedExplanation : $playingQuestion['explanation'] ?? ''))
@@ -350,11 +347,11 @@
                             @foreach ($playingQuestion['choices'] as $choice)
                                 @php($isCorrectOption = in_array($choice['id'], $revealedCorrectAnswers, true))
                                 @php($isSelectedOption = $playingQuestion['multiple'] ? in_array($choice['id'], $selectedAnswers, true) : $selectedAnswer === $choice['id'])
-                                <label
+                                <label wire:key="quiz-attempt-{{ $activeAttemptId }}-question-{{ $activeQuestionIndex }}-choice-{{ $choice['id'] }}"
                                     class="flex cursor-pointer items-start gap-3 rounded-xl border border-dark/10 p-3 {{ $answerChecked && $isCorrectOption ? 'quiz-choice-correct' : '' }} {{ $answerChecked && $isSelectedOption && !$isCorrectOption ? 'quiz-choice-incorrect' : '' }}">
                                     @if ($playingQuestion['multiple'])
                                         <input name="categorized_answers[]" type="checkbox"
-                                            wire:model.live="selectedAnswers" value="{{ $choice['id'] }}"
+                                            wire:model="selectedAnswers" value="{{ $choice['id'] }}"
                                             @disabled($answerChecked) class="mt-1 accent-emerald-600">
                                     @else
                                         <input name="categorized_answer" type="radio"
@@ -362,7 +359,7 @@
                                             @disabled($answerChecked) class="mt-1 accent-emerald-600">
                                     @endif
                                     <span><strong>{{ $choice['label'] }}.</strong> <span
-                                            class="whitespace-pre-wrap">{{ \App\Support\Quiz\QuizTextFormatter::render((string) $choice['text']) }}</span></span>
+                                            class="whitespace-pre-wrap">{{ \App\Support\Quiz\QuizTextFormatter::render((string) $choice['text'], null, $playingImages['choices'][$choice['id']] ?? []) }}</span></span>
                                     @if ($answerChecked && $isCorrectOption)
                                         <span data-answer-feedback="correct"
                                             class="ml-auto grid size-6 shrink-0 place-items-center rounded-full bg-emerald-100 text-emerald-700"
@@ -380,11 +377,11 @@
                             @foreach ($playingQuestion['choices'] as $letter => $choice)
                                 @php($isCorrectOption = in_array($letter, $correctAnswers, true))
                                 @php($isSelectedOption = count($correctAnswers) > 1 ? in_array($letter, $selectedAnswers, true) : $selectedAnswer === $letter)
-                                <label
+                                <label wire:key="quiz-attempt-{{ $activeAttemptId }}-question-{{ $activeQuestionIndex }}-choice-{{ $letter }}"
                                     class="flex cursor-pointer items-start gap-3 rounded-xl border border-dark/10 p-3 {{ $answerChecked && $isCorrectOption ? 'quiz-choice-correct' : '' }} {{ $answerChecked && $isSelectedOption && !$isCorrectOption ? 'quiz-choice-incorrect' : '' }}">
                                     @if (count($correctAnswers) > 1)
                                         <input name="selected_answers[]" type="checkbox"
-                                            wire:model.live="selectedAnswers" value="{{ $letter }}"
+                                            wire:model="selectedAnswers" value="{{ $letter }}"
                                             @disabled($answerChecked) class="mt-1 accent-emerald-600">
                                     @else
                                         <input name="selected_answer" type="radio" wire:model.live="selectedAnswer"
@@ -496,7 +493,7 @@
                         @if (trim($displayExplanation) !== '')
                             <div class="rounded-xl bg-blue-50 p-3 text-sm text-blue-950">
                                 <h3 class="font-semibold">{{ __('ui.quiz_explanation') }}</h3>
-                                <p class="mt-1 whitespace-pre-wrap">{{ \App\Support\Quiz\QuizTextFormatter::render(str_ireplace('@jawaban', implode(', ', $revealedLabels), $displayExplanation)) }}</p>
+                                <p class="mt-1 whitespace-pre-wrap">{{ \App\Support\Quiz\QuizTextFormatter::render(str_ireplace('@jawaban', implode(', ', $revealedLabels), $displayExplanation), null, $playingImages['explanation'] ?? []) }}</p>
                             </div>
                         @endif
                     @endif
@@ -540,10 +537,14 @@
                         </summary>
                         <textarea id="quiz-extracted-text" name="extracted_text" wire:model="extractedText" rows="8"
                             data-quiz-token-input data-quiz-token-suggestion-label="{{ __('ui.quiz_token_suggestion_label') }}"
+                            data-quiz-token-label="{{ __('ui.quiz_token_answer') }}" data-quiz-token-description="{{ __('ui.quiz_token_answer_description') }}"
+                            data-quiz-token-image="{{ __('ui.quiz_token_image') }}" data-quiz-token-image-description="{{ __('ui.quiz_token_image_description') }}"
+                            data-quiz-token-input data-quiz-token-suggestion-label="{{ __('ui.quiz_token_suggestion_label') }}"
                             data-quiz-token-label="{{ __('ui.quiz_token_answer') }}"
                             data-quiz-token-description="{{ __('ui.quiz_token_answer_description') }}"
                             class="mt-3 w-full rounded-xl border border-dark/15 bg-white p-3 text-sm"
                             aria-label="{{ __('ui.quiz_extracted_text') }}"></textarea>
+                        <div wire:ignore data-quiz-token-menu="quiz-extracted-text"></div>
                         <div wire:ignore data-quiz-token-menu="quiz-extracted-text"></div>
                         <button type="button" wire:click="parseExtractedText" wire:loading.attr="disabled"
                             wire:target="parseExtractedText"
@@ -836,12 +837,24 @@
                                                             name="categories[{{ $categoryIndex }}][questions][{{ $questionIndex }}][prompt]"
                                                             wire:model.live.debounce.500ms="advancedCategories.{{ $categoryIndex }}.questions.{{ $questionIndex }}.prompt"
                                                             rows="4" maxlength="15000"
+                                                            data-quiz-token-input data-quiz-token-suggestion-label="{{ __('ui.quiz_token_suggestion_label') }}"
+                                                            data-quiz-token-label="{{ __('ui.quiz_token_answer') }}" data-quiz-token-description="{{ __('ui.quiz_token_answer_description') }}"
+                                                            data-quiz-token-image="{{ __('ui.quiz_token_image') }}" data-quiz-token-image-description="{{ __('ui.quiz_token_image_description') }}"
                                                             class="mt-1 w-full whitespace-pre-wrap rounded-xl border border-dark/15 bg-white p-3"></textarea>
                                                         @error("advancedCategories.$categoryIndex.questions.$questionIndex.prompt")
                                                             <span
                                                                 class="mt-1 block text-red-600">{{ $message }}</span>
                                                         @enderror
                                                     </label>
+                                                    <div wire:ignore data-quiz-token-menu="quiz-category-{{ $categoryIndex }}-question-{{ $questionIndex }}-prompt"></div>
+                                                    <div wire:ignore wire:key="quiz-image-category-{{ $categoryIndex }}-question-{{ $questionIndex }}-prompt-{{ md5(json_encode($question['_images']['prompt'] ?? [], JSON_THROW_ON_ERROR)) }}"
+                                                        data-quiz-image-slots="quiz-category-{{ $categoryIndex }}-question-{{ $questionIndex }}-prompt"
+                                                        data-quiz-image-property="quizImageUploads.advancedCategories.{{ $categoryIndex }}.questions.{{ $questionIndex }}.prompt"
+                                                        data-quiz-image-refs="{{ base64_encode(json_encode($question['_images']['prompt'] ?? [], JSON_THROW_ON_ERROR)) }}"
+                                                        data-quiz-image-url-template="{{ route('quiz.image.show', ['uuid' => '__IMAGE__']) }}"
+                                                        data-quiz-image-label="{{ __('ui.quiz_image_slot', ['number' => '__NUMBER__']) }}"
+                                                        data-quiz-image-pick="{{ __('ui.quiz_image_pick') }}" data-quiz-image-converting="{{ __('ui.quiz_image_uploading') }}"
+                                                        data-quiz-image-error="{{ __('ui.quiz_image_convert_error') }}"></div>
                                                     @foreach ($question['choices'] as $choiceId => $choice)
                                                         <div class="mt-3 flex items-end gap-2">
                                                             <label
@@ -850,8 +863,20 @@
                                                                     name="categories[{{ $categoryIndex }}][questions][{{ $questionIndex }}][choices][{{ $choiceId }}]"
                                                                     wire:model.live.debounce.500ms="advancedCategories.{{ $categoryIndex }}.questions.{{ $questionIndex }}.choices.{{ $choiceId }}"
                                                                     rows="2" maxlength="15000"
+                                                                    data-quiz-token-input data-quiz-token-suggestion-label="{{ __('ui.quiz_token_suggestion_label') }}"
+                                                                    data-quiz-token-label="{{ __('ui.quiz_token_answer') }}" data-quiz-token-description="{{ __('ui.quiz_token_answer_description') }}"
+                                                                    data-quiz-token-image="{{ __('ui.quiz_token_image') }}" data-quiz-token-image-description="{{ __('ui.quiz_token_image_description') }}"
                                                                     class="mt-1 w-full whitespace-pre-wrap rounded-xl border border-dark/15 bg-white p-3"></textarea>
                                                             </label>
+                                                            <div wire:ignore data-quiz-token-menu="quiz-category-{{ $categoryIndex }}-question-{{ $questionIndex }}-choice-{{ $choiceId }}"></div>
+                                                            <div wire:ignore wire:key="quiz-image-category-{{ $categoryIndex }}-question-{{ $questionIndex }}-choice-{{ $choiceId }}-{{ md5(json_encode($question['_images']['choices'][$choiceId] ?? [], JSON_THROW_ON_ERROR)) }}"
+                                                                data-quiz-image-slots="quiz-category-{{ $categoryIndex }}-question-{{ $questionIndex }}-choice-{{ $choiceId }}"
+                                                                data-quiz-image-property="quizImageUploads.advancedCategories.{{ $categoryIndex }}.questions.{{ $questionIndex }}.choices.{{ $choiceId }}"
+                                                                data-quiz-image-refs="{{ base64_encode(json_encode($question['_images']['choices'][$choiceId] ?? [], JSON_THROW_ON_ERROR)) }}"
+                                                                data-quiz-image-url-template="{{ route('quiz.image.show', ['uuid' => '__IMAGE__']) }}"
+                                                                data-quiz-image-label="{{ __('ui.quiz_image_slot', ['number' => '__NUMBER__']) }}"
+                                                                data-quiz-image-pick="{{ __('ui.quiz_image_pick') }}" data-quiz-image-converting="{{ __('ui.quiz_image_uploading') }}"
+                                                                data-quiz-image-error="{{ __('ui.quiz_image_convert_error') }}"></div>
                                                             @if (count($question['choices']) > 1)
                                                                 <button type="button"
                                                                     wire:click="removeAdvancedChoice({{ $categoryIndex }}, {{ $questionIndex }}, '{{ $choiceId }}')"
@@ -912,9 +937,18 @@
                                                             data-quiz-token-input data-quiz-token-suggestion-label="{{ __('ui.quiz_token_suggestion_label') }}"
                                                             data-quiz-token-label="{{ __('ui.quiz_token_answer') }}"
                                                             data-quiz-token-description="{{ __('ui.quiz_token_answer_description') }}"
+                                                            data-quiz-token-image="{{ __('ui.quiz_token_image') }}" data-quiz-token-image-description="{{ __('ui.quiz_token_image_description') }}"
                                                             class="mt-1 w-full whitespace-pre-wrap rounded-xl border border-dark/15 bg-white p-3"></textarea>
                                                     </label>
                                                     <div wire:ignore data-quiz-token-menu="quiz-category-{{ $categoryIndex }}-question-{{ $questionIndex }}-explanation"></div>
+                                                    <div wire:ignore wire:key="quiz-image-category-{{ $categoryIndex }}-question-{{ $questionIndex }}-explanation-{{ md5(json_encode($question['_images']['explanation'] ?? [], JSON_THROW_ON_ERROR)) }}"
+                                                        data-quiz-image-slots="quiz-category-{{ $categoryIndex }}-question-{{ $questionIndex }}-explanation"
+                                                        data-quiz-image-property="quizImageUploads.advancedCategories.{{ $categoryIndex }}.questions.{{ $questionIndex }}.explanation"
+                                                        data-quiz-image-refs="{{ base64_encode(json_encode($question['_images']['explanation'] ?? [], JSON_THROW_ON_ERROR)) }}"
+                                                        data-quiz-image-url-template="{{ route('quiz.image.show', ['uuid' => '__IMAGE__']) }}"
+                                                        data-quiz-image-label="{{ __('ui.quiz_image_slot', ['number' => '__NUMBER__']) }}"
+                                                        data-quiz-image-pick="{{ __('ui.quiz_image_pick') }}" data-quiz-image-converting="{{ __('ui.quiz_image_uploading') }}"
+                                                        data-quiz-image-error="{{ __('ui.quiz_image_convert_error') }}"></div>
                                                     <p class="mt-2 text-xs text-dark/60">
                                                         {{ __('ui.quiz_correct_answer') }}:
                                                         {{ implode(', ', $question['answers']) }} ·
@@ -989,9 +1023,12 @@
                                     aria-live="polite"><x-icon name="copy" class="size-4" /><span
                                         x-text="copied ? copiedLabel : copyLabel">{{ __('ui.quiz_copy_ai_template') }}</span></button>
                             </div>
-                            <pre x-ref="template" class="max-h-24 overflow-auto whitespace-pre-wrap rounded-xl bg-light/70 p-3 text-xs text-dark">{{ __('ui.quiz_paste_text_example') }}</pre>
+                            <pre x-ref="template" class="max-h-24 overflow-auto whitespace-pre-wrap rounded-xl bg-light/70 p-3 text-xs text-dark">{{ __('ui.quiz_paste_text_example')."\n\n".__('ui.quiz_ai_image_placeholder_rule') }}</pre>
                         </div>
                         <textarea id="quiz-pasted-text" name="extracted_text" wire:model="extractedText" rows="14" maxlength="150000"
+                            data-quiz-token-input data-quiz-token-suggestion-label="{{ __('ui.quiz_token_suggestion_label') }}"
+                            data-quiz-token-label="{{ __('ui.quiz_token_answer') }}" data-quiz-token-description="{{ __('ui.quiz_token_answer_description') }}"
+                            data-quiz-token-image="{{ __('ui.quiz_token_image') }}" data-quiz-token-image-description="{{ __('ui.quiz_token_image_description') }}"
                             placeholder="{{ __('ui.quiz_paste_text_placeholder') }}"
                             data-quiz-token-input data-quiz-token-suggestion-label="{{ __('ui.quiz_token_suggestion_label') }}"
                             data-quiz-token-label="{{ __('ui.quiz_token_answer') }}"
@@ -1142,7 +1179,20 @@
                                     <textarea id="quiz-question-{{ $questionIndex }}-prompt" name="questions[{{ $questionIndex }}][prompt]"
                                         wire:model="questions.{{ $questionIndex }}.prompt" data-quiz-copy-live-prompt rows="3" maxlength="3000"
                                         placeholder="{{ __('ui.quiz_question_placeholder') }}"
+                                        data-quiz-token-input data-quiz-token-suggestion-label="{{ __('ui.quiz_token_suggestion_label') }}"
+                                        data-quiz-token-label="{{ __('ui.quiz_token_answer') }}" data-quiz-token-description="{{ __('ui.quiz_token_answer_description') }}"
+                                        data-quiz-token-image="{{ __('ui.quiz_token_image') }}" data-quiz-token-image-description="{{ __('ui.quiz_token_image_description') }}"
                                         class="w-full rounded-xl border border-dark/15 bg-white p-3 text-sm"></textarea>
+                        <div wire:ignore data-quiz-token-menu="quiz-pasted-text"></div>
+                                    <div wire:ignore data-quiz-token-menu="quiz-question-{{ $questionIndex }}-prompt"></div>
+                                    <div wire:ignore wire:key="quiz-image-question-{{ $questionIndex }}-prompt-{{ md5(json_encode($question['_images']['prompt'] ?? [], JSON_THROW_ON_ERROR)) }}"
+                                        data-quiz-image-slots="quiz-question-{{ $questionIndex }}-prompt"
+                                        data-quiz-image-property="quizImageUploads.questions.{{ $questionIndex }}.prompt"
+                                        data-quiz-image-refs="{{ base64_encode(json_encode($question['_images']['prompt'] ?? [], JSON_THROW_ON_ERROR)) }}"
+                                        data-quiz-image-url-template="{{ route('quiz.image.show', ['uuid' => '__IMAGE__']) }}"
+                                        data-quiz-image-label="{{ __('ui.quiz_image_slot', ['number' => '__NUMBER__']) }}"
+                                        data-quiz-image-pick="{{ __('ui.quiz_image_pick') }}" data-quiz-image-converting="{{ __('ui.quiz_image_uploading') }}"
+                                        data-quiz-image-error="{{ __('ui.quiz_image_convert_error') }}"></div>
                                     @error("questions.$questionIndex.prompt")
                                         <p class="text-xs text-red-600">{{ $message }}</p>
                                     @enderror
@@ -1155,11 +1205,23 @@
                                                     name="questions[{{ $questionIndex }}][choices][{{ $letter }}]"
                                                     wire:model="questions.{{ $questionIndex }}.choices.{{ $letter }}"
                                                     data-quiz-copy-live-choice="{{ $letter }}" maxlength="500"
+                                                    data-quiz-token-input data-quiz-token-suggestion-label="{{ __('ui.quiz_token_suggestion_label') }}"
+                                                    data-quiz-token-label="{{ __('ui.quiz_token_answer') }}" data-quiz-token-description="{{ __('ui.quiz_token_answer_description') }}"
+                                                    data-quiz-token-image="{{ __('ui.quiz_token_image') }}" data-quiz-token-image-description="{{ __('ui.quiz_token_image_description') }}"
                                                     class="mt-1 w-full rounded-xl border border-dark/15 bg-white px-3 py-2 text-sm text-dark">
                                                 @error("questions.$questionIndex.choices.$letter")
                                                     <span class="mt-1 block text-red-600">{{ $message }}</span>
                                                 @enderror
                                             </label>
+                                            <div wire:ignore data-quiz-token-menu="quiz-question-{{ $questionIndex }}-choice-{{ $letter }}"></div>
+                                            <div wire:ignore wire:key="quiz-image-question-{{ $questionIndex }}-choice-{{ $letter }}-{{ md5(json_encode($question['_images']['choices'][$letter] ?? [], JSON_THROW_ON_ERROR)) }}"
+                                                data-quiz-image-slots="quiz-question-{{ $questionIndex }}-choice-{{ $letter }}"
+                                                data-quiz-image-property="quizImageUploads.questions.{{ $questionIndex }}.choices.{{ $letter }}"
+                                                data-quiz-image-refs="{{ base64_encode(json_encode($question['_images']['choices'][$letter] ?? [], JSON_THROW_ON_ERROR)) }}"
+                                                data-quiz-image-url-template="{{ route('quiz.image.show', ['uuid' => '__IMAGE__']) }}"
+                                                data-quiz-image-label="{{ __('ui.quiz_image_slot', ['number' => '__NUMBER__']) }}"
+                                                data-quiz-image-pick="{{ __('ui.quiz_image_pick') }}" data-quiz-image-converting="{{ __('ui.quiz_image_uploading') }}"
+                                                data-quiz-image-error="{{ __('ui.quiz_image_convert_error') }}"></div>
                                             @if (count($question['choices']) > 1)
                                                 <button type="button"
                                                     wire:click="removeChoice({{ $questionIndex }}, '{{ $letter }}')"
@@ -1204,12 +1266,21 @@
                                             data-quiz-token-input data-quiz-token-suggestion-label="{{ __('ui.quiz_token_suggestion_label') }}"
                                             data-quiz-token-label="{{ __('ui.quiz_token_answer') }}"
                                             data-quiz-token-description="{{ __('ui.quiz_token_answer_description') }}"
+                                            data-quiz-token-image="{{ __('ui.quiz_token_image') }}" data-quiz-token-image-description="{{ __('ui.quiz_token_image_description') }}"
                                             class="mt-1 w-full rounded-xl border border-dark/15 bg-white p-3 text-sm"></textarea>
                                         @error("questions.$questionIndex.explanation")
                                             <span class="mt-1 block text-red-600">{{ $message }}</span>
                                         @enderror
                                     </label>
                                     <div wire:ignore data-quiz-token-menu="quiz-question-{{ $questionIndex }}-explanation"></div>
+                                    <div wire:ignore wire:key="quiz-image-question-{{ $questionIndex }}-explanation-{{ md5(json_encode($question['_images']['explanation'] ?? [], JSON_THROW_ON_ERROR)) }}"
+                                        data-quiz-image-slots="quiz-question-{{ $questionIndex }}-explanation"
+                                        data-quiz-image-property="quizImageUploads.questions.{{ $questionIndex }}.explanation"
+                                        data-quiz-image-refs="{{ base64_encode(json_encode($question['_images']['explanation'] ?? [], JSON_THROW_ON_ERROR)) }}"
+                                        data-quiz-image-url-template="{{ route('quiz.image.show', ['uuid' => '__IMAGE__']) }}"
+                                        data-quiz-image-label="{{ __('ui.quiz_image_slot', ['number' => '__NUMBER__']) }}"
+                                        data-quiz-image-pick="{{ __('ui.quiz_image_pick') }}" data-quiz-image-converting="{{ __('ui.quiz_image_uploading') }}"
+                                        data-quiz-image-error="{{ __('ui.quiz_image_convert_error') }}"></div>
                                     @if ($question['explanation'] !== '')
                                         <div class="mt-3 rounded-xl border border-dark/10 bg-light/60 p-3">
                                             <p class="text-xs font-semibold text-dark/70">{{ __('ui.quiz_explanation_preview') }}</p>

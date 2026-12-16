@@ -15,7 +15,11 @@ class QuizExplanationPreview
             static fn ($letter): bool => in_array((string) $letter, $answers, true),
         ));
 
-        return QuizTextFormatter::render((string) ($question['explanation'] ?? ''), $labels === [] ? null : implode(', ', $labels));
+        return QuizTextFormatter::render(
+            (string) ($question['explanation'] ?? ''),
+            $labels === [] ? null : implode(', ', $labels),
+            $question['_images']['explanation'] ?? [],
+        );
     }
 
     /** @param array<string, mixed> $question
@@ -34,12 +38,18 @@ class QuizExplanationPreview
         }
 
         $choiceIds = array_map('strval', array_keys($question['choices'] ?? []));
-        $labels = collect($question['answers'] ?? [])->map(function ($answer) use ($choiceIds, $labelStyle): string {
-            $index = array_search((string) $answer, $choiceIds, true);
+        $answers = $question['answers'] ?? [];
+        $answerIds = is_array($answers) ? array_map(static fn (mixed $answer): string => (string) $answer, $answers) : [];
+        $labels = [];
+        foreach ($answerIds as $answer) {
+            $index = array_search($answer, $choiceIds, true);
+            $labels[] = $index === false ? $answer : QuizScoring::choiceDisplayLabel($index, $labelStyle);
+        }
 
-            return $index === false ? (string) $answer : QuizScoring::choiceDisplayLabel($index, $labelStyle);
-        })->all();
-
-        return QuizTextFormatter::render((string) ($question['explanation'] ?? ''), $labels === [] ? null : implode(', ', $labels));
+        return QuizTextFormatter::render(
+            (string) ($question['explanation'] ?? ''),
+            $labels === [] ? null : implode(', ', $labels),
+            $question['_images']['explanation'] ?? [],
+        );
     }
 }

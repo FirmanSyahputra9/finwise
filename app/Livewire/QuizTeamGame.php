@@ -177,6 +177,8 @@ class QuizTeamGame extends Component
         }
 
         QuizTeamSession::query()->whereKey($room->id)->where('status', 'active')->update(['status' => 'completed', 'finished_at' => now()]);
+
+        return null;
     }
 
     public function backToTeams(): mixed
@@ -266,10 +268,18 @@ class QuizTeamGame extends Component
         $questionAnswers = $rawQuestion['answers'] ?? (isset($rawQuestion['answer']) ? [$rawQuestion['answer']] : []);
         $multipleAnswers = count($questionAnswers) > 1;
         $correctAnswers = $isFinalized ? $questionAnswers : [];
+        $imageReferences = data_get($rawQuestion, '_images', []);
+        $imageReferences = is_array($imageReferences) ? $imageReferences : [];
+        $promptImages = is_array($imageReferences['prompt'] ?? null) ? $imageReferences['prompt'] : [];
+        $choiceImages = is_array($imageReferences['choices'] ?? null) ? $imageReferences['choices'] : [];
+        $explanationImages = is_array($imageReferences['explanation'] ?? null) ? $imageReferences['explanation'] : [];
         $question = [
             'prompt' => $rawQuestion['prompt'],
+            'prompt_images' => $promptImages,
             'choices' => $rawQuestion['choices'],
+            'choice_images' => $choiceImages,
             'explanation' => $isFinalized ? ($rawQuestion['explanation'] ?? '') : '',
+            'explanation_images' => $explanationImages,
         ];
         $selectedFinalAnswers = $room->final_answers ?? [];
         $selectedFinalAnswersSorted = $selectedFinalAnswers;
@@ -278,7 +288,7 @@ class QuizTeamGame extends Component
         sort($correctAnswersSorted);
         $finalAnswerCorrect = $isFinalized && $selectedFinalAnswersSorted === $correctAnswersSorted;
         $memberAnswers = collect($room->answer_selections ?? []);
-        $memberSelections = $memberAnswers->mapWithKeys(fn (array $answers, string $userId): array => [
+        $memberSelections = $memberAnswers->mapWithKeys(fn (array $answers, int $userId): array => [
             (int) $userId => collect($question['choices'])->only($answers)
                 ->map(fn (string $choice, string $letter): string => $letter.'. '.$choice)
                 ->values()->join(', '),
