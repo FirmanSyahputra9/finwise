@@ -22,8 +22,11 @@ it('toggles the quiz text and manual import panels', function () {
         ->assertSet('activeImportPanel', '')
         ->call('startTextImport')
         ->assertSee('text-sm text-dark user-text-color-control', false)
+        ->assertSee('data-quiz-token-menu="quiz-pasted-text"', false)
+        ->assertSee('data-quiz-token-input', false)
         ->assertSee(__('ui.quiz_paste_text_hint'))
         ->assertSee('PROMPT UNTUK AI', false)
+        ->assertSee('Gunakan @jawaban untuk menyebut label yang benar.')
         ->assertSee('Acak soal: Ya', false)
         ->assertSee('Tampil: 2;1;1', false)
         ->assertSee('Nilai: 5;5;set', false)
@@ -40,6 +43,126 @@ it('toggles the quiz text and manual import panels', function () {
         ->assertSee('overflow-auto whitespace-pre-wrap', false)
         ->assertSee(__('ui.quiz_paste_text_placeholder'))
         ->assertDontSee('Isi judul, deskripsi, dan waktu kuis di atas.');
+});
+
+it('offers explanation token suggestions in both manual quiz editors', function () {
+    $user = User::factory()->create();
+
+    Livewire::actingAs($user)
+        ->test(QuizLibrary::class)
+        ->call('newQuiz')
+        ->assertSee('data-quiz-token-input', false)
+        ->assertSee('wire:ignore data-quiz-token-menu="quiz-question-0-explanation"', false)
+        ->assertSee(__('ui.quiz_token_answer'))
+        ->call('newCategorizedQuiz')
+        ->assertSee('data-quiz-token-input', false)
+        ->assertSee('wire:ignore data-quiz-token-menu="quiz-category-0-question-0-explanation"', false)
+        ->assertSee(__('ui.quiz_token_suggestion_label'));
+});
+
+it('previews explanation answer tokens using the current correct choice labels', function () {
+    $user = User::factory()->create();
+
+    $component = Livewire::actingAs($user)->test(QuizLibrary::class)
+        ->call('newQuiz')
+        ->set('questions.0.answers', ['B'])
+        ->set('questions.0.explanation', 'Pilihan @jawaban adalah kunci.')
+        ->assertSee(__('ui.quiz_explanation_preview'))
+        ->assertSee('Pilihan ')
+        ->assertSee('<span class="font-semibold user-text-color-control">B</span>', false)
+        ->assertSee('adalah kunci.')
+        ->assertDontSee('Pilihan @jawaban adalah kunci.');
+
+    $component->call('newCategorizedQuiz')
+        ->set('advancedCategories.0.questions.0.answers', ['2'])
+        ->set('advancedCategories.0.questions.0.explanation', 'Pilihan @jawaban adalah kunci.')
+        ->assertSee(__('ui.quiz_explanation_preview'))
+        ->assertSee('Pilihan ')
+        ->assertSee('<span class="font-semibold user-text-color-control">B</span>', false)
+        ->assertSee('adalah kunci.')
+        ->assertDontSee('Pilihan @jawaban adalah kunci.');
+
+    $component->set('advancedCategories.0.questions.0.answers', [])
+        ->assertSee('Pilihan @jawaban adalah kunci.')
+        ->assertDontSee('<span class="font-semibold user-text-color-control">@jawaban</span>', false);
+});
+
+it('preserves question line breaks and styles correct and wrong answers in review and history', function () {
+    $user = User::factory()->create();
+    $quiz = Quiz::query()->create([
+        'user_id' => $user->id,
+        'title' => 'Kuis multiline',
+        'settings' => [
+            'categorized' => true,
+            'final_correction' => true,
+            'immediate_correction' => true,
+            'randomize_questions' => false,
+            'randomize_choices' => false,
+            'choice_label' => 'ABC',
+            'same_choice_label' => true,
+        ],
+        'questions' => [],
+        'categories' => [['name' => 'Umum', 'show_count' => null]],
+        'question_bank' => [[
+            'name' => 'Umum',
+            'show_count' => null,
+            'duration_minutes' => 30,
+            'choice_label' => 'inherit',
+            'points_mode' => 'fixed',
+            'points_value' => '1',
+            'questions' => [[
+                'number' => 1,
+                'prompt' => "Banyak orang menulis prompt singkat.\nUnsur apa yang sebaiknya ada?",
+                'choices' => ['1' => "Konteks awal\nKonteks lanjutan", '2' => 'Pilihan lain'],
+                'answers' => ['1'],
+                'points' => '1',
+                'choice_label' => 'inherit',
+                'explanation' => "Pilihan @jawaban memuat unsur yang benar.\nPembahasan baris kedua.",
+            ], [
+                'number' => 2,
+                'prompt' => 'Pertanyaan kedua?',
+                'choices' => ['1' => 'Opsi salah', '2' => 'Opsi benar'],
+                'answers' => ['2'],
+                'points' => '1',
+                'choice_label' => 'inherit',
+                'explanation' => 'Pembahasan soal kedua.',
+            ]],
+        ]],
+    ]);
+
+    $component = Livewire::actingAs($user)->test(QuizLibrary::class)
+        ->call('startQuiz', $quiz->id)
+        ->call('beginQuiz')
+        ->set('selectedAnswer', '1')
+        ->call('submitAnswer');
+
+    $immediateHtml = $component->html();
+    expect(str_contains($immediateHtml, "Pilihan A memuat unsur yang benar.\nPembahasan baris kedua."))->toBeTrue()
+        ->and(str_contains($immediateHtml, '@jawaban'))->toBeFalse();
+
+    $component
+        ->call('nextQuestion')
+        ->set('selectedAnswer', '1')
+        ->call('submitAnswer')
+        ->call('nextQuestion');
+
+    $html = $component->html();
+    expect(preg_match('/<p class="whitespace-pre-wrap text-sm font-medium">Banyak orang menulis prompt singkat\.\nUnsur apa yang sebaiknya ada\?<\/p>/', $html))->toBe(1)
+        ->and(preg_match('/<li class="whitespace-pre-wrap">A\. Konteks awal\nKonteks lanjutan<\/li>/', $html))->toBe(1)
+        ->and(preg_match('/<p class="whitespace-pre-wrap rounded-lg bg-light\/60 p-2 text-sm">Pilihan A memuat unsur yang benar\.\nPembahasan baris kedua\.<\/p>/', $html))->toBe(1)
+        ->and(str_contains($html, 'class="text-sm font-semibold user-text-color-control"'))->toBeTrue()
+        ->and(str_contains($html, 'class="text-sm font-semibold text-red-700"'))->toBeTrue()
+        ->and(str_contains($html, '@jawaban'))->toBeFalse();
+
+    $attemptId = QuizAttempt::query()->where('quiz_id', $quiz->id)->where('user_id', $user->id)->firstOrFail()->id;
+    $historyHtml = $component->call('showQuizHistory', $quiz->id)
+        ->call('showAttemptHistory', $attemptId)
+        ->html();
+
+    expect(str_contains($historyHtml, 'class="text-sm font-semibold user-text-color-control"'))->toBeTrue()
+        ->and(str_contains($historyHtml, 'class="text-sm font-semibold text-red-700"'))->toBeTrue()
+        ->and(str_contains($historyHtml, 'Pilihan A memuat unsur yang benar.'))->toBeTrue()
+        ->and(str_contains($historyHtml, '@jawaban'))->toBeFalse();
 });
 
 it('shows the launch loader for the quiz page while keeping launch selection in More', function () {

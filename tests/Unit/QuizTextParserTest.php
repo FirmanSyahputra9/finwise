@@ -70,6 +70,52 @@ QUIZ;
         ->and($quiz['categories'][2]['questions'][0]['explanation'])->toBe('Hasil.');
 });
 
+it('parses multiline description, context, question, choice, and explanation at their field boundaries', function () {
+    $text = <<<'QUIZ'
+Nama kuis: Kuis multiline
+Deskripsi kuis: Deskripsi baris pertama.
+Deskripsi baris kedua.
+Waktu pengerjaan (menit): 15
+Kategori: Satu
+1. Bacaan baris pertama.
+Bacaan baris kedua.
+Pertanyaan: Pertanyaan baris pertama?
+Pertanyaan baris kedua?
+Nilai: 2
+Label pilihan soal: 123
+Pilihan 1. Pilihan satu baris pertama
+Pilihan satu baris kedua
+Pilihan 2. Pilihan dua
+Jawaban: 1
+Pembahasan: Pembahasan baris pertama.
+Pembahasan baris kedua.
+
+Teks setelah pembahasan tidak termasuk soal.
+
+2. Konteks kedua.
+Pertanyaan: Pertanyaan kedua?
+Pilihan 1. Benar
+Pilihan 2. Salah
+Jawaban: 1
+Kategori: Dua
+1. Konteks kategori kedua.
+Pertanyaan: Soal kategori kedua?
+Pilihan 1. Ya
+Pilihan 2. Tidak
+Jawaban: 1
+QUIZ;
+
+    $quiz = (new QuizTextParser)->parseCategorized($text);
+
+    expect($quiz['description'])->toBe("Deskripsi baris pertama.\nDeskripsi baris kedua.")
+        ->and($quiz['duration_minutes'])->toBe(15)
+        ->and($quiz['categories'][0]['questions'])->toHaveCount(2)
+        ->and($quiz['categories'][0]['questions'][0]['prompt'])->toBe("Bacaan baris pertama.\nBacaan baris kedua.\nPertanyaan baris pertama?\nPertanyaan baris kedua?")
+        ->and($quiz['categories'][0]['questions'][0]['choices']['1'])->toBe("Pilihan satu baris pertama\nPilihan satu baris kedua")
+        ->and($quiz['categories'][0]['questions'][0]['explanation'])->toBe("Pembahasan baris pertama.\nPembahasan baris kedua.\n")
+        ->and($quiz['categories'][1]['questions'])->toHaveCount(1);
+});
+
 it('parses inherited, category-level, and question-level choice label settings', function () {
     $text = <<<'QUIZ'
 Nama kuis: Label bertingkat
@@ -235,9 +281,9 @@ Pembahasan: Urutan Pancasila:
 2. Kemanusiaan yang adil dan beradab
 3. Persatuan Indonesia
 Jadi jawabannya adalah Persatuan Indonesia.
+
 2. Bacalah teks berikut.
 "Proklamasi kemerdekaan Indonesia dibacakan oleh Soekarno.
-
 Teks proklamasi ditulis dengan singkat dan padat.
 Peristiwa ini terjadi di Jakarta."
 Pertanyaan: Kapan proklamasi kemerdekaan Indonesia dibacakan?
@@ -247,9 +293,9 @@ Pilihan 3. 1 Juni 1945
 Pilihan 4. 28 Oktober 1928
 Jawaban: 2
 Pembahasan: Proklamasi dibacakan pada 17 Agustus 1945.
-
 Tanggal 1 Juni 1945 adalah hari lahir Pancasila.
 Tanggal 28 Oktober 1928 adalah Sumpah Pemuda.
+
 3. Pilih dua lembaga negara.
 Pertanyaan: Manakah yang termasuk lembaga negara? (pilih 2)
 Pilihan 1. Mahkamah Konstitusi
@@ -325,9 +371,9 @@ QUIZ;
 
     expect($quiz['categories'])->toHaveCount(4)
         ->and($quiz['categories'][0]['questions'])->toHaveCount(4)
-        ->and($quiz['categories'][0]['questions'][0]['explanation'])->toBe("Urutan Pancasila:\n1. Ketuhanan Yang Maha Esa\n2. Kemanusiaan yang adil dan beradab\n3. Persatuan Indonesia\nJadi jawabannya adalah Persatuan Indonesia.")
-        ->and($quiz['categories'][0]['questions'][1]['prompt'])->toBe("Bacalah teks berikut.\n\"Proklamasi kemerdekaan Indonesia dibacakan oleh Soekarno.\n\nTeks proklamasi ditulis dengan singkat dan padat.\nPeristiwa ini terjadi di Jakarta.\"\nKapan proklamasi kemerdekaan Indonesia dibacakan?")
-        ->and($quiz['categories'][0]['questions'][1]['explanation'])->toBe("Proklamasi dibacakan pada 17 Agustus 1945.\n\nTanggal 1 Juni 1945 adalah hari lahir Pancasila.\nTanggal 28 Oktober 1928 adalah Sumpah Pemuda.")
+        ->and($quiz['categories'][0]['questions'][0]['explanation'])->toBe("Urutan Pancasila:\n1. Ketuhanan Yang Maha Esa\n2. Kemanusiaan yang adil dan beradab\n3. Persatuan Indonesia\nJadi jawabannya adalah Persatuan Indonesia.\n")
+        ->and($quiz['categories'][0]['questions'][1]['prompt'])->toBe("Bacalah teks berikut.\n\"Proklamasi kemerdekaan Indonesia dibacakan oleh Soekarno.\nTeks proklamasi ditulis dengan singkat dan padat.\nPeristiwa ini terjadi di Jakarta.\"\nKapan proklamasi kemerdekaan Indonesia dibacakan?")
+        ->and($quiz['categories'][0]['questions'][1]['explanation'])->toBe("Proklamasi dibacakan pada 17 Agustus 1945.\nTanggal 1 Juni 1945 adalah hari lahir Pancasila.\nTanggal 28 Oktober 1928 adalah Sumpah Pemuda.\n")
         ->and($quiz['categories'][0]['questions'][2]['answers'])->toBe(['1', '3'])
         ->and($quiz['categories'][2]['questions'][1]['points'])->toBe('3')
         ->and($quiz['categories'][3]['show_count'])->toBe(0)
@@ -346,8 +392,8 @@ it('parses the supplied full SKD sample without corrupting extracted question te
         ->and(array_map(static fn (array $category): int => count($category['questions']), $categories))->toBe([4, 4, 4, 1])
         ->and(array_column($categories, 'show_count'))->toBe([3, 3, 3, 0])
         ->and($categories[0]['questions'][0]['explanation'])->toBe("Urutan Pancasila:\n1. Ketuhanan Yang Maha Esa\n2. Kemanusiaan yang adil dan beradab\n3. Persatuan Indonesia\nJadi jawabannya adalah Persatuan Indonesia.\n")
-        ->and($categories[0]['questions'][1]['prompt'])->toBe("Bacalah teks berikut.\n\"Proklamasi kemerdekaan Indonesia dibacakan oleh Soekarno.\n\nTeks proklamasi ditulis dengan singkat dan padat.\nPeristiwa ini terjadi di Jakarta.\"\nKapan proklamasi kemerdekaan Indonesia dibacakan?")
-        ->and($categories[0]['questions'][1]['explanation'])->toBe("Proklamasi dibacakan pada 17 Agustus 1945.\n\nTanggal 1 Juni 1945 adalah hari lahir Pancasila.\nTanggal 28 Oktober 1928 adalah Sumpah Pemuda.\n")
+        ->and($categories[0]['questions'][1]['prompt'])->toBe("Bacalah teks berikut.\n\"Proklamasi kemerdekaan Indonesia dibacakan oleh Soekarno.\nTeks proklamasi ditulis dengan singkat dan padat.\nPeristiwa ini terjadi di Jakarta.\"\nKapan proklamasi kemerdekaan Indonesia dibacakan?")
+        ->and($categories[0]['questions'][1]['explanation'])->toBe("Proklamasi dibacakan pada 17 Agustus 1945.\nTanggal 1 Juni 1945 adalah hari lahir Pancasila.\nTanggal 28 Oktober 1928 adalah Sumpah Pemuda.\n")
         ->and($categories[0]['questions'][2]['answers'])->toBe(['1', '3'])
         ->and(array_column($categories[2]['questions'], 'points'))->toBe(['5', '3', '2', '4'])
         ->and(array_sum(array_column($categories, 'show_count')))->toBe(9);

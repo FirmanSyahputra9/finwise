@@ -1,5 +1,6 @@
 import './voice-calls.js';
 import './mario-game.js';
+import './quiz-token-suggestions.js';
 
 function bindQuizCardInteractions() {
     if (document.documentElement.dataset.quizCardInteractionsBound === 'true') return;

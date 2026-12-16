@@ -66,8 +66,7 @@
                                 <p class="whitespace-pre-wrap text-sm font-medium">{{ $historyQuestion['prompt'] }}</p>
                                 <ul class="space-y-1 text-sm">
                                     @foreach ($historyQuestion['choices'] as $historyChoice)
-                                        <li class="whitespace-pre-wrap">{{ $historyChoice['label'] }}.
-                                            {{ $historyChoice['text'] }}</li>
+                                        <li class="whitespace-pre-wrap">{{ $historyChoice['label'] }}. {{ $historyChoice['text'] }}</li>
                                     @endforeach
                                 </ul>
                                 <p class="text-sm">{{ __('ui.quiz_your_answer') }}:
@@ -75,13 +74,12 @@
                                 </p>
                                 <p class="text-sm">{{ __('ui.quiz_correct_answer') }}:
                                     {{ implode(', ', $historyCorrectLabels) }}</p>
-                                <p class="text-sm font-semibold">
+                                <p class="text-sm font-semibold {{ $historyQuestion['is_correct'] ? 'user-text-color-control' : 'text-red-700' }}">
                                     {{ $historyQuestion['is_correct'] ? __('ui.quiz_correct') : __('ui.quiz_wrong') }}
                                     · {{ __('ui.quiz_points_earned') }}: {{ $historyQuestion['points_earned'] }} /
                                     {{ $historyQuestion['points'] }}</p>
                                 @if ($historyQuestion['explanation'] !== '')
-                                    <p class="whitespace-pre-wrap rounded-lg bg-light/60 p-2 text-sm">
-                                        {{ $historyQuestion['explanation'] }}</p>
+                                    <p class="whitespace-pre-wrap rounded-lg bg-light/60 p-2 text-sm">{{ str_ireplace('@jawaban', implode(', ', $historyCorrectLabels), (string) $historyQuestion['explanation']) }}</p>
                                 @endif
                             </article>
                         @endforeach
@@ -201,12 +199,10 @@
                                             ·
                                             {{ __('ui.quiz_progress', ['current' => $reviewIndex + 1, 'total' => $resultTotalQuestions]) }}
                                         </p>
-                                        <p class="whitespace-pre-wrap text-sm font-medium">
-                                            {{ $reviewQuestion['prompt'] }}</p>
+                                        <p class="whitespace-pre-wrap text-sm font-medium">{{ $reviewQuestion['prompt'] }}</p>
                                         <ul class="space-y-1 text-sm">
                                             @foreach ($reviewQuestion['choices'] as $reviewChoice)
-                                                <li class="whitespace-pre-wrap">{{ $reviewChoice['label'] }}.
-                                                    {{ $reviewChoice['text'] }}</li>
+                                                <li class="whitespace-pre-wrap">{{ $reviewChoice['label'] }}. {{ $reviewChoice['text'] }}</li>
                                             @endforeach
                                         </ul>
                                         <p class="text-sm">{{ __('ui.quiz_your_answer') }}:
@@ -215,14 +211,13 @@
                                         <p class="text-sm">{{ __('ui.quiz_correct_answer') }}:
                                             {{ implode(', ', $reviewCorrectLabels) }}</p>
                                         <p
-                                            class="text-sm font-semibold {{ $reviewQuestion['is_correct'] ? 'text-emerald-700' : 'text-red-700' }}">
+                                            class="text-sm font-semibold {{ $reviewQuestion['is_correct'] ? 'user-text-color-control' : 'text-red-700' }}">
                                             {{ $reviewQuestion['is_correct'] ? __('ui.quiz_correct') : __('ui.quiz_wrong') }}
                                             · {{ __('ui.quiz_points_earned') }}:
                                             {{ $reviewQuestion['points_earned'] }} / {{ $reviewQuestion['points'] }}
                                         </p>
                                         @if ($reviewQuestion['explanation'] !== '')
-                                            <p class="whitespace-pre-wrap rounded-lg bg-light/60 p-2 text-sm">
-                                                {{ $reviewQuestion['explanation'] }}</p>
+                                            <p class="whitespace-pre-wrap rounded-lg bg-light/60 p-2 text-sm">{{ str_ireplace('@jawaban', implode(', ', $reviewCorrectLabels), (string) $reviewQuestion['explanation']) }}</p>
                                         @endif
                                     </article>
                                 @endforeach
@@ -349,6 +344,8 @@
                     <h2 class="whitespace-pre-line break-words text-lg font-semibold">
                         {{ $playingQuestion['prompt'] }}</h2>
                     @php($correctAnswers = $categorizedAttempt ? $revealedCorrectAnswers : $playingQuestion['answers'] ?? (isset($playingQuestion['answer']) ? [$playingQuestion['answer']] : []))
+                    @php($revealedLabels = $categorizedAttempt ? collect($playingQuestion['choices'])->whereIn('id', $revealedCorrectAnswers)->pluck('label')->all() : array_values(array_map('strval', $correctAnswers)))
+                    @php($displayExplanation = (string) ($categorizedAttempt ? $revealedExplanation : $playingQuestion['explanation'] ?? ''))
                     <div class="space-y-2">
                         @if ($categorizedAttempt)
                             @foreach ($playingQuestion['choices'] as $choice)
@@ -484,7 +481,6 @@
                             {{ $lastAnswerCorrect ? __('ui.quiz_correct') : __('ui.quiz_wrong') }}
                         </p>
                         @if ($categorizedAttempt)
-                            @php($revealedLabels = collect($playingQuestion['choices'])->whereIn('id', $revealedCorrectAnswers)->pluck('label')->all())
                             <p class="rounded-xl bg-light/70 p-3 text-sm">
                                 <strong>{{ __('ui.quiz_correct_answer') }}:</strong>
                                 {{ implode(', ', $revealedLabels) }}
@@ -498,12 +494,10 @@
                                 {{ implode(', ', $correctAnswers) }}
                             </p>
                         @endif
-                        @if (trim((string) ($categorizedAttempt ? $revealedExplanation : $playingQuestion['explanation'] ?? '')) !== '')
+                        @if (trim($displayExplanation) !== '')
                             <div class="rounded-xl bg-blue-50 p-3 text-sm text-blue-950">
                                 <h3 class="font-semibold">{{ __('ui.quiz_explanation') }}</h3>
-                                <p class="mt-1 whitespace-pre-wrap">
-                                    {{ $categorizedAttempt ? $revealedExplanation : $playingQuestion['explanation'] }}
-                                </p>
+                                <p class="mt-1 whitespace-pre-wrap">{{ str_ireplace('@jawaban', implode(', ', $revealedLabels), $displayExplanation) }}</p>
                             </div>
                         @endif
                     @endif
@@ -546,8 +540,12 @@
                         <summary class="cursor-pointer text-sm font-medium">{{ __('ui.quiz_extracted_text') }}
                         </summary>
                         <textarea id="quiz-extracted-text" name="extracted_text" wire:model="extractedText" rows="8"
+                            data-quiz-token-input data-quiz-token-suggestion-label="{{ __('ui.quiz_token_suggestion_label') }}"
+                            data-quiz-token-label="{{ __('ui.quiz_token_answer') }}"
+                            data-quiz-token-description="{{ __('ui.quiz_token_answer_description') }}"
                             class="mt-3 w-full rounded-xl border border-dark/15 bg-white p-3 text-sm"
                             aria-label="{{ __('ui.quiz_extracted_text') }}"></textarea>
+                        <div wire:ignore data-quiz-token-menu="quiz-extracted-text"></div>
                         <button type="button" wire:click="parseExtractedText" wire:loading.attr="disabled"
                             wire:target="parseExtractedText"
                             class="mt-2 rounded-xl bg-light px-3 py-2 text-sm font-medium text-dark disabled:opacity-50">{{ __('ui.quiz_reextract_text') }}</button>
@@ -912,16 +910,21 @@
                                                             name="categories[{{ $categoryIndex }}][questions][{{ $questionIndex }}][explanation]"
                                                             wire:model.live.debounce.500ms="advancedCategories.{{ $categoryIndex }}.questions.{{ $questionIndex }}.explanation"
                                                             rows="3" maxlength="15000"
+                                                            data-quiz-token-input data-quiz-token-suggestion-label="{{ __('ui.quiz_token_suggestion_label') }}"
+                                                            data-quiz-token-label="{{ __('ui.quiz_token_answer') }}"
+                                                            data-quiz-token-description="{{ __('ui.quiz_token_answer_description') }}"
                                                             class="mt-1 w-full whitespace-pre-wrap rounded-xl border border-dark/15 bg-white p-3"></textarea>
                                                     </label>
+                                                    <div wire:ignore data-quiz-token-menu="quiz-category-{{ $categoryIndex }}-question-{{ $questionIndex }}-explanation"></div>
                                                     <p class="mt-2 text-xs text-dark/60">
                                                         {{ __('ui.quiz_correct_answer') }}:
                                                         {{ implode(', ', $question['answers']) }} ·
                                                         {{ __('ui.quiz_points') }}: {{ $question['points'] }}</p>
                                                     @if ($question['explanation'] !== '')
-                                                        <p
-                                                            class="mt-2 whitespace-pre-wrap rounded-lg bg-light/60 p-2 text-sm">
-                                                            {{ $question['explanation'] }}</p>
+                                                        <div class="mt-3 rounded-xl border border-dark/10 bg-light/60 p-3">
+                                                            <p class="text-xs font-semibold text-dark/70">{{ __('ui.quiz_explanation_preview') }}</p>
+                                                            <p class="mt-1 whitespace-pre-wrap text-sm leading-relaxed">{{ \App\Support\Quiz\QuizExplanationPreview::categorizedHtml($question, $category, $advancedSettings) }}</p>
+                                                        </div>
                                                     @endif
                                                 </div>
                                             </div>
@@ -991,7 +994,11 @@
                         </div>
                         <textarea id="quiz-pasted-text" name="extracted_text" wire:model="extractedText" rows="14" maxlength="150000"
                             placeholder="{{ __('ui.quiz_paste_text_placeholder') }}"
+                            data-quiz-token-input data-quiz-token-suggestion-label="{{ __('ui.quiz_token_suggestion_label') }}"
+                            data-quiz-token-label="{{ __('ui.quiz_token_answer') }}"
+                            data-quiz-token-description="{{ __('ui.quiz_token_answer_description') }}"
                             class="w-full rounded-xl border border-dark/15 bg-white p-3 text-sm"></textarea>
+                        <div wire:ignore data-quiz-token-menu="quiz-pasted-text"></div>
                         @error('extractedText')
                             <p class="text-sm text-red-600">{{ $message }}</p>
                         @enderror
@@ -1195,11 +1202,21 @@
                                         <textarea id="quiz-question-{{ $questionIndex }}-explanation" name="questions[{{ $questionIndex }}][explanation]"
                                             wire:model="questions.{{ $questionIndex }}.explanation" data-quiz-copy-live-explanation rows="3"
                                             maxlength="2000" placeholder="{{ __('ui.quiz_explanation_placeholder') }}"
+                                            data-quiz-token-input data-quiz-token-suggestion-label="{{ __('ui.quiz_token_suggestion_label') }}"
+                                            data-quiz-token-label="{{ __('ui.quiz_token_answer') }}"
+                                            data-quiz-token-description="{{ __('ui.quiz_token_answer_description') }}"
                                             class="mt-1 w-full rounded-xl border border-dark/15 bg-white p-3 text-sm"></textarea>
                                         @error("questions.$questionIndex.explanation")
                                             <span class="mt-1 block text-red-600">{{ $message }}</span>
                                         @enderror
                                     </label>
+                                    <div wire:ignore data-quiz-token-menu="quiz-question-{{ $questionIndex }}-explanation"></div>
+                                    @if ($question['explanation'] !== '')
+                                        <div class="mt-3 rounded-xl border border-dark/10 bg-light/60 p-3">
+                                            <p class="text-xs font-semibold text-dark/70">{{ __('ui.quiz_explanation_preview') }}</p>
+                                            <p class="mt-1 whitespace-pre-wrap text-sm leading-relaxed">{{ \App\Support\Quiz\QuizExplanationPreview::legacyHtml($question) }}</p>
+                                        </div>
+                                    @endif
                                 @endif
                             </article>
                         @endforeach

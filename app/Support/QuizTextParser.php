@@ -139,7 +139,21 @@ class QuizTextParser
             'category_durations' => null, 'same_category_duration' => false,
         ];
 
+        $descriptionLines = [];
+        $readingDescription = false;
         foreach ($lines as $line) {
+            if (preg_match('/^\s*deskripsi\s+kuis\s*:\s*(.*?)\s*$/iu', $line, $descriptionMatch) === 1) {
+                $descriptionLines = [$descriptionMatch[1]];
+                $readingDescription = true;
+
+                continue;
+            }
+            if ($readingDescription && preg_match('/^\s*waktu\s+pengerjaan\s*\(menit\)\s*:/iu', $line) !== 1) {
+                $descriptionLines[] = $line;
+
+                continue;
+            }
+            $readingDescription = false;
             if (preg_match('/^\s*(.*?)\s*:\s*(.*?)\s*$/u', $line, $match) !== 1) {
                 continue;
             }
@@ -148,9 +162,6 @@ class QuizTextParser
             switch ($key) {
                 case 'nama kuis':
                     $header['title'] = $value;
-                    break;
-                case 'deskripsi kuis':
-                    $header['description'] = $value;
                     break;
                 case 'waktu pengerjaan (menit)':
                     if (preg_match('/^\d+$/', $value) !== 1 || (int) $value < 1 || (int) $value > 180) {
@@ -193,6 +204,8 @@ class QuizTextParser
                     break;
             }
         }
+
+        $header['description'] = trim(implode("\n", $descriptionLines));
 
         if ($header['title'] === '') {
             throw new InvalidArgumentException('Nama kuis: judul wajib diisi.');
@@ -465,6 +478,9 @@ class QuizTextParser
             } elseif (preg_match('/^\s*pembahasan\s*:\s*(.*)$/iu', $line, $match) === 1) {
                 $section = 'explanation';
                 $explanation[] = $match[1];
+            } elseif ($line === '' && $section === 'explanation') {
+                $explanation[] = '';
+                $section = 'after_explanation';
             } else {
                 match (true) {
                     $section === 'context' => $context[] = $line,

@@ -137,7 +137,7 @@
             <h2 id="app-confirm-title" class="text-lg font-semibold">{{ __('ui.confirmation') }}</h2>
             <p id="app-confirm-message" class="mt-3 text-sm leading-relaxed text-dark/70"></p>
             <div class="mt-6 flex justify-end gap-3">
-                <button type="button" data-confirm-cancel class="button-secondary rounded-full px-5 py-2 text-sm font-medium">{{ __('ui.cancel') }}</button>
+                <button type="button" data-confirm-cancel class="user-text-color-control button-secondary rounded-full px-5 py-2 text-sm font-medium">{{ __('ui.cancel') }}</button>
                 <button type="button" data-confirm-accept class="button-primary rounded-full px-5 py-2 text-sm font-semibold">{{ __('ui.confirm') }}</button>
             </div>
         </section>

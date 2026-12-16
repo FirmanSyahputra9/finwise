@@ -22,11 +22,11 @@
     <x-modal-backdrop x-show="open" x-cloak x-on:keydown.escape.window="open = false">
         <form wire:submit="save" x-on:click.outside="open = false" class="card-3d w-full max-w-[339px] rounded-[20px] bg-white p-7">
             <h2 class="text-center text-xl font-bold text-dark">{{ $accountId ? __('ui.edit_account') : __('ui.new_account') }}</h2>
-            <label for="account-name" class="label">{{ __('ui.account_name') }}</label><input id="account-name" name="name" autocomplete="off" wire:model="name" placeholder="BCA" class="field">
+            <label for="account-name" class="label">{{ __('ui.account_name') }}</label><input id="account-name" name="name" autocomplete="off" wire:model="name" placeholder="BCA" class="user-text-color-control field">
             @error('name') <p class="text-xs text-red-500">{{ $message }}</p> @enderror
             <label for="account-type" class="label">{{ __('ui.account_type') }}</label>
-            <select id="account-type" name="type" autocomplete="off" wire:model="type" class="field"><option value="cash">{{ __('ui.cash') }}</option><option value="bank">{{ __('ui.bank') }}</option><option value="ewallet">{{ __('ui.ewallet') }}</option></select>
-            <div class="mt-6 flex flex-col items-center gap-3"><button class="btn inline-flex items-center justify-center gap-2 w-full max-w-[218px]"><span wire:loading wire:target="save" class="app-spinner"></span>{{ __('ui.save') }}</button><button type="button" x-on:click="open = false" class="btn-soft w-full max-w-[218px]">{{ __('ui.cancel') }}</button></div>
+            <select id="account-type" name="type" autocomplete="off" wire:model="type" class="user-text-color-control field"><option value="cash">{{ __('ui.cash') }}</option><option value="bank">{{ __('ui.bank') }}</option><option value="ewallet">{{ __('ui.ewallet') }}</option></select>
+            <div class="mt-6 flex flex-col items-center gap-3"><button class="btn inline-flex items-center justify-center gap-2 w-full max-w-[218px]"><span wire:loading wire:target="save" class="app-spinner"></span>{{ __('ui.save') }}</button><button type="button" x-on:click="open = false" class="user-text-color-control btn-soft w-full max-w-[218px]">{{ __('ui.cancel') }}</button></div>
         </form>
     </x-modal-backdrop>
 </section>

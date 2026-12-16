@@ -255,8 +255,7 @@
                                 {{ implode(', ', $correctResultLabels) }}</p>
                         @endif
                         @if (filled($question['explanation'] ?? null))
-                            <p class="whitespace-pre-wrap rounded-lg bg-light/60 p-2 text-sm">
-                                {{ $question['explanation'] }}</p>
+                            <p class="whitespace-pre-wrap rounded-lg bg-light/60 p-2 text-sm">{{ str_ireplace('@jawaban', implode(', ', $correctResultLabels), (string) $question['explanation']) }}</p>
                         @endif
                     </article>
                 @endforeach
