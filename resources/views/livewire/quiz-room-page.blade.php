@@ -72,7 +72,7 @@
                 @foreach ($myAttempts as $attempt)
                     <button type="button" wire:key="my-room-result-{{ $attempt->id }}"
                         wire:click="showAttemptResult({{ $attempt->id }})"
-                        class="flex w-full justify-between rounded-xl border border-dark/10 p-3 text-sm"><span>{{ __('ui.quiz_room_status_completed') }}</span><span
+                        class="flex w-full justify-between rounded-xl border border-dark/10 p-3 text-sm"><span class="user-text-color-control">{{ __('ui.quiz_room_status_completed') }}</span><span
                             class="tabular-nums">{{ $attempt->score_points ?? $attempt->score }} /
                             {{ $attempt->max_score_points ?? $attempt->total_questions }}</span></button>
                 @endforeach
@@ -227,7 +227,7 @@
                         <span class="truncate">{{ __('ui.quiz_room_my_result') }} ·
                             {{ $selectedAttempt->user->name }}</span>
                     </h2><button type="button" wire:click="closeAttemptResult"
-                        class="button-secondary rounded-lg px-3 py-2">{{ __('ui.quiz_back') }}</button>
+                        class="user-text-color-control button-secondary rounded-lg px-3 py-2">{{ __('ui.quiz_back') }}</button>
                 </div>
                 <p class="rounded-xl bg-light/60 p-3 text-center text-lg font-bold">
                     {{ $selectedAttempt->score_points ?? $selectedAttempt->score }} /
@@ -249,7 +249,7 @@
                         <p class="text-xs text-dark/65">{{ __('ui.quiz_your_answer') }}:
                             {{ implode(', ', $selectedResultLabels) ?: '—' }}</p>
                         @if (isset($question['correct_answers']))
-                            <p class="text-xs text-dark/65">{{ __('ui.quiz_correct_answer') }}:
+                            <p class="user-text-color-control text-xs text-dark/65">{{ __('ui.quiz_correct_answer') }}:
                                 {{ implode(', ', $correctResultLabels) }}</p>
                         @endif
                         @if (filled($question['explanation'] ?? null))
