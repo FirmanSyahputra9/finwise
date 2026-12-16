@@ -8,8 +8,9 @@ use App\Models\Budget;
 use App\Models\Category;
 use App\Models\Transaction;
 use App\Support\OfflineFinanceSnapshot;
-use Livewire\Component;
+use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Layout;
+use Livewire\Component;
 
 #[Layout('layouts.app')]
 class Dashboard extends Component
@@ -34,7 +35,7 @@ class Dashboard extends Component
             'offlineDataJson' => $offlineDataJson,
             'recent' => Transaction::with(['category', 'account'])->latest('date')->latest('id')->limit(5)->get(),
             'budgets' => Budget::with('category')->where('month', $now->month)->where('year', $now->year)->get(),
-            'monthlyBudget' => (int) \Illuminate\Support\Facades\DB::table('monthly_budget_limits')->where('user_id', auth()->id())->where('month', $now->month)->where('year', $now->year)->value('amount'),
+            'monthlyBudget' => (int) DB::table('monthly_budget_limits')->where('user_id', auth()->id())->where('month', $now->month)->where('year', $now->year)->value('amount'),
             'allocatedBudget' => (int) Budget::where('month', $now->month)->where('year', $now->year)->sum('amount'),
         ]);
     }

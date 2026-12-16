@@ -8,7 +8,9 @@ return new class extends Migration
 {
     public function up(): void
     {
-        if (! Schema::hasColumn('users', 'chat_code')) return;
+        if (! Schema::hasColumn('users', 'chat_code')) {
+            return;
+        }
 
         Schema::table('users', function (Blueprint $table) {
             $table->dropUnique(['chat_code']);
@@ -18,7 +20,9 @@ return new class extends Migration
 
     public function down(): void
     {
-        if (Schema::hasColumn('users', 'chat_code')) return;
+        if (Schema::hasColumn('users', 'chat_code')) {
+            return;
+        }
 
         Schema::table('users', function (Blueprint $table) {
             $table->string('chat_code', 12)->nullable()->unique();

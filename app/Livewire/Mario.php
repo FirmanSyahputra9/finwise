@@ -2,18 +2,21 @@
 
 namespace App\Livewire;
 
-use Livewire\Attributes\Layout;
-use Livewire\Component;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Livewire\Attributes\Layout;
+use Livewire\Component;
 
 #[Layout('layouts.game')]
 class Mario extends Component
 {
     public bool $gameStarted = false;
+
     public bool $scoreSaved = false;
+
     public string $screen = 'home';
+
     public string $rankingType = 'single';
 
     public function startGame(): void

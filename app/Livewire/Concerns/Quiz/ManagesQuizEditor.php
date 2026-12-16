@@ -394,6 +394,9 @@ trait ManagesQuizEditor
             $category['choice_label'] ??= 'inherit';
             foreach ($category['questions'] as &$question) {
                 $question['choice_label'] ??= 'inherit';
+                $question['choice_points'] ??= [];
+                $question['points_per_choice'] ??= $question['choice_points'] !== [];
+                $question['choice_selection_mode'] ??= count($question['answers'] ?? []) > 1 ? 'multiple' : 'single';
             }
             unset($question);
         }
@@ -425,12 +428,21 @@ trait ManagesQuizEditor
 
     public function saveQuiz(QuizImageStorage $imageStorage): void
     {
-        if ($this->advancedQuizImport) {
-            $this->saveAdvancedQuiz($imageStorage);
-
-            return;
+        try {
+            if ($this->advancedQuizImport) {
+                $this->saveAdvancedQuiz($imageStorage);
+            } else {
+                $this->saveStandardQuiz($imageStorage);
+            }
+        } catch (ValidationException $exception) {
+            $message = collect($exception->errors())->flatten()->first() ?? __('ui.quiz_save_failed');
+            $this->resetValidation();
+            $this->dispatch('app-toast', message: $message, type: 'error');
         }
+    }
 
+    private function saveStandardQuiz(QuizImageStorage $imageStorage): void
+    {
         try {
             $validated = $this->validate([
                 'title' => ['required', 'string', 'max:120'],
@@ -537,7 +549,7 @@ trait ManagesQuizEditor
         }
 
         $this->resetEditor();
-        session()->flash('status', __('ui.quiz_saved'));
+        $this->dispatch('app-toast', message: __('ui.quiz_saved'), type: 'success');
     }
 
     public function deleteQuiz(int $id): void
@@ -611,6 +623,10 @@ trait ManagesQuizEditor
             'advancedCategories.*.questions.*.answers' => ['required', 'array', 'min:1'],
             'advancedCategories.*.questions.*.answers.*' => ['required', 'string'],
             'advancedCategories.*.questions.*.points' => ['nullable', 'numeric', 'min:0', 'decimal:0,2'],
+            'advancedCategories.*.questions.*.points_per_choice' => ['required', 'boolean'],
+            'advancedCategories.*.questions.*.choice_selection_mode' => ['required', 'in:single,multiple'],
+            'advancedCategories.*.questions.*.choice_points' => ['nullable', 'array'],
+            'advancedCategories.*.questions.*.choice_points.*' => ['required', 'numeric', 'min:0', 'decimal:0,2'],
             'advancedCategories.*.questions.*.choice_label' => ['nullable', 'in:inherit,ABC,123,abc'],
             'advancedCategories.*.questions.*.explanation' => ['nullable', 'string', 'max:15000'],
             'advancedCategories.*.questions.*._images' => ['nullable', 'array'],
@@ -680,7 +696,8 @@ trait ManagesQuizEditor
             foreach ($category['questions'] as $questionIndex => &$question) {
                 $question['number'] = $questionIndex + 1;
                 $question['choice_label'] ??= 'inherit';
-                if ($category['points_mode'] === 'set' && ($question['points'] ?? null) === null) {
+                $question['choice_points'] ??= [];
+                if ($category['points_mode'] === 'set' && ! $question['points_per_choice'] && ($question['points'] ?? null) === null) {
                     throw ValidationException::withMessages([
                         "advancedCategories.{$categoryIndex}.questions.{$questionIndex}.points" => __('ui.quiz_import_question_points_required'),
                     ]);
@@ -692,16 +709,42 @@ trait ManagesQuizEditor
                     ]);
                 }
                 $question['choices'] = $choices;
-                if (array_diff($question['answers'], array_map('strval', array_keys($question['choices']))) !== []) {
+                if (! ($category['points_mode'] === 'set' && $question['points_per_choice'])
+                    && array_diff($question['answers'], array_map('strval', array_keys($question['choices']))) !== []) {
                     throw ValidationException::withMessages([
                         "advancedCategories.{$categoryIndex}.questions.{$questionIndex}.answers" => __('ui.quiz_import_answer_choice_invalid'),
                     ]);
                 }
                 $question['answers'] = array_values(array_unique($question['answers']));
+                $question['choice_points'] ??= [];
+                if ($category['points_mode'] === 'set' && $question['points_per_choice']) {
+                    foreach (array_keys($question['choices']) as $choiceId) {
+                        if (! isset($question['choice_points'][$choiceId])) {
+                            throw ValidationException::withMessages([
+                                "advancedCategories.{$categoryIndex}.questions.{$questionIndex}.choice_points.{$choiceId}" => __('ui.quiz_import_choice_points_required'),
+                            ]);
+                        }
+                    }
+                    $question['choice_points'] = array_intersect_key($question['choice_points'], $question['choices']);
+                    $question['answers'] = array_values(array_filter(array_map('strval', array_keys($question['choices'])), fn (string $choiceId): bool => (float) $question['choice_points'][$choiceId] > 0));
+                    if ($question['answers'] === []) {
+                        throw ValidationException::withMessages([
+                            "advancedCategories.{$categoryIndex}.questions.{$questionIndex}.choice_points" => __('ui.quiz_import_choice_points_correct_required'),
+                        ]);
+                    }
+                }
                 $question['explanation'] = (string) ($question['explanation'] ?? '');
-                $question['points'] = $category['points_mode'] === 'fixed'
-                    ? (string) $category['points_value']
-                    : (string) $question['points'];
+                if ($category['points_mode'] === 'fixed') {
+                    $question['points'] = (string) $category['points_value'];
+                    $question['points_per_choice'] = false;
+                    $question['choice_points'] = [];
+                } else {
+                    $question['points'] = (string) ($question['points_per_choice']
+                        ? (($question['choice_selection_mode'] === 'single')
+                            ? max(array_intersect_key($question['choice_points'], array_flip($question['answers'])))
+                            : array_sum(array_intersect_key($question['choice_points'], array_flip($question['answers']))))
+                        : $question['points']);
+                }
             }
             unset($question);
         }
@@ -778,7 +821,7 @@ trait ManagesQuizEditor
         }
 
         $this->resetEditor();
-        session()->flash('status', __('ui.quiz_saved'));
+        $this->dispatch('app-toast', message: __('ui.quiz_saved'), type: 'success');
     }
 
     /**

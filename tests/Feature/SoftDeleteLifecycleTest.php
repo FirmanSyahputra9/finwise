@@ -1,8 +1,8 @@
 <?php
 
-use App\Livewire\Categories;
 use App\Livewire\AccountManager;
 use App\Livewire\Analysis;
+use App\Livewire\Categories;
 use App\Livewire\DeletedItems;
 use App\Livewire\DeletionUndo;
 use App\Livewire\SavingsGoals;
@@ -10,9 +10,9 @@ use App\Livewire\Transactions\Index as Transactions;
 use App\Models\Account;
 use App\Models\Budget;
 use App\Models\Category;
+use App\Models\SavingsGoal;
 use App\Models\Transaction;
 use App\Models\User;
-use App\Models\SavingsGoal;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 

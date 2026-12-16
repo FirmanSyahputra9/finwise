@@ -4,14 +4,15 @@ namespace App\Livewire\Transactions;
 
 use App\Enums\TransactionType;
 use App\Models\Account;
+use App\Models\Budget;
 use App\Models\Category;
 use App\Models\Transaction;
-use App\Models\Budget;
 use App\Notifications\FinanceActivityNotification;
 use App\Support\OfflineFinanceSnapshot;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
-use Livewire\Component;
 use Livewire\Attributes\Layout;
+use Livewire\Component;
 use Livewire\WithPagination;
 
 #[Layout('layouts.app')]
@@ -88,7 +89,7 @@ class Index extends Component
         $budget = null;
         $spentBefore = 0;
         if ($data['type'] === 'expense') {
-            $date = \Illuminate\Support\Carbon::parse($data['date']);
+            $date = Carbon::parse($data['date']);
             $budget = Budget::with('category')->where('category_id', $data['category_id'])
                 ->where('month', $date->month)->where('year', $date->year)->first();
             $spentBefore = $budget?->spent() ?? 0;

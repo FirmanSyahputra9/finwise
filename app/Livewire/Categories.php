@@ -4,9 +4,10 @@ namespace App\Livewire;
 
 use App\Livewire\Concerns\HasSummary;
 use App\Models\Category;
+use App\Models\Transaction;
 use App\Support\DeletionRetention;
-use Livewire\Component;
 use Livewire\Attributes\Layout;
+use Livewire\Component;
 
 #[Layout('layouts.app')]
 class Categories extends Component
@@ -14,10 +15,15 @@ class Categories extends Component
     use HasSummary;
 
     public string $name = '';
+
     public string $categoryType = 'expense';
+
     public ?int $selectedCategory = null;
+
     public string $typeFilter = '';
+
     public string $dateFrom = '';
+
     public string $dateTo = '';
 
     public function mount(): void
@@ -57,11 +63,12 @@ class Categories extends Component
 
     public function render()
     {
-        $transactions = $this->selectedCategory ? \App\Models\Transaction::with('account')->where('category_id', $this->selectedCategory)
+        $transactions = $this->selectedCategory ? Transaction::with('account')->where('category_id', $this->selectedCategory)
             ->when($this->typeFilter, fn ($q) => $q->where('type', $this->typeFilter))
             ->when($this->dateFrom, fn ($q) => $q->whereDate('date', '>=', $this->dateFrom))
             ->when($this->dateTo, fn ($q) => $q->whereDate('date', '<=', $this->dateTo))
             ->latest('date')->get() : collect();
+
         return view('livewire.categories', [
             ...$this->summary(),
             'categories' => Category::where('type', $this->categoryType)->orderBy('name')->get(),

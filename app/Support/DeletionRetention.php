@@ -48,7 +48,7 @@ class DeletionRetention
             $items->push($this->item('category', $model->id, __('ui.deleted_item_category', ['name' => $model->name]), $model->deleted_at));
         }
         foreach (Transaction::onlyTrashed()->where('user_id', $user->id)->where('deleted_at', '>', $cutoff)->get() as $model) {
-            $items->push($this->item('transaction', $model->id, __('ui.deleted_item_transaction', ['type' => $model->type->label(), 'amount' => \App\Support\Money::rp($model->amount)]), $model->deleted_at));
+            $items->push($this->item('transaction', $model->id, __('ui.deleted_item_transaction', ['type' => $model->type->label(), 'amount' => Money::rp($model->amount)]), $model->deleted_at));
         }
         foreach (Budget::onlyTrashed()->where('user_id', $user->id)->where('deleted_at', '>', $cutoff)->get() as $model) {
             $category = Category::withTrashed()->whereKey($model->category_id)->value('name');

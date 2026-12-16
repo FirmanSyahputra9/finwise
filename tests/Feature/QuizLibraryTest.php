@@ -451,7 +451,9 @@ it('shows question number navigation and restores standard quiz answers when nav
         ->call('beginQuiz')
         ->assertSee(__('ui.quiz_question_navigation'))
         ->assertSee(__('ui.quiz_navigate_question', ['number' => 3]))
-        ->assertSee('x-on:click="navigationOpen = true"', false)
+        ->assertSee('navigationOpen = !navigationOpen', false)
+        ->assertSee("'is-idle': navigationIdle && !navigationOpen", false)
+        ->assertSee('quiz-question-navigation-float', false)
         ->assertSee('data-current-question-number', false)
         ->assertSee('data-question-status="unanswered"', false)
         ->assertSee('wire:click="toggleQuestionDoubt(0)"', false)
@@ -459,6 +461,8 @@ it('shows question number navigation and restores standard quiz answers when nav
         ->assertSee('role="dialog"', false)
         ->assertSee('aria-modal="true"', false)
         ->assertSee('aria-labelledby="quiz-question-navigation-title"', false)
+        ->assertSee('quiz-question-navigation-overlay', false)
+        ->assertSee('quiz-question-navigation-drawer', false)
         ->assertSee(__('ui.quiz_doubtful_label'))
         ->assertSee('bg-transparent text-dark', false)
         ->call('navigateToQuestion', 1)
@@ -481,6 +485,53 @@ it('shows question number navigation and restores standard quiz answers when nav
         ->assertSet('questionNavigationDoubts.1', false)
         ->assertSee('data-question-status="answered"', false)
         ->assertSee('bg-blue-100 text-blue-800', false);
+});
+
+it('groups categorized question navigation by category', function () {
+    $owner = User::factory()->create();
+    $question = fn (string $prompt, int $number): array => [
+        'number' => $number,
+        'prompt' => $prompt,
+        'choices' => ['A' => 'Benar', 'B' => 'Salah'],
+        'answers' => ['A'],
+        'points' => '1',
+    ];
+    $questionBank = [
+        [
+            'name' => 'TWK',
+            'show_count' => null,
+            'points_mode' => 'fixed',
+            'points_value' => '1',
+            'questions' => [$question('TWK satu?', 1), $question('TWK dua?', 2)],
+        ],
+        [
+            'name' => 'TIU',
+            'show_count' => null,
+            'points_mode' => 'fixed',
+            'points_value' => '1',
+            'questions' => [$question('TIU satu?', 1)],
+        ],
+    ];
+    $quiz = Quiz::query()->create([
+        'user_id' => $owner->id,
+        'title' => 'Kuis navigasi berkategori',
+        'settings' => ['categorized' => true, 'question_number_navigation' => true],
+        'categories' => array_map(static fn (array $category): array => ['name' => $category['name']], $questionBank),
+        'question_bank' => $questionBank,
+        'questions' => array_merge(...array_map(static fn (array $category): array => $category['questions'], $questionBank)),
+    ]);
+
+    Livewire::actingAs($owner)->test(QuizLibrary::class)
+        ->call('startQuiz', $quiz->id)
+        ->call('beginQuiz')
+        ->assertSet('categorizedAttempt', true)
+        ->assertSeeInOrder([
+            'TWK',
+            __('ui.quiz_navigate_question', ['number' => 1]),
+            __('ui.quiz_navigate_question', ['number' => 2]),
+            'TIU',
+            __('ui.quiz_navigate_question', ['number' => 3]),
+        ]);
 });
 
 it('redirects to the first unanswered question and opens navigation before finishing a standard quiz', function () {
@@ -573,7 +624,8 @@ it('saves question number navigation from the standard quiz editor', function ()
         ->set('questions.0.choices.D', 'Pilihan D')
         ->set('questions.0.answers', ['A'])
         ->call('saveQuiz')
-        ->assertHasNoErrors();
+        ->assertHasNoErrors()
+        ->assertDispatched('app-toast', message: __('ui.quiz_saved'), type: 'success');
 
     $quiz = Quiz::query()->where('title', 'Kuis dengan navigasi nomor')->firstOrFail();
     expect($quiz->settings)->toBe(['question_number_navigation' => true]);
@@ -581,6 +633,16 @@ it('saves question number navigation from the standard quiz editor', function ()
     $component->call('editQuiz', $quiz->id)
         ->assertSet('questionNumberNavigation', true)
         ->assertSee(__('ui.quiz_question_number_navigation'));
+});
+
+it('shows quiz save validation failures in a toast without inline errors', function () {
+    $owner = User::factory()->create();
+
+    Livewire::actingAs($owner)->test(QuizLibrary::class)
+        ->call('newQuiz')
+        ->call('saveQuiz')
+        ->assertHasNoErrors()
+        ->assertDispatched('app-toast', message: __('ui.quiz_name_required'), type: 'error');
 });
 
 it('rejects question number navigation when a quiz has not enabled it', function () {
@@ -1347,7 +1409,8 @@ it('rejects categorized quiz durations whose combined category time exceeds the 
         ->set('advancedCategories.0.duration_minutes', 100)
         ->set('advancedCategories.1.duration_minutes', 100)
         ->call('saveQuiz')
-        ->assertHasErrors(['durationMinutes']);
+        ->assertHasNoErrors()
+        ->assertDispatched('app-toast');
 });
 
 it('keeps category durations equal when the same-duration option is enabled', function () {
@@ -1934,6 +1997,63 @@ QUIZ);
         ->and($attempt->result_snapshot['questions'][1]['points_earned'])->toBe('0')
         ->and($attempt->result_snapshot['questions'][2]['selected_answers'])->toBe(['1'])
         ->and($attempt->result_snapshot['questions'][2]['points_earned'])->toBe('0');
+});
+
+it('awards points by each correctly selected choice in a categorized question', function () {
+    $user = User::factory()->create();
+    $parsed = (new QuizTextParser)->parseCategorized(<<<'QUIZ'
+Nama kuis: Poin tiap pilihan
+Koreksi langsung: Tidak
+Koreksi akhir: Ya
+Nilai: set
+Kategori: Umum
+1. Pilih pilihan berbobot
+Pertanyaan: Pilih jawaban?
+Nilai: 1=1.5;2=3;3=0
+Mode jawaban: multi
+Pilihan 1. A
+Pilihan 2. B
+Pilihan 3. C
+2. Nilai normal
+Pertanyaan: Soal dengan satu nilai?
+Nilai: 1=2;2=7
+Mode jawaban: satu
+Pilihan 1. C
+Pilihan 2. D
+QUIZ);
+    $category = $parsed['categories'][0];
+    $question = $category['questions'][0] + ['category' => $category['name'], 'category_index' => 0];
+    $quiz = Quiz::query()->create([
+        'user_id' => $user->id,
+        'title' => $parsed['title'],
+        'duration_minutes' => 30,
+        'questions' => [$question],
+        'settings' => $parsed['settings'],
+        'categories' => [['name' => 'Umum', 'index' => 0, 'show_count' => null, 'points_mode' => 'set', 'points_value' => null]],
+        'question_bank' => $parsed['categories'],
+    ]);
+
+    Livewire::actingAs($user)->test(QuizLibrary::class)
+        ->call('startQuiz', $quiz->id)
+        ->call('beginQuiz')
+        ->set('selectedAnswers', ['1'])
+        ->call('nextQuestion')
+        ->assertSet('activeQuestionIndex', 1)
+        ->set('selectedAnswer', '2')
+        ->call('nextQuestion')
+        ->assertSet('quizFinished', true)
+        ->assertSee('8.50 / 11.50')
+        ->assertSee('B, A');
+
+    $attempt = QuizAttempt::query()->where('quiz_id', $quiz->id)->firstOrFail();
+    expect((float) $attempt->score_points)->toBe(8.5)
+        ->and((float) $attempt->max_score_points)->toBe(11.5)
+        ->and($attempt->result_snapshot['questions'][0]['points_earned'])->toBe('1.50')
+        ->and($attempt->result_snapshot['questions'][0]['correct_answers'])->toBe(['2', '1'])
+        ->and($attempt->result_snapshot['questions'][0]['correct_answers'])->not->toContain('3')
+        ->and($attempt->result_snapshot['questions'][1]['points'])->toBe('7')
+        ->and($attempt->result_snapshot['questions'][1]['multiple'])->toBeFalse()
+        ->and($attempt->result_snapshot['questions'][1]['is_correct'])->toBeTrue();
 });
 
 it('submits the categorized attempt when its server timer expires', function () {

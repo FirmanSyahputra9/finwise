@@ -4,10 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\Budget;
 use App\Models\Transaction;
-use App\Enums\TransactionType;
 use App\Notifications\FinanceActivityNotification;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
@@ -30,6 +30,7 @@ class OfflineTransactionSyncController extends Controller
         foreach ($items as $item) {
             if (! is_array($item)) {
                 $failed[] = ['client_id' => null, 'message_key' => 'invalidFormat', 'message' => __('ui.offline_invalid_format')];
+
                 continue;
             }
 
@@ -46,16 +47,18 @@ class OfflineTransactionSyncController extends Controller
 
             if ($validator->fails()) {
                 $failed[] = ['client_id' => $item['client_id'] ?? null, 'message_key' => 'invalidData', 'message' => __('ui.offline_invalid_data')];
+
                 continue;
             }
 
             $data = $validator->validated();
             if (Transaction::withTrashed()->where('client_id', $data['client_id'])->exists()) {
                 $synced[] = $data['client_id'];
+
                 continue;
             }
 
-            $date = \Illuminate\Support\Carbon::parse($data['date']);
+            $date = Carbon::parse($data['date']);
             $budget = $data['type'] === 'expense'
                 ? Budget::with('category')->where('category_id', $data['category_id'])->where('month', $date->month)->where('year', $date->year)->first()
                 : null;
@@ -74,6 +77,7 @@ class OfflineTransactionSyncController extends Controller
             );
             if (! $transaction->wasRecentlyCreated) {
                 $synced[] = $data['client_id'];
+
                 continue;
             }
 

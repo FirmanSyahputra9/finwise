@@ -13,6 +13,9 @@ class CategorizedQuizSerializer
             'choices' => ['1' => '', '2' => '', '3' => '', '4' => ''],
             'answers' => [],
             'points' => '1',
+            'choice_points' => [],
+            'points_per_choice' => false,
+            'choice_selection_mode' => 'single',
             'choice_label' => 'inherit',
             'explanation' => '',
         ];
@@ -40,6 +43,9 @@ class CategorizedQuizSerializer
                 'answers' => array_values(array_map(static fn (string $answer): string => $choiceMap[$answer], $question['answers'])),
                 'explanation' => $question['explanation'] ?? '',
                 'points' => '1',
+                'choice_points' => [],
+                'points_per_choice' => false,
+                'choice_selection_mode' => 'single',
                 'choice_label' => 'inherit',
             ];
         }
@@ -118,7 +124,12 @@ class CategorizedQuizSerializer
                 }
                 $lines[] = 'Pertanyaan: '.$questionPrompt;
                 if ($category['points_mode'] === 'set') {
-                    $lines[] = 'Nilai: '.($question['points'] ?? '1');
+                    if (($question['points_per_choice'] ?? false) || ($question['choice_points'] ?? []) !== []) {
+                        $lines[] = 'Nilai: '.implode(';', array_map(static fn (int|string $choiceId): string => $choiceId.'='.($question['choice_points'][$choiceId] ?? ''), array_keys($question['choices'])));
+                        $lines[] = 'Mode jawaban: '.(($question['choice_selection_mode'] ?? 'single') === 'multiple' ? 'multi' : 'satu');
+                    } else {
+                        $lines[] = 'Nilai: '.($question['points'] ?? '1');
+                    }
                 }
                 if (($question['choice_label'] ?? 'inherit') !== 'inherit') {
                     $lines[] = 'Label pilihan soal: '.$question['choice_label'];
@@ -128,7 +139,9 @@ class CategorizedQuizSerializer
                     $lines[] = 'Pilihan '.$choiceId.'. '.array_shift($choiceLines);
                     array_push($lines, ...$choiceLines);
                 }
-                $lines[] = 'Jawaban: '.implode(',', $question['answers'] ?? []);
+                if (! (($category['points_mode'] === 'set') && ($question['points_per_choice'] ?? false))) {
+                    $lines[] = 'Jawaban: '.implode(',', $question['answers'] ?? []);
+                }
                 $explanation = (string) ($question['explanation'] ?? '');
                 if ($explanation !== '') {
                     $explanationLines = explode("\n", $explanation);

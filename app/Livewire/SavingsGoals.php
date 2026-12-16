@@ -13,10 +13,15 @@ class SavingsGoals extends Component
     use HasSummary;
 
     public bool $formOpen = false;
+
     public ?int $editingId = null;
+
     public string $name = '';
+
     public string $targetAmount = '';
+
     public string $targetDate = '';
+
     public string $contribution = '';
 
     public function create(): void

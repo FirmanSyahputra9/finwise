@@ -7,9 +7,10 @@ use App\Livewire\Concerns\HasSummary;
 use App\Models\Budget;
 use App\Models\Category;
 use App\Models\Transaction;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
-use Livewire\Component;
 use Livewire\Attributes\Layout;
+use Livewire\Component;
 
 #[Layout('layouts.app')]
 class Analysis extends Component
@@ -31,6 +32,7 @@ class Analysis extends Component
     public ?int $categoryId = null;
 
     public ?int $budgetAmount = null;
+
     public ?int $monthlyBudget = null;
 
     public string $analysisCategoryType = 'income';
@@ -104,7 +106,7 @@ class Analysis extends Component
 
     public function mount(): void
     {
-        $this->monthlyBudget = (int) \Illuminate\Support\Facades\DB::table('monthly_budget_limits')->where('user_id', auth()->id())->where('month', now()->month)->where('year', now()->year)->value('amount') ?: null;
+        $this->monthlyBudget = (int) DB::table('monthly_budget_limits')->where('user_id', auth()->id())->where('month', now()->month)->where('year', now()->year)->value('amount') ?: null;
     }
 
     public function saveMonthlyBudget(): void
@@ -113,11 +115,12 @@ class Analysis extends Component
         $allocated = (int) Budget::where('month', now()->month)->where('year', now()->year)->sum('amount');
 
         if ($allocated > $data['monthlyBudget']) {
-            $this->addError('monthlyBudget', __('ui.monthly_below_allocations', ['amount' => number_format($allocated, 0, ',', '.') ]));
+            $this->addError('monthlyBudget', __('ui.monthly_below_allocations', ['amount' => number_format($allocated, 0, ',', '.')]));
+
             return;
         }
 
-        \Illuminate\Support\Facades\DB::table('monthly_budget_limits')->updateOrInsert(
+        DB::table('monthly_budget_limits')->updateOrInsert(
             ['user_id' => auth()->id(), 'month' => now()->month, 'year' => now()->year],
             ['amount' => $data['monthlyBudget'], 'updated_at' => now(), 'created_at' => now()]
         );
@@ -149,11 +152,12 @@ class Analysis extends Component
             ->where('month', $month)
             ->where('year', $year)
             ->first();
-        $limit = (int) \Illuminate\Support\Facades\DB::table('monthly_budget_limits')->where('user_id', auth()->id())->where('month', $month)->where('year', $year)->value('amount');
+        $limit = (int) DB::table('monthly_budget_limits')->where('user_id', auth()->id())->where('month', $month)->where('year', $year)->value('amount');
         $allocated = (int) Budget::where('month', $month)->where('year', $year)->when($budget, fn ($q) => $q->where('id', '<>', $budget->id))->sum('amount');
 
         if (! $limit) {
             $this->addError('budgetAmount', __('ui.set_monthly_limit_first'));
+
             return;
         }
 
@@ -164,6 +168,7 @@ class Analysis extends Component
 
         if ($limit && $allocated + $data['budgetAmount'] > $limit) {
             $this->addError('budgetAmount', __('ui.allocation_exceeds_limit'));
+
             return;
         }
 
@@ -310,7 +315,7 @@ class Analysis extends Component
             'analysisExpenseCategories' => Category::where('type', 'expense')->orderBy('name')->get(),
             'selectedAnalysisIncomeCategories' => Category::whereIn('id', $this->analysisIncomeCategoryIds)->orderBy('name')->pluck('name')->all(),
             'selectedAnalysisExpenseCategories' => Category::whereIn('id', $this->analysisExpenseCategoryIds)->orderBy('name')->pluck('name')->all(),
-            'monthlyBudget' => (int) \Illuminate\Support\Facades\DB::table('monthly_budget_limits')->where('user_id', auth()->id())->where('month', now()->month)->where('year', now()->year)->value('amount'),
+            'monthlyBudget' => (int) DB::table('monthly_budget_limits')->where('user_id', auth()->id())->where('month', now()->month)->where('year', now()->year)->value('amount'),
             'allocatedBudget' => (int) Budget::where('month', now()->month)->where('year', now()->year)->sum('amount'),
         ]);
     }

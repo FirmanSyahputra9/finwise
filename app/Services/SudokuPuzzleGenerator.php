@@ -85,6 +85,7 @@ class SudokuPuzzleGenerator
             $box = intdiv($row, $boxRows) * $boxColumnCount + intdiv($column, $boxColumns);
             if ($digit === 0) {
                 $emptyCount++;
+
                 continue;
             }
 

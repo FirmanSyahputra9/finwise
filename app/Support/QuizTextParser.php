@@ -95,7 +95,27 @@ class QuizTextParser
                     if ($question['inline_points'] === null) {
                         throw new InvalidArgumentException("Kategori {$category['name']}, soal ".($questionIndex + 1).': Nilai: wajib diisi karena kategori memakai set.');
                     }
-                    $question['points'] = $question['inline_points'];
+                    if (str_contains((string) $question['inline_points'], '=')) {
+                        $question['choice_points'] = [];
+                        foreach (explode(';', (string) $question['inline_points']) as $pointEntry) {
+                            if (preg_match('/^(\d+)=(\d+(?:\.\d{1,2})?)$/', trim($pointEntry), $parts) !== 1) {
+                                throw new InvalidArgumentException("Kategori {$category['name']}, soal ".($questionIndex + 1).': format Nilai per pilihan tidak valid.');
+                            }
+                            $question['choice_points'][(string) (int) $parts[1]] = $this->normalizePoints($parts[2]);
+                        }
+                        if (array_diff(array_keys($question['choices']), array_keys($question['choice_points'])) !== []
+                            || array_diff(array_keys($question['choice_points']), array_keys($question['choices'])) !== []) {
+                            throw new InvalidArgumentException("Kategori {$category['name']}, soal ".($questionIndex + 1).': Nilai wajib diisi untuk setiap pilihan.');
+                        }
+                        $correctChoicePoints = array_intersect_key($question['choice_points'], array_flip($question['answers']));
+                        if ($correctChoicePoints === []) {
+                            throw new InvalidArgumentException("Kategori {$category['name']}, soal ".($questionIndex + 1).': minimal satu jawaban benar dengan poin lebih dari nol diperlukan.');
+                        }
+                        $question['points'] = (string) ($question['choice_selection_mode'] === 'single' ? max($correctChoicePoints) : array_sum($correctChoicePoints));
+                        $question['points_per_choice'] = true;
+                    } else {
+                        $question['points'] = $question['inline_points'];
+                    }
                 }
                 unset($question['inline_points']);
             }
@@ -449,6 +469,7 @@ class QuizTextParser
         $section = 'context';
         $inlinePoints = null;
         $choiceLabel = 'inherit';
+        $choiceSelectionMode = null;
         $hasQuestion = false;
 
         foreach ($lines as $line) {
@@ -457,13 +478,16 @@ class QuizTextParser
                 $hasQuestion = true;
                 $prompt[] = $match[1];
             } elseif (preg_match('/^\s*nilai\s*:\s*(.*?)\s*$/iu', $line, $match) === 1) {
-                if (preg_match('/^\d+(?:\.\d{1,2})?$/', trim($match[1])) !== 1) {
+                if (preg_match('/^(?:\d+(?:\.\d{1,2})?|\d+=\d+(?:\.\d{1,2})?(?:;\d+=\d+(?:\.\d{1,2})?)*)$/', trim($match[1])) !== 1) {
                     throw new InvalidArgumentException("Kategori {$categoryName}, soal {$number}: Nilai: harus angka nol atau lebih (maksimal 2 desimal). ");
                 }
-                $inlinePoints = $this->normalizePoints(trim($match[1]));
+                $inlinePoints = str_contains($match[1], '=') ? trim($match[1]) : $this->normalizePoints(trim($match[1]));
                 $section = 'after_points';
             } elseif (preg_match('/^\s*label\s+pilihan\s+soal\s*:\s*(.*?)\s*$/iu', $line, $match) === 1) {
                 $choiceLabel = $this->parseChoiceLabel('Label pilihan soal', $match[1]);
+                $section = 'after_points';
+            } elseif (preg_match('/^\s*mode\s+jawaban\s*:\s*(satu|single|multi|multiple)\s*$/iu', $line, $match) === 1) {
+                $choiceSelectionMode = in_array(mb_strtolower($match[1]), ['multi', 'multiple'], true) ? 'multiple' : 'single';
                 $section = 'after_points';
             } elseif (preg_match('/^\s*pilihan\s+(\d+)\s*\.\s*(.*)$/iu', $line, $match) === 1) {
                 $id = (string) (int) $match[1];
@@ -509,8 +533,17 @@ class QuizTextParser
             throw new InvalidArgumentException("Kategori {$categoryName}, soal {$number}: minimal satu Pilihan diperlukan.");
         }
         $answers ??= [];
+        if ($inlinePoints !== null && str_contains($inlinePoints, '=')) {
+            $answers = [];
+            foreach (explode(';', $inlinePoints) as $entry) {
+                [$choiceId, $points] = array_pad(explode('=', trim($entry), 2), 2, '0');
+                if ((float) $points > 0) {
+                    $answers[] = (string) (int) $choiceId;
+                }
+            }
+        }
         if ($answers === []) {
-            throw new InvalidArgumentException("Kategori {$categoryName}, soal {$number}: Jawaban wajib diisi.");
+            throw new InvalidArgumentException("Kategori {$categoryName}, soal {$number}: minimal satu jawaban benar dengan poin lebih dari nol diperlukan.");
         }
         if (array_diff($answers, array_keys($choiceValues)) !== []) {
             throw new InvalidArgumentException("Kategori {$categoryName}, soal {$number}: Jawaban merujuk pilihan yang tidak ada.");
@@ -523,6 +556,9 @@ class QuizTextParser
             'answers' => $answers,
             'explanation' => implode("\n", $explanation),
             'inline_points' => $inlinePoints,
+            'points_per_choice' => false,
+            'choice_selection_mode' => $choiceSelectionMode ?? (count($answers) > 1 ? 'multiple' : 'single'),
+            'choice_points' => [],
             'choice_label' => $choiceLabel,
         ];
     }
