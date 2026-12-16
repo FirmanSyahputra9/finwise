@@ -1307,7 +1307,7 @@
                         <form wire:submit="joinRoom" class="flex gap-2"><input id="quiz-room-token" name="roomInput"
                                 wire:model="roomInput" autocomplete="off"
                                 placeholder="{{ __('ui.quiz_room_token_placeholder') }}"
-                                class="min-w-0 flex-1 rounded-xl border border-dark/15 bg-white px-3 py-2 text-sm"><button
+                                class="user-text-color-control min-w-0 flex-1 rounded-xl border border-dark/15 bg-white px-3 py-2 text-sm"><button
                                 type="submit"
                                 class="button-primary min-h-10 rounded-xl px-4 text-sm">{{ __('ui.quiz_room_join') }}</button>
                         </form>
@@ -1319,7 +1319,7 @@
                 <label class="sr-only" for="quiz-search">{{ __('ui.quiz_search') }}</label>
                 <input id="quiz-search" type="search" wire:model.live.debounce.300ms="quizSearch"
                     placeholder="{{ __('ui.quiz_search') }}"
-                    class="w-full rounded-xl border border-dark/15 bg-white px-4 py-3 text-sm">
+                    class="user-text-color-control w-full rounded-xl border border-dark/15 bg-white px-4 py-3 text-sm">
                 @if ($showingAllQuizzes)
                     <label class="sr-only" for="quiz-creator-filter">{{ __('ui.quiz_creator_filter') }}</label>
                     <select id="quiz-creator-filter" wire:model.live="quizCreatorFilter"

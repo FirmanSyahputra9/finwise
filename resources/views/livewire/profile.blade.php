@@ -68,26 +68,30 @@
 
                     <div class="text-center">
                         <p class="text-xl font-bold capitalize text-dark">{{ $user->name }}</p>
-                        <div x-data="{ async shareAccount() {
-                            const text = @js(__('ui.profile_share_text', ['name' => $user->name, 'id' => $user->profileId()]));
-                            const url = @js(url('/'));
-                            const message = `${text}\n${url}`;
-                            try {
-                                if (navigator.share) {
-                                    await navigator.share({ title: @js(__('ui.profile_share_title')), text: message });
-                                    return;
+                        <div x-data="{
+                            async shareAccount() {
+                                const text = @js(__('ui.profile_share_text', ['name' => $user->name, 'id' => $user->profileId()]));
+                                const url = @js(url('/'));
+                                const message = `${text}\n${url}`;
+                                try {
+                                    if (navigator.share) {
+                                        await navigator.share({ title: @js(__('ui.profile_share_title')), text: message });
+                                        return;
+                                    }
+                                    await navigator.clipboard.writeText(message);
+                                    window.finwiseToast?.show(@js(__('ui.profile_share_copied')), 'success');
+                                } catch (error) {
+                                    if (error?.name === 'AbortError') return;
+                                    window.finwiseToast?.show(@js(__('ui.profile_share_error')), 'error');
                                 }
-                                await navigator.clipboard.writeText(message);
-                                window.finwiseToast?.show(@js(__('ui.profile_share_copied')), 'success');
-                            } catch (error) {
-                                if (error?.name === 'AbortError') return;
-                                window.finwiseToast?.show(@js(__('ui.profile_share_error')), 'error');
                             }
-                        } }" class="mt-1 flex flex-wrap items-center justify-center gap-2">
+                        }" class="mt-1 flex flex-wrap items-center justify-center gap-2">
                             <p class="text-[13px] font-semibold text-ink">{{ __('ui.account_id') }}:
                                 {{ $user->profileId() }}</p>
-                            <button type="button" x-on:click="shareAccount()" aria-label="{{ __('ui.profile_share_account') }}"
-                                title="{{ __('ui.profile_share_account') }}" class="button-icon bg-main size-9 shadow-sm transition hover:-translate-y-0.5  hover:shadow-md active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nav">
+                            <button type="button" x-on:click="shareAccount()"
+                                aria-label="{{ __('ui.profile_share_account') }}"
+                                title="{{ __('ui.profile_share_account') }}"
+                                class="button-icon bg-main size-9 shadow-sm transition hover:-translate-y-0.5  hover:shadow-md active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nav">
                                 <x-icon name="share" class="size-4" />
                             </button>
                         </div>
@@ -436,7 +440,8 @@
                                     <div class="flex gap-2" role="group"
                                         aria-label="{{ __('ui.sparkle_style') }}">
                                         @foreach ([['heart', '♥', __('ui.sparkle_heart')], ['star', '★', __('ui.sparkle_star')], ['twinkle', '✦', __('ui.sparkle_twinkle')], ['flower', '❀', __('ui.sparkle_flower')]] as [$value, $symbol, $label])
-                                            <button type="button" class="appearance-choice user-text-color-control min-w-9 px-2 text-base"
+                                            <button type="button"
+                                                class="appearance-choice user-text-color-control min-w-9 px-2 text-base"
                                                 data-sparkle-setting="type" data-sparkle-value="{{ $value }}"
                                                 aria-label="{{ $label }}"
                                                 title="{{ $label }}">{{ $symbol }}</button>
@@ -448,7 +453,8 @@
                                     <div class="flex gap-2" role="group"
                                         aria-label="{{ __('ui.sparkle_count') }}">
                                         @foreach ([4, 8, 12, 16] as $count)
-                                            <button type="button" class="appearance-choice user-text-color-control min-w-9 px-2"
+                                            <button type="button"
+                                                class="appearance-choice user-text-color-control min-w-9 px-2"
                                                 data-sparkle-setting="count"
                                                 data-sparkle-value="{{ $count }}">{{ $count }}</button>
                                         @endforeach
@@ -491,13 +497,14 @@
                         class="card-3d w-full max-w-[339px] rounded-[20px] bg-white p-7">
                         <h2 class="text-center text-xl font-bold text-dark">{{ __('ui.edit_profile') }}</h2>
                         <label for="profile-name" class="label">{{ __('ui.name') }}</label><input
-                            id="profile-name" name="name" autocomplete="name" wire:model="name" class="field">
+                            id="profile-name" name="name" autocomplete="name" wire:model="name"
+                            class="field user-text-color-control">
                         @error('name')
                             <p class="text-xs text-red-500">{{ $message }}</p>
                         @enderror
                         <label for="profile-email" class="label">{{ __('ui.email') }}</label><input
                             id="profile-email" name="email" type="email" autocomplete="email"
-                            wire:model="email" class="field">
+                            wire:model="email" class="field user-text-color-control">
                         @error('email')
                             <p class="text-xs text-red-500">{{ $message }}</p>
                         @enderror
@@ -506,7 +513,8 @@
                                     wire:loading wire:target="updateProfile"
                                     class="app-spinner"></span>{{ __('ui.save') }}</button><button type="button"
                                 x-on:click="edit = false"
-                                class="btn-soft w-full max-w-[218px]">{{ __('ui.cancel') }}</button></div>
+                                class="user-text-color-control btn-soft w-full max-w-[218px]">{{ __('ui.cancel') }}</button>
+                        </div>
                     </form>
                 </x-modal-backdrop>
 
@@ -520,27 +528,29 @@
                         <label for="current-password"
                             class="label">{{ __('ui.current_password') }}</label><x-password-input
                             id="current-password" name="current_password" autocomplete="current-password"
-                            wire:model="currentPassword" class="field w-full" />
+                            wire:model="currentPassword" class="user-text-color-control field w-full" />
                         @error('currentPassword')
                             <p class="text-xs text-red-500">{{ $message }}</p>
                         @enderror
                         <label for="new-password"
                             class="label">{{ __('ui.new_password') }}</label><x-password-input id="new-password"
                             name="new_password" autocomplete="new-password" wire:model="newPassword"
-                            class="field w-full" />
+                            class="user-text-color-control field w-full" />
                         @error('newPassword')
                             <p class="text-xs text-red-500">{{ $message }}</p>
                         @enderror
                         <label for="new-password-confirmation"
                             class="label">{{ __('ui.repeat_password') }}</label><x-password-input
                             id="new-password-confirmation" name="new_password_confirmation"
-                            autocomplete="new-password" wire:model="newPassword_confirmation" class="field w-full" />
+                            autocomplete="new-password" wire:model="newPassword_confirmation"
+                            class="user-text-color-control field w-full" />
                         <div class="mt-6 flex flex-col items-center gap-3"><button
                                 class="btn inline-flex items-center justify-center gap-2 w-full max-w-[218px]"><span
                                     wire:loading wire:target="updatePassword"
                                     class="app-spinner"></span>{{ __('ui.update') }}</button><button type="button"
                                 x-on:click="security = false"
-                                class="btn-soft w-full max-w-[218px]">{{ __('ui.cancel') }}</button></div>
+                                class="user-text-color-control btn-soft w-full max-w-[218px]">{{ __('ui.cancel') }}</button>
+                        </div>
                     </form>
                 </x-modal-backdrop>
 

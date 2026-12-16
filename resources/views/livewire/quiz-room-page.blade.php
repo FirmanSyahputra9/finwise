@@ -9,7 +9,8 @@
                 <div>
                     <p class="text-xs text-dark/60">{{ __('ui.quiz_room_quiz') }}</p>
                     <h2 class="mt-1 font-semibold">{{ $room->quiz->title }}</h2>
-                    <p class="mt-1 flex items-center gap-2 text-sm text-dark/65"><span
+                    <p class="user-text-color-control mt-1 flex items-center gap-2 text-sm text-dark/65">
+                        <span
                             class="grid size-7 shrink-0 place-items-center overflow-hidden rounded-full bg-sky text-xs font-semibold text-on-sky">
                             @if ($room->creator->profile_photo_path)
                                 <img src="{{ route('profile.photo.show', ['path' => $room->creator->profile_photo_path]) }}"
@@ -17,12 +18,14 @@
                                     class="h-full w-full object-cover">@else{{ $room->creator->initials() }}
                             @endif
                         </span>
-                        {{ __('ui.quiz_created_by', ['name' => $room->creator->name]) }}</p>
+                        {{ __('ui.quiz_created_by', ['name' => $room->creator->name]) }}
+                    </p>
                 </div><span
                     class="rounded-full bg-light px-3 py-1 text-xs font-medium">{{ __('ui.quiz_room_status_' . $room->status()) }}</span>
             </div>
             @if ($room->welcome_message)
-                <p class="whitespace-pre-line rounded-xl bg-light/60 p-3 text-sm">{{ $room->welcome_message }}</p>
+                <p class="user-text-color-control whitespace-pre-line rounded-xl bg-light/60 p-3 text-sm">
+                    {{ $room->welcome_message }}</p>
             @endif
             <dl class="grid gap-2 rounded-xl border border-dark/10 p-3 text-sm sm:grid-cols-2">
                 <div>
@@ -91,7 +94,7 @@
                                             class="h-full w-full object-cover">@else{{ $member->initials() }}
                                     @endif
                                 </span>
-                                <span class="truncate">{{ $member->name }}</span></span>
+                                <span class="user-text-color-control truncate">{{ $member->name }}</span></span>
                             @if ($isCreator)
                                 <div x-data="{ menuOpen: false }" x-on:click.outside="menuOpen = false"
                                     x-on:keydown.escape.window="menuOpen = false" class="relative ml-auto"><button
