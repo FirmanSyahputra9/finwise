@@ -607,11 +607,18 @@ const closeInstallHelp = (restoreFocus = true) => {
     if (restoreFocus && installHelpTrigger?.isConnected) installHelpTrigger.focus();
     installHelpTrigger = null;
 };
+const updateCachedPages = (type) => navigator.serviceWorker?.controller?.postMessage({ type });
 document.addEventListener('click', (event) => {
     const target = event.target instanceof Element ? event.target : null;
     if (target?.closest('button')?.getAttribute('wire:click') === 'logout') {
         clearInstallPromptDismissal();
-        navigator.serviceWorker?.controller?.postMessage({ type: 'FINWISE_CLEAR_PAGE_CACHE' });
+        updateCachedPages('FINWISE_CLEAR_PAGE_CACHE');
+    }
+}, true);
+document.addEventListener('submit', (event) => {
+    const form = event.target instanceof HTMLFormElement ? event.target : null;
+    if (form && ['/login', '/register'].includes(new URL(form.action, location.href).pathname)) {
+        updateCachedPages('FINWISE_RESET_PAGE_CACHE');
     }
 }, true);
 updateInstallPromptVisibility();

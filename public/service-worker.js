@@ -1,27 +1,71 @@
 const CACHE_VERSION = new URL(self.location.href).searchParams.get('v') || '1.0.6.0';
 const CACHE_NAME = `finwise-shell-${CACHE_VERSION}`;
 const PAGE_CACHE_NAME = `finwise-pages-${CACHE_VERSION}`;
+const PAGE_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const PAGE_ACTIVITY_URL = new URL('/__finwise-page-cache-activity__', self.location.origin).href;
 const APP_SHELL = ['/offline.html', '/offline.js', '/manifest.webmanifest', '/favicon.ico', '/apple-touch-icon.png', '/icons/finwise.svg', '/app/icons/finwise-180.png', '/app/icons/finwise-192.png', '/app/icons/finwise-512.png'];
 const PAGE_CACHE_EXCLUSIONS = ['/login', '/register', '/logout', '/transactions/sync', '/livewire/'];
 
 function canCachePage(request, response) {
     const url = new URL(request.url);
+    const responseUrl = response.url ? new URL(response.url) : url;
     return response.ok
         && response.headers.get('content-type')?.includes('text/html')
-        && !PAGE_CACHE_EXCLUSIONS.some((path) => url.pathname === path || url.pathname.startsWith(`${path}/`));
+        && responseUrl.origin === self.location.origin
+        && !PAGE_CACHE_EXCLUSIONS.some((path) => [url.pathname, responseUrl.pathname]
+            .some((pathname) => pathname === path || pathname.startsWith(`${path}/`)));
 }
 
 async function fetchAndCachePage(request) {
     const response = await fetch(request);
+    const responseUrl = response.url ? new URL(response.url) : null;
+    if (response.redirected && responseUrl?.pathname === '/login') {
+        try {
+            const cache = await caches.open(PAGE_CACHE_NAME);
+            const keys = await cache.keys();
+            if (keys.some((key) => key.url !== PAGE_ACTIVITY_URL)) await touchPageCache(cache);
+        } catch (_) {}
+    }
     if (canCachePage(request, response)) {
-        try { await (await caches.open(PAGE_CACHE_NAME)).put(request, response.clone()); } catch (_) {}
+        try {
+            const cache = await caches.open(PAGE_CACHE_NAME);
+            await cache.put(request, response.clone());
+            await touchPageCache(cache);
+        } catch (_) {}
     }
     return response;
 }
 
+async function touchPageCache(cache) {
+    await cache.put(PAGE_ACTIVITY_URL, new Response(JSON.stringify({ lastActivity: Date.now() }), {
+        headers: { 'Content-Type': 'application/json' },
+    }));
+}
+
 async function cachedPage(request) {
     const cache = await caches.open(PAGE_CACHE_NAME);
-    return (await cache.match(request)) || cache.match(request, { ignoreSearch: true });
+    const page = (await cache.match(request)) || await cache.match(request, { ignoreSearch: true });
+    const activity = await cache.match(PAGE_ACTIVITY_URL);
+    let lastActivity = activity ? Number((await activity.json()).lastActivity) : 0;
+    if (!lastActivity) {
+        const cachedRequests = await cache.keys();
+        const cachedPages = await Promise.all(cachedRequests
+            .filter((cachedRequest) => cachedRequest.url !== PAGE_ACTIVITY_URL)
+            .map((cachedRequest) => cache.match(cachedRequest)));
+        lastActivity = Math.max(0, ...cachedPages.map((cachedPage) => Date.parse(cachedPage?.headers.get('date') || '') || 0));
+    }
+
+    if (!lastActivity || Date.now() - lastActivity > PAGE_CACHE_TTL_MS) {
+        await caches.delete(PAGE_CACHE_NAME);
+        return null;
+    }
+
+    return page || null;
+}
+
+async function resetPageCache() {
+    await caches.delete(PAGE_CACHE_NAME);
+    await touchPageCache(await caches.open(PAGE_CACHE_NAME));
 }
 
 self.addEventListener('install', (event) => {
@@ -95,6 +139,11 @@ self.addEventListener('sync', (event) => {
 self.addEventListener('message', (event) => {
     if (event.data?.type === 'FINWISE_CLEAR_PAGE_CACHE') {
         event.waitUntil(caches.delete(PAGE_CACHE_NAME));
+        return;
+    }
+
+    if (event.data?.type === 'FINWISE_RESET_PAGE_CACHE') {
+        event.waitUntil(resetPageCache());
         return;
     }
 

@@ -45,11 +45,18 @@ it('caches previously opened pages and their assets for offline viewing and clea
         ->toContain("request.mode === 'navigate'")
         ->toContain("request.headers.has('X-Livewire-Navigate')")
         ->toContain('cache.match(request, { ignoreSearch: true })')
+        ->toContain('const PAGE_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000')
+        ->toContain('Date.now() - lastActivity > PAGE_CACHE_TTL_MS')
+        ->toContain("response.redirected && responseUrl?.pathname === '/login'")
+        ->toContain('[url.pathname, responseUrl.pathname]')
         ->toContain("['script', 'style', 'image', 'font']")
         ->toContain("event.data?.type === 'FINWISE_CLEAR_PAGE_CACHE'")
+        ->toContain("event.data?.type === 'FINWISE_RESET_PAGE_CACHE'")
         ->toContain("'/transactions/sync'")
         ->toContain("'/livewire/'");
 
     expect($offlineScript)
-        ->toContain("postMessage({ type: 'FINWISE_CLEAR_PAGE_CACHE' })");
+        ->toContain("updateCachedPages('FINWISE_CLEAR_PAGE_CACHE')")
+        ->toContain("updateCachedPages('FINWISE_RESET_PAGE_CACHE')")
+        ->toContain("['/login', '/register'].includes(new URL(form.action, location.href).pathname)");
 });

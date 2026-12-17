@@ -12,6 +12,8 @@ use Illuminate\View\View;
 
 class AuthController extends Controller
 {
+    private const REMEMBER_DURATION_MINUTES = 7 * 24 * 60;
+
     public function create(): View
     {
         return view('auth.login');
@@ -23,6 +25,8 @@ class AuthController extends Controller
             'email' => ['required', 'email'],
             'password' => ['required', 'string'],
         ]);
+
+        Auth::guard()->setRememberDuration(self::REMEMBER_DURATION_MINUTES);
 
         if (! Auth::attempt($credentials, $request->boolean('remember'))) {
             return back()->withErrors(['email' => __('ui.invalid_credentials')])->onlyInput('email');
