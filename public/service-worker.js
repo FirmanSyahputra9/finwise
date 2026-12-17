@@ -4,7 +4,7 @@ const PAGE_CACHE_NAME = `finwise-pages-${CACHE_VERSION}`;
 const PAGE_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const PAGE_ACTIVITY_URL = new URL('/__finwise-page-cache-activity__', self.location.origin).href;
 const APP_SHELL = ['/offline.html', '/offline.js', '/manifest.webmanifest', '/favicon.ico', '/apple-touch-icon.png', '/icons/finwise.svg', '/app/icons/finwise-180.png', '/app/icons/finwise-192.png', '/app/icons/finwise-512.png'];
-const PAGE_CACHE_EXCLUSIONS = ['/login', '/register', '/logout', '/transactions/sync', '/livewire/'];
+const PAGE_CACHE_EXCLUSIONS = ['/login', '/register', '/logout', '/offline.html', '/transactions/sync', '/livewire/'];
 
 function canCachePage(request, response) {
     const url = new URL(request.url);
@@ -29,22 +29,35 @@ async function fetchAndCachePage(request) {
     if (canCachePage(request, response)) {
         try {
             const cache = await caches.open(PAGE_CACHE_NAME);
-            await cache.put(request, response.clone());
-            await touchPageCache(cache);
+            await cache.put(request, normalizePageResponse(response));
+            await touchPageCache(cache, request.url);
         } catch (_) {}
     }
     return response;
 }
 
-async function touchPageCache(cache) {
-    await cache.put(PAGE_ACTIVITY_URL, new Response(JSON.stringify({ lastActivity: Date.now() }), {
+function normalizePageResponse(response) {
+    const headers = new Headers(response.headers);
+    const vary = (headers.get('vary') || '').split(',').map((value) => value.trim()).filter((value) => value && value.toLowerCase() !== 'x-livewire-navigate');
+    if (vary.length) headers.set('vary', vary.join(', '));
+    else headers.delete('vary');
+
+    const copy = response.clone();
+    return new Response(copy.body, { status: copy.status, statusText: copy.statusText, headers });
+}
+
+async function touchPageCache(cache, pageUrl = null) {
+    const previous = await cache.match(PAGE_ACTIVITY_URL);
+    const previousActivity = previous ? await previous.json() : {};
+    await cache.put(PAGE_ACTIVITY_URL, new Response(JSON.stringify({
+        lastActivity: Date.now(),
+        lastPageUrl: pageUrl || previousActivity.lastPageUrl || null,
+    }), {
         headers: { 'Content-Type': 'application/json' },
     }));
 }
 
-async function cachedPage(request) {
-    const cache = await caches.open(PAGE_CACHE_NAME);
-    const page = (await cache.match(request)) || await cache.match(request, { ignoreSearch: true });
+async function isPageCacheFresh(cache) {
     const activity = await cache.match(PAGE_ACTIVITY_URL);
     let lastActivity = activity ? Number((await activity.json()).lastActivity) : 0;
     if (!lastActivity) {
@@ -60,7 +73,34 @@ async function cachedPage(request) {
         return null;
     }
 
-    return page || null;
+    return true;
+}
+
+async function cachedPage(request) {
+    const cache = await caches.open(PAGE_CACHE_NAME);
+    if (!await isPageCacheFresh(cache)) return null;
+    return (await cache.match(request)) || (await cache.match(request, { ignoreSearch: true })) || null;
+}
+
+async function latestCachedPage() {
+    const cache = await caches.open(PAGE_CACHE_NAME);
+    if (!await isPageCacheFresh(cache)) return null;
+
+    const activityResponse = await cache.match(PAGE_ACTIVITY_URL);
+    const activity = activityResponse ? await activityResponse.json() : {};
+    if (activity.lastPageUrl) {
+        const lastPage = await cache.match(activity.lastPageUrl, { ignoreSearch: true });
+        if (lastPage) return lastPage;
+    }
+
+    const keys = (await cache.keys()).reverse();
+    for (const key of keys) {
+        if (key.url === PAGE_ACTIVITY_URL || new URL(key.url).pathname === '/offline.html') continue;
+        const page = await cache.match(key);
+        if (page) return page;
+    }
+
+    return null;
 }
 
 async function resetPageCache() {
@@ -88,13 +128,16 @@ self.addEventListener('fetch', (event) => {
     if (url.pathname === '/offline.js' && url.searchParams.has('__finwise_daily_check')) return;
 
     if (request.mode === 'navigate') {
-        event.respondWith(fetchAndCachePage(request).catch(async () => (await cachedPage(request)) || (await caches.match('/offline.html')) || Response.error()));
+        event.respondWith(fetchAndCachePage(request).catch(async () => {
+            const cached = url.pathname === '/offline.html' ? null : await cachedPage(request);
+            return cached || (await latestCachedPage()) || (await caches.match('/offline.html')) || Response.error();
+        }));
         return;
     }
 
     // Livewire's wire:navigate requests use GET HTML fetches rather than browser navigations.
     if (request.method === 'GET' && request.headers.has('X-Livewire-Navigate') && request.headers.get('accept')?.includes('text/html')) {
-        event.respondWith(fetchAndCachePage(request).catch(async () => (await cachedPage(request)) || Response.error()));
+        event.respondWith(fetchAndCachePage(request).catch(async () => (await cachedPage(request)) || (await latestCachedPage()) || Response.error()));
         return;
     }
 
