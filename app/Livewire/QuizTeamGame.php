@@ -5,6 +5,7 @@ namespace App\Livewire;
 use App\Models\QuizTeamSession;
 use App\Models\User;
 use App\Notifications\QuizTeamNotification;
+use App\Support\ChatContactNames;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -288,6 +289,12 @@ class QuizTeamGame extends Component
         sort($correctAnswersSorted);
         $finalAnswerCorrect = $isFinalized && $selectedFinalAnswersSorted === $correctAnswersSorted;
         $memberAnswers = collect($room->answer_selections ?? []);
+        $contactNames = ChatContactNames::forOwner((int) Auth::id());
+        $roster = collect($room->roster_snapshot)->map(function (array $member) use ($contactNames): array {
+            $member['display_name'] = $contactNames->get((int) $member['id']) ?: $member['name'];
+
+            return $member;
+        });
         $memberSelections = $memberAnswers->mapWithKeys(fn (array $answers, int $userId): array => [
             (int) $userId => collect($question['choices'])->only($answers)
                 ->map(fn (string $choice, string $letter): string => $letter.'. '.$choice)
@@ -297,7 +304,7 @@ class QuizTeamGame extends Component
         $isLastQuestion = $room->question_index + 1 >= count($room->questions_snapshot);
 
         return view('livewire.quiz-team-game', compact(
-            'room', 'question', 'correctAnswers', 'multipleAnswers', 'memberAnswers', 'memberSelections', 'remainingSeconds', 'isFinalized', 'finalAnswerCorrect', 'isLastQuestion',
+            'room', 'question', 'correctAnswers', 'multipleAnswers', 'memberAnswers', 'memberSelections', 'remainingSeconds', 'isFinalized', 'finalAnswerCorrect', 'isLastQuestion', 'roster',
         ));
     }
 }

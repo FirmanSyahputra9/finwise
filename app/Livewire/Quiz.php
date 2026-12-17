@@ -9,6 +9,7 @@ use App\Models\Quiz as QuizModel;
 use App\Models\QuizAttempt;
 use App\Models\QuizRoom;
 use App\Models\QuizTeam;
+use App\Support\ChatContactNames;
 use App\Support\Quiz\QuizRankingQuery;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
@@ -378,6 +379,12 @@ class Quiz extends Component
         $globalPlayerRank = $this->showingGlobalRanking
             ? $globalLeaderboard->search(fn (object $player): bool => (int) $player->user_id === (int) Auth::id())
             : null;
+        $contactNames = ChatContactNames::forOwner($userId);
+        foreach ([$quizLeaderboard, $globalLeaderboard] as $ranking) {
+            $ranking->each(function (object $player) use ($contactNames): void {
+                $player->display_name = $contactNames->get((int) $player->user_id) ?: $player->name;
+            });
+        }
 
         return view('livewire.quiz', compact('ownQuizzes', 'searchResults', 'popularQuizzes', 'allQuizzes', 'playingQuiz', 'playingQuestion', 'attemptQuestionCount', 'questionNavigationEnabled', 'questionNavigationAnswered', 'questionNavigationAnswers', 'questionNavigationDoubtful', 'categoryDurationMode', 'categoryTimeRemaining', 'categoryLastQuestion', 'categoryHasNext', 'activeTimerEndAt', 'pendingQuiz', 'pendingQuestionCount', 'historyQuiz', 'historyAttempts', 'historyAttempt', 'rankingQuiz', 'quizLeaderboard', 'playerRank', 'globalLeaderboard', 'globalPlayerRank', 'pendingTeamInvitationCount', 'activeTeam', 'unfinishedActiveRoomCount'));
     }

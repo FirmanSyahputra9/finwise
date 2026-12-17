@@ -20,7 +20,7 @@
                             class="h-full w-full object-cover">@else{{ $room->creator->initials() }}
                     @endif
                 </span>
-                {{ __('ui.quiz_created_by', ['name' => $room->creator->name]) }}
+                <span class="min-w-0"><span class="block truncate">{{ __('ui.quiz_created_by', ['name' => $room->creator->display_name ?? $room->creator->name]) }}</span>@if (($room->creator->display_name ?? $room->creator->name) !== $room->creator->name)<span class="block truncate text-[10px] text-dark/50">{{ $room->creator->name }}</span>@endif</span>
             </p>
             @if ($room->welcome_message)
                 <p class="user-text-color-control whitespace-pre-line rounded-xl bg-light/60 p-3 text-sm">
@@ -129,7 +129,7 @@
                                             class="h-full w-full object-cover">@else{{ $member->initials() }}
                                     @endif
                                 </span>
-                                <span class="user-text-color-control truncate">{{ $member->name }}</span></span>
+                                <span class="min-w-0"><span class="user-text-color-control block truncate">{{ $member->display_name ?? $member->name }}</span>@if (($member->display_name ?? $member->name) !== $member->name)<span class="block truncate text-[10px] text-dark/50">{{ $member->name }}</span>@endif</span></span>
 
                             <div class="ml-auto flex shrink-0 items-center gap-1">
                                 @if ($member->completed_in_room && $isCreator)
@@ -192,7 +192,7 @@
                             @endif
                         </span>
                         <span class="truncate">#{{ (int) $leaderboard->firstItem() + $index }} ·
-                            {{ $attempt->user->name }}</span></span><span
+                            {{ $attempt->user->display_name ?? $attempt->user->name }}@if (($attempt->user->display_name ?? $attempt->user->name) !== $attempt->user->name)<span class="block truncate text-[10px] text-dark/50">{{ $attempt->user->name }}</span>@endif</span></span><span
                         class="shrink-0 text-right tabular-nums">{{ $attempt->score_points ?? $attempt->score }} /
                         {{ $attempt->max_score_points ?? $attempt->total_questions }}<span
                             class="block text-xs text-dark/60">
@@ -230,7 +230,7 @@
                                     class="h-full w-full object-cover">@else{{ $attempt->user->initials() }}
                             @endif
                         </span>
-                        <span class="truncate">{{ $attempt->user->name }}</span></span><span
+                        <span class="min-w-0"><span class="block truncate">{{ $attempt->user->display_name ?? $attempt->user->name }}</span>@if (($attempt->user->display_name ?? $attempt->user->name) !== $attempt->user->name)<span class="block truncate text-[10px] text-dark/50">{{ $attempt->user->name }}</span>@endif</span></span><span
                         class="shrink-0 tabular-nums">{{ $attempt->score_points ?? $attempt->score }} /
                         {{ $attempt->max_score_points ?? $attempt->total_questions }}</span></button>
                 @endforeach @if ($visibleResults->hasPages())
@@ -271,7 +271,7 @@
                             @endif
                         </span>
                         <span class="truncate">{{ __('ui.quiz_room_my_result') }} ·
-                            {{ $selectedAttempt->user->name }}</span>
+                            {{ $selectedAttempt->user->display_name ?? $selectedAttempt->user->name }}</span>@if (($selectedAttempt->user->display_name ?? $selectedAttempt->user->name) !== $selectedAttempt->user->name)<span class="block text-xs text-dark/50">{{ $selectedAttempt->user->name }}</span>@endif
                     </h2><button type="button" wire:click="closeAttemptResult"
                         class="user-text-color-control button-secondary rounded-lg px-3 py-2">{{ __('ui.quiz_back') }}</button>
                 </div>

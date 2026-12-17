@@ -110,11 +110,11 @@
 
                     <section class="space-y-2 rounded-xl bg-light/60 p-3">
                         <h3 class="text-sm font-semibold">{{ __('ui.quiz_team_choices') }}</h3>
-                        @foreach ($room->roster_snapshot as $member)
+                        @foreach ($roster as $member)
                             @continue(! $isLeader && (int) $member['id'] === (int) $room->team->leader_id)
                             @php($memberAnswer = $memberAnswers->get($member['id']))
                             <p class="text-sm">
-                                <span class="font-medium">{{ $member['name'] }}:</span>
+                                <span class="font-medium">{{ $member['display_name'] }}:</span>@if ($member['display_name'] !== $member['name'])<span class="ml-1 text-[10px] text-dark/50">({{ $member['name'] }})</span>@endif
                                 @if ($isLeader && (int) $member['id'] === (int) $room->team->leader_id)
                                     <span class="text-dark/50">{{ __('ui.quiz_team_waiting_choice') }}</span>
                                 @elseif ($memberAnswer)

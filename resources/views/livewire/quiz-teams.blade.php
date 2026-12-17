@@ -32,7 +32,7 @@
                                 @forelse ($inviteableContacts as $contact)
                                     <label class="flex items-center gap-2 rounded-xl bg-light/60 px-3 py-2 text-sm">
                                         <input id="quiz-team-invitee-{{ $contact->id }}" name="invitees[]" type="checkbox" wire:model="selectedInvitees" value="{{ $contact->id }}" class="accent-nav">
-                                        <span>{{ $contact->name }}</span>
+                                        <span class="min-w-0"><span class="block truncate">{{ $contact->display_name ?? $contact->name }}</span>@if (($contact->display_name ?? $contact->name) !== $contact->name)<span class="block truncate text-[10px] text-dark/50">{{ $contact->name }}</span>@endif</span>
                                     </label>
                                 @empty
                                     <p class="rounded-xl bg-light/60 p-3 text-sm text-dark/60">{{ __('ui.quiz_team_no_contacts') }}</p>
@@ -54,7 +54,7 @@
                 <article wire:key="quiz-team-invite-{{ $invitation->id }}" class="card-3d space-y-3 rounded-2xl bg-white p-4">
                     <div>
                         <h3 class="font-semibold">{{ $invitation->team->name }}</h3>
-                        <p class="mt-1 text-xs text-dark/60">{{ $invitation->team->quiz->title }} · {{ __('ui.quiz_team_invited_by', ['name' => $invitation->team->leader->name]) }}</p>
+                        <p class="mt-1 text-xs text-dark/60">{{ $invitation->team->quiz->title }} · {{ __('ui.quiz_team_invited_by', ['name' => $invitation->team->leader->display_name ?? $invitation->team->leader->name]) }}</p>
                     </div>
                     <div class="flex gap-2">
                         <button type="button" wire:click="acceptInvitation({{ $invitation->team_id }})" class="btn min-h-10 flex-1">{{ __('ui.quiz_team_accept') }}</button>
@@ -82,7 +82,7 @@
                             @if ($activeSession)
                                 <span class="mt-2 inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800"><span class="size-1.5 rounded-full bg-emerald-600"></span>{{ __('ui.quiz_team_active_badge') }}</span>
                             @endif
-                            @unless ($isLeader)<p class="mt-1 text-xs text-dark/60">{{ __('ui.quiz_team_leader', ['name' => $team->leader->name]) }}</p>@endunless
+                            @unless ($isLeader)<p class="mt-1 text-xs text-dark/60">{{ __('ui.quiz_team_leader', ['name' => $team->leader->display_name ?? $team->leader->name]) }}</p>@endunless
                         </div>
                         <div class="flex shrink-0 items-center gap-2">
                             <span class="rounded-full bg-light px-3 py-1 text-xs font-semibold">{{ count($team->member_ids ?? []) }} {{ __('ui.quiz_team_members') }}</span>
@@ -102,7 +102,7 @@
                     <div class="space-y-1 text-sm">
                         @foreach ($team->members ?? [] as $member)
                             <div class="flex items-center justify-between gap-2">
-                                <span>{{ $member['name'] }} @if ((int) $member['id'] === (int) $team->leader_id)<span class="text-xs text-dark/50">({{ __('ui.quiz_team_leader_label') }})</span>@endif</span>
+                                <span class="min-w-0"><span class="block truncate">{{ $member['display_name'] ?? $member['name'] }} @if ((int) $member['id'] === (int) $team->leader_id)<span class="text-xs text-dark/50">({{ __('ui.quiz_team_leader_label') }})</span>@endif</span>@if (($member['display_name'] ?? $member['name']) !== $member['name'])<span class="block truncate text-[10px] text-dark/50">{{ $member['name'] }}</span>@endif</span>
                                 @if ($isLeader && (int) $member['id'] !== (int) $team->leader_id)
                                     <button type="button" wire:click="removeMember({{ $team->id }}, {{ $member['id'] }})" wire:loading.attr="disabled" wire:target="removeMember({{ $team->id }}, {{ $member['id'] }})" title="{{ $hasPlayed ? __('ui.quiz_team_roster_locked') : __('ui.quiz_team_remove') }}" @disabled($hasPlayed) class="text-xs text-red-700 disabled:cursor-not-allowed disabled:opacity-40">{{ __('ui.quiz_team_remove') }}</button>
                                 @endif
@@ -136,7 +136,7 @@
                             <select id="quiz-team-invite-{{ $team->id }}" wire:model="inviteUserIds.{{ $team->id }}" class="min-w-0 flex-1 rounded-xl border border-dark/15 bg-white px-3 py-2 text-sm">
                                 <option value="">{{ __('ui.quiz_team_choose_member') }}</option>
                                 @foreach ($teamContacts as $contact)
-                                    <option value="{{ $contact->id }}">{{ $contact->name }}</option>
+                                    <option value="{{ $contact->id }}">{{ $contact->display_name ?? $contact->name }}{{ ($contact->display_name ?? $contact->name) !== $contact->name ? ' · '.$contact->name : '' }}</option>
                                 @endforeach
                             </select>
                             <button type="button" wire:click="inviteMember({{ $team->id }})" class="rounded-xl bg-light px-3 text-sm font-semibold text-dark">{{ __('ui.quiz_team_invite') }}</button>
@@ -180,7 +180,7 @@
                         @if ($expandedTeamSessionId === $teamScore->id)
                             <div class="mt-3 space-y-1 border-t border-dark/5 pt-3 text-sm">
                                 @foreach ($teamScore->roster_snapshot as $member)
-                                    <p>{{ $member['name'] }}</p>
+                                    <p>{{ $member['display_name'] ?? $member['name'] }}@if (($member['display_name'] ?? $member['name']) !== $member['name']) <span class="text-[10px] text-dark/50">({{ $member['name'] }})</span>@endif</p>
                                 @endforeach
                             </div>
                         @endif

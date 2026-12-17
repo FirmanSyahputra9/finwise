@@ -21,6 +21,7 @@
     --color-contrast-surface-hover: #0E3E3E;
     --color-contrast-focus: #00A982;
     --color-contrast-border: #F1FFF3;
+    --color-pagination-surface: rgb(255 255 255 / 78%);
     --color-ocean: #0068FF;  /* Ocean Blue */
     --color-on-ocean: #071512;
     --color-blue: #3299FF;   /* Blue Button */
@@ -504,6 +505,7 @@ html[data-theme="dark"] {
     --color-on-nav: #071512;
     --color-on-ocean: #071512;
     --color-on-blue: #ffffff;
+    --color-pagination-surface: rgb(16 25 29 / 78%);
     --app-shell-background: radial-gradient(ellipse at 50% 0, color-mix(in srgb, var(--color-main) 12%, #142126) 0, #101a1e 57%, #0b1215 100%);
 }
 

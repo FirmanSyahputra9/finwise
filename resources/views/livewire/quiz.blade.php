@@ -138,9 +138,9 @@
                                     <tr wire:key="quiz-global-rank-{{ $player->user_id }}"
                                         class="border-b border-dark/5 {{ (int) $player->user_id === (int) auth()->id() ? 'bg-light/70 font-semibold' : '' }}">
                                         <td class="py-2.5 pr-2">{{ $index + 1 }}</td>
-                                        <td class="max-w-32 truncate py-2.5 pr-2">{{ $player->name }} @if ((int) $player->user_id === (int) auth()->id())
+                                        <td class="max-w-32 py-2.5 pr-2"><span class="block truncate">{{ $player->display_name ?? $player->name }} @if ((int) $player->user_id === (int) auth()->id())
                                                 <span class="text-[10px] text-dark/50">({{ __('ui.quiz_you') }})</span>
-                                            @endif
+                                            @endif</span>@if (($player->display_name ?? $player->name) !== $player->name)<span class="block truncate text-[10px] text-dark/50">{{ $player->name }}</span>@endif
                                         </td>
                                         <td class="py-2.5 text-right tabular-nums">
                                             {{ number_format($player->average_percentile, 1) }}%</td>
@@ -1830,10 +1830,10 @@
                                     <tr wire:key="quiz-rank-{{ $player->user_id }}"
                                         class="border-b border-dark/5 {{ (int) $player->user_id === (int) auth()->id() ? 'bg-light/70 font-semibold' : '' }}">
                                         <td class="py-2.5 pr-2">{{ $index + 1 }}</td>
-                                        <td class="max-w-40 truncate py-2.5 pr-2">{{ $player->name }} @if ((int) $player->user_id === (int) auth()->id())
+                                        <td class="max-w-40 py-2.5 pr-2"><span class="block truncate">{{ $player->display_name ?? $player->name }} @if ((int) $player->user_id === (int) auth()->id())
                                                 <span
                                                     class="text-[10px] text-dark/50">({{ __('ui.quiz_you') }})</span>
-                                            @endif
+                                            @endif</span>@if (($player->display_name ?? $player->name) !== $player->name)<span class="block truncate text-[10px] text-dark/50">{{ $player->name }}</span>@endif
                                         </td>
                                         <td class="py-2.5 text-right tabular-nums">{{ $player->best_score }} /
                                             {{ $player->total_questions }}</td>

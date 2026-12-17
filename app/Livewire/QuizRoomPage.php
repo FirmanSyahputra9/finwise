@@ -4,6 +4,7 @@ namespace App\Livewire;
 
 use App\Models\QuizAttempt;
 use App\Models\QuizRoom;
+use App\Support\ChatContactNames;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -126,6 +127,15 @@ class QuizRoomPage extends Component
                 ->paginate(5, pageName: 'leaderboardPage');
         }
         $selectedAttempt = $this->selectedAttemptId === null ? null : QuizAttempt::query()->whereKey($this->selectedAttemptId)->where('quiz_room_id', $this->room->id)->where('status', 'completed')->firstOrFail();
+        $contactNames = ChatContactNames::forOwner((int) Auth::id());
+        $this->room->creator->setAttribute('display_name', $contactNames->get($this->room->creator_id) ?: $this->room->creator->name);
+        foreach ([$members, $leaderboard, $visibleResults] as $people) {
+            $people?->each(function ($row) use ($contactNames): void {
+                $person = $row instanceof QuizAttempt ? $row->user : $row;
+                $person->setAttribute('display_name', $contactNames->get($person->id) ?: $person->name);
+            });
+        }
+        $selectedAttempt?->user->setAttribute('display_name', $contactNames->get($selectedAttempt->user_id) ?: $selectedAttempt->user->name);
 
         return view('livewire.quiz-room-page', compact('isCreator', 'isMember', 'completed', 'myAttempts', 'memberCount', 'members', 'canSeeLeaderboard', 'canSeeOtherResults', 'leaderboard', 'visibleResults', 'selectedAttempt'));
     }

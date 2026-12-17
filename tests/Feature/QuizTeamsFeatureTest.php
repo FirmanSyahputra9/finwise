@@ -5,6 +5,7 @@ use App\Livewire\Quiz as QuizPage;
 use App\Livewire\QuizTeamGame;
 use App\Livewire\QuizTeams;
 use App\Models\ChatConnection;
+use App\Models\ChatContactNickname;
 use App\Models\Quiz;
 use App\Models\QuizTeam;
 use App\Models\QuizTeamSession;
@@ -33,6 +34,33 @@ function quizTeamSession(Quiz $quiz, QuizTeam $team, User $leader, string $statu
         'roster_key' => hash('sha256', implode(',', $team->member_ids)), 'answer_selections' => [],
     ]);
 }
+
+it('shows a connected contact private nickname in quiz team rosters with their account name below', function () {
+    $quiz = quizTeamFixture();
+    $owner = User::factory()->create(['name' => 'Nama Pemilik']);
+    $contact = User::factory()->create(['name' => 'Nama Asli']);
+    ChatConnection::query()->create([
+        'user_one_id' => min($owner->id, $contact->id),
+        'user_two_id' => max($owner->id, $contact->id),
+        'requested_by' => $owner->id,
+        'status' => 'accepted',
+    ]);
+    ChatContactNickname::query()->create(['owner_id' => $owner->id, 'contact_id' => $contact->id, 'nickname' => 'Panggilan Privat']);
+    $team = QuizTeam::query()->create([
+        'quiz_id' => $quiz->id, 'leader_id' => $contact->id, 'name' => 'Tim Nama',
+        'member_ids' => [$contact->id, $owner->id],
+        'members' => [['id' => $contact->id, 'name' => $contact->name], ['id' => $owner->id, 'name' => $owner->name]],
+        'invitee_ids' => [],
+    ]);
+
+    Livewire::actingAs($owner)->test(QuizTeams::class, ['quiz' => $quiz->id])
+        ->assertSee('Panggilan Privat')
+        ->assertSee('Nama Asli')
+        ->assertSee($team->name);
+
+    Livewire::actingAs($contact)->test(QuizTeams::class, ['quiz' => $quiz->id])
+        ->assertDontSee('Panggilan Privat');
+});
 
 it('deletes an unfinished team when its leader leaves and redirects remaining players cleanly', function () {
     $quiz = quizTeamFixture();

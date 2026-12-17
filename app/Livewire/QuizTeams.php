@@ -8,6 +8,7 @@ use App\Models\QuizTeam;
 use App\Models\QuizTeamSession;
 use App\Models\User;
 use App\Notifications\QuizTeamNotification;
+use App\Support\ChatContactNames;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -490,6 +491,7 @@ class QuizTeams extends Component
     public function render(): View
     {
         $userId = Auth::id();
+        $contactNames = $userId === null ? collect() : ChatContactNames::forOwner((int) $userId);
         $quiz = $this->quizId ? QuizModel::query()->findOrFail($this->quizId) : null;
         $contacts = collect();
         if ($userId !== null) {
@@ -498,16 +500,27 @@ class QuizTeams extends Component
                 ->get(['user_one_id', 'user_two_id']);
             $contactIds = $connectionRows->map(fn (ChatConnection $connection): int => (int) ((int) $connection->user_one_id === (int) $userId ? $connection->user_two_id : $connection->user_one_id))->unique()->values();
             $contacts = User::query()->whereIn('id', $contactIds)->orderBy('name')->get();
+            $contacts->each(fn (User $contact) => $contact->setAttribute('display_name', $contactNames->get($contact->id) ?: $contact->name));
         }
         $activeTeamMemberIds = $this->activeTeamMemberIds();
         $inviteableContacts = $contacts->reject(fn (User $contact): bool => $activeTeamMemberIds->contains((int) $contact->id))->values();
 
         $pendingInvitations = QuizTeam::query()->with(['quiz', 'leader'])->get()->filter(fn (QuizTeam $team): bool => in_array((int) $userId, array_map('intval', $team->invitee_ids ?? []), true) && (! $this->quizId || (int) $team->quiz_id === $this->quizId))->map(fn (QuizTeam $team): object => (object) ['id' => $team->id, 'team_id' => $team->id, 'team' => $team]);
+        $pendingInvitations->each(fn (object $invitation) => $invitation->team->leader->setAttribute('display_name', $contactNames->get($invitation->team->leader_id) ?: $invitation->team->leader->name));
 
         $teams = QuizTeam::query()->with(['quiz', 'leader'])
             ->when($this->quizId, fn ($query) => $query->where('quiz_id', $this->quizId))
             ->with(['sessions' => fn ($query) => $query->whereIn('status', ['active', 'completed'])->latest()])
             ->latest()->get()->filter(fn (QuizTeam $team): bool => in_array((int) $userId, array_map('intval', $team->member_ids ?? []), true));
+
+        $teams->each(function (QuizTeam $team) use ($contactNames): void {
+            $team->leader->setAttribute('display_name', $contactNames->get($team->leader_id) ?: $team->leader->name);
+            $team->members = collect($team->members ?? [])->map(function (array $member) use ($contactNames): array {
+                $member['display_name'] = $contactNames->get((int) $member['id']) ?: $member['name'];
+
+                return $member;
+            })->all();
+        });
 
         $availableContactsByTeam = $teams->mapWithKeys(fn (QuizTeam $team): array => [
             $team->id => $inviteableContacts->reject(fn (User $contact): bool => in_array((int) $contact->id, array_merge(array_map('intval', $team->member_ids ?? []), array_map('intval', $team->invitee_ids ?? [])), true))->values(),
@@ -524,6 +537,13 @@ class QuizTeams extends Component
         });
 
         $topTeamScores = $this->quizId ? $this->topSessionsForQuiz($this->quizId) : collect();
+        $topTeamScores->each(function (QuizTeamSession $session) use ($contactNames): void {
+            $session->roster_snapshot = collect($session->roster_snapshot)->map(function (array $member) use ($contactNames): array {
+                $member['display_name'] = $contactNames->get((int) $member['id']) ?: $member['name'];
+
+                return $member;
+            })->all();
+        });
 
         return view('livewire.quiz-teams', compact('quiz', 'contacts', 'inviteableContacts', 'pendingInvitations', 'teams', 'availableContactsByTeam', 'leaveRemainingSecondsByTeam', 'topTeamScores'));
     }
