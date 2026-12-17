@@ -1,5 +1,28 @@
 # finWise Release Log
 
+## [1.0.6.0] - 2026-12-17
+### Quiz, Chat, and Bloom Improvements
+
+#### New features
+- Save a private nickname for a connected Chat contact. Only you can see the alias; the account name remains visible below it.
+- Set points for each choice in per-question scoring, for example `Points: 1=1.5;2=3`. Zero marks a wrong choice; positive values mark correct choices.
+- Choose single-answer or multiple-answer mode for weighted questions. Single-answer questions award the highest correct-choice value; multiple-answer questions award partial points for correct choices selected.
+- Add images to questions, choices, and explanations using the `@gambar` token; images are converted to WebP and stored privately.
+- Set choice labels globally, per category, or per question, then use `@jawaban` so explanations follow the correct answer's label.
+- Play Bloom Fantasy RPG: collect six spirit types, form a team of up to three, level spirits to 100 and skills to 20, then face minions and three bosses.
+- Explore the Spirit Codex to view spirit, minion, and boss entries and stats.
+
+#### Changed
+- Text imports, the manual editor, and quiz previews preserve choice weights, answer modes, label rules, and images.
+- Quiz results calculate partial points for multiple answers; single answers use the highest correct-choice value, and correct labels are ordered by weight.
+- Question images appear while taking and reviewing solo and team quizzes.
+- Get toast feedback for successful quiz saves and validation errors, with inline errors cleared after the toast.
+- See contact aliases in Chat, quiz lists, rooms, teams, and relevant leaderboards, with account names shown as captions.
+- Quiz pagination backgrounds follow light and dark themes with increased transparency.
+
+#### Removed
+- None.
+
 ## [1.0.5.1] - 2026-12-11
 ### Quiz Setup and Taking Improvements
 

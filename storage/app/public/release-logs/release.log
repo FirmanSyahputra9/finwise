@@ -1,5 +1,28 @@
 # finWise Release Log
 
+## [1.0.6.0] - 2026-12-17
+### Peningkatan Kuis, Chat, dan Bloom
+
+#### Fitur Baru
+- Simpan nama panggilan privat untuk kontak Chat yang sudah terhubung. Alias hanya terlihat olehmu; nama akun asli tetap tampil sebagai keterangan.
+- Atur poin tiap pilihan pada kategori dengan nilai per soal, misalnya `Nilai: 1=1.5;2=3`. Nilai 0 menandai pilihan salah, sedangkan nilai positif menandai pilihan benar.
+- Pilih mode jawaban satu atau beberapa untuk soal berbobot. Jawaban tunggal menerima salah satu pilihan benar dengan poin tertinggi; jawaban ganda memberi poin parsial berdasarkan pilihan benar yang dipilih.
+- Sisipkan gambar di pertanyaan, pilihan, dan pembahasan melalui token `@gambar`; gambar dikonversi ke WebP dan disimpan secara privat.
+- Atur label pilihan secara global, per kategori, atau per soal, lalu gunakan `@jawaban` agar pembahasan mengikuti label jawaban benar.
+- Mainkan Bloom Fantasy RPG: kumpulkan enam jenis roh, bentuk tim hingga tiga roh, tingkatkan level roh hingga 100 dan skill hingga 20, lalu hadapi minion serta tiga boss.
+- Jelajahi Rimba Roh untuk melihat katalog dan statistik roh, minion, serta boss.
+
+#### Diperbarui
+- Impor teks, editor manual, dan pratinjau kuis mempertahankan bobot pilihan, mode jawaban, aturan label, dan gambar.
+- Hasil kuis menghitung poin parsial untuk jawaban ganda; jawaban tunggal memakai bobot benar tertinggi, dan label jawaban benar diurutkan berdasarkan bobot.
+- Gambar soal tampil pada pengerjaan dan hasil kuis solo maupun tim.
+- Simpan kuis dengan toast untuk hasil berhasil dan validasi, tanpa menyisakan pesan error inline setelah toast dikirim.
+- Tampilkan alias kontak di Chat, daftar kuis, room, tim, dan peringkat yang relevan, dengan nama akun asli sebagai keterangan.
+- Latar pagination kuis mengikuti tema terang atau gelap dengan transparansi yang lebih tinggi.
+
+#### Dihapus
+- Tidak ada.
+
 ## [1.0.5.1] - 2026-12-11
 ### Peningkatan Pengaturan dan Pengerjaan Kuis
 

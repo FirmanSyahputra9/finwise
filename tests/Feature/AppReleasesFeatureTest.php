@@ -11,10 +11,10 @@ it('loads versioned release notes from the active locale log', function () {
     $releases = app(ReleaseLogRepository::class)->all();
 
     expect($releases)->not->toBeEmpty()
-        ->and($releases[0]['version'])->toBe('1.0.5.0')
-        ->and($releases[0]['title'])->toBe('Room Quiz Privat dan Berbagi')
-        ->and($releases[0]['new'])->toHaveCount(5)
-        ->and($releases[0]['changed'])->toHaveCount(5)
+        ->and($releases[0]['version'])->toBe('1.0.6.0')
+        ->and($releases[0]['title'])->toBe('Peningkatan Kuis, Chat, dan Bloom')
+        ->and($releases[0]['new'])->toHaveCount(7)
+        ->and($releases[0]['changed'])->toHaveCount(6)
         ->and(collect($releases)->contains(fn (array $release): bool => $release['removed'] !== []))->toBeTrue();
 
     Livewire::actingAs(User::factory()->create())
@@ -36,17 +36,17 @@ it('shows release notes in the selected language', function () {
     app()->setLocale('en');
     $englishReleases = $repository->all();
     expect($englishReleases)->not->toBeEmpty()
-        ->and($englishReleases[0]['title'])->toBe('Private Quiz Rooms and Sharing')
-        ->and($englishReleases[0]['new'][0])->toContain('private quiz rooms');
+        ->and($englishReleases[0]['title'])->toBe('Quiz, Chat, and Bloom Improvements')
+        ->and($englishReleases[0]['new'][0])->toContain('private nickname');
 
     app()->setLocale('ja');
     $japaneseReleases = $repository->all();
     expect($japaneseReleases)->not->toBeEmpty()
-        ->and($japaneseReleases[0]['title'])->toBe('プライベートクイズルームと共有')
+        ->and($japaneseReleases[0]['title'])->toBe('クイズ、チャット、Bloomの改善')
         ->and($japaneseReleases[0]['title'])->not->toBe($englishReleases[0]['title']);
 
     app()->setLocale('fr');
-    expect($repository->all()[0]['title'])->toBe('Room Quiz Privat dan Berbagi');
+    expect($repository->all()[0]['title'])->toBe('Peningkatan Kuis, Chat, dan Bloom');
 
     app()->setLocale('id');
 });

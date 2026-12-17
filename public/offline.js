@@ -412,7 +412,7 @@ async function checkOfflineUpdatesOnceDaily() {
 
         let registration = await navigator.serviceWorker.getRegistration();
         if (!registration) {
-            const version = document.documentElement.dataset.pwaVersion || '1.0.0.1';
+            const version = document.documentElement.dataset.pwaVersion || '1.0.6.0';
             registration = await navigator.serviceWorker.register(`/service-worker.js?v=${encodeURIComponent(version)}`, { updateViaCache: 'none' });
         } else {
             await registration.update();

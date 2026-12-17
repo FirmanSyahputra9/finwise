@@ -1,4 +1,4 @@
-const CACHE_VERSION = new URL(self.location.href).searchParams.get('v') || '1.0.0.1';
+const CACHE_VERSION = new URL(self.location.href).searchParams.get('v') || '1.0.6.0';
 const CACHE_NAME = `finwise-shell-${CACHE_VERSION}`;
 const APP_SHELL = ['/offline.html', '/offline.js', '/manifest.webmanifest', '/favicon.ico', '/apple-touch-icon.png', '/icons/finwise.svg', '/app/icons/finwise-180.png', '/app/icons/finwise-192.png', '/app/icons/finwise-512.png'];
 

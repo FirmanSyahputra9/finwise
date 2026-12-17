@@ -3,7 +3,7 @@
 return [
     'manifest' => [
         'id' => env('PWA_ID', '/'),
-        'version' => env('PWA_VERSION', '1.0.0.1'),
+        'version' => env('PWA_VERSION', '1.0.6.0'),
         'name' => env('PWA_NAME', 'finWise - Catatan Keuangan'),
         'short_name' => env('PWA_SHORT_NAME', 'finWise'),
         'description' => env('PWA_DESCRIPTION', 'Catat dan pantau keuangan pribadi.'),
