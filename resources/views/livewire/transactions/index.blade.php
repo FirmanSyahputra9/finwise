@@ -87,6 +87,8 @@
                 @endif
             </form>
 
+            <div id="offline-pending-list" aria-live="polite" hidden class="space-y-2"></div>
+
             <div
                 class="flex min-w-0 flex-col gap-2 min-[380px]:flex-row min-[380px]:items-center min-[380px]:justify-between">
                 <h2 class="font-semibold">{{ __('ui.history') }}</h2>

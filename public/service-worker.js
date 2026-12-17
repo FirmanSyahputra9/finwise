@@ -3,8 +3,15 @@ const CACHE_NAME = `finwise-shell-${CACHE_VERSION}`;
 const PAGE_CACHE_NAME = `finwise-pages-${CACHE_VERSION}`;
 const PAGE_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const PAGE_ACTIVITY_URL = new URL('/__finwise-page-cache-activity__', self.location.origin).href;
-const APP_SHELL = ['/offline.html', '/offline.js', '/manifest.webmanifest', '/favicon.ico', '/apple-touch-icon.png', '/icons/finwise.svg', '/app/icons/finwise-180.png', '/app/icons/finwise-192.png', '/app/icons/finwise-512.png'];
-const PAGE_CACHE_EXCLUSIONS = ['/login', '/register', '/logout', '/offline.html', '/transactions/sync', '/livewire/'];
+const APP_SHELL = ['/offline.js', '/manifest.webmanifest', '/favicon.ico', '/apple-touch-icon.png', '/icons/finwise.svg', '/app/icons/finwise-180.png', '/app/icons/finwise-192.png', '/app/icons/finwise-512.png'];
+const PAGE_CACHE_EXCLUSIONS = ['/login', '/register', '/logout', '/transactions/sync', '/livewire/'];
+const STATIC_ASSET_PREFIXES = ['/build/', '/app/', '/games/', '/pattern/', '/icons/', '/profile-photo/'];
+
+function isCacheableAsset(url) {
+    return STATIC_ASSET_PREFIXES.some((prefix) => url.pathname.startsWith(prefix))
+        || ['/favicon.ico', '/apple-touch-icon.png', '/manifest.webmanifest'].includes(url.pathname)
+        || (url.pathname.startsWith('/livewire/') && /\.(?:js|css)$/.test(url.pathname));
+}
 
 function canCachePage(request, response) {
     const url = new URL(request.url);
@@ -38,12 +45,33 @@ async function fetchAndCachePage(request) {
 
 function normalizePageResponse(response) {
     const headers = new Headers(response.headers);
-    const vary = (headers.get('vary') || '').split(',').map((value) => value.trim()).filter((value) => value && value.toLowerCase() !== 'x-livewire-navigate');
-    if (vary.length) headers.set('vary', vary.join(', '));
-    else headers.delete('vary');
+    headers.delete('vary');
 
     const copy = response.clone();
     return new Response(copy.body, { status: copy.status, statusText: copy.statusText, headers });
+}
+
+async function cacheAsset(urlValue) {
+    const url = new URL(urlValue, self.location.origin);
+    if (url.origin !== self.location.origin || !isCacheableAsset(url)) return;
+
+    const request = new Request(url.href, { credentials: 'same-origin' });
+    const cache = await caches.open(CACHE_NAME);
+    if (!url.pathname.startsWith('/profile-photo/') && await cache.match(request, { ignoreSearch: true })) return;
+    const response = await fetch(request);
+    if (!response.ok || response.headers.get('content-type')?.includes('text/html')) return;
+
+    try {
+        await cache.put(request, normalizePageResponse(response));
+    } catch (_) {}
+
+    if (response.headers.get('content-type')?.includes('text/css')) {
+        const stylesheet = await response.clone().text();
+        const dependencies = [...stylesheet.matchAll(/url\(["']?([^"')]+)["']?\)/gi)]
+            .map((match) => new URL(match[1], url).href)
+            .filter((dependency) => /\.(?:woff2?|ttf|otf|png|jpe?g|webp|svg)(?:$|\?)/i.test(new URL(dependency).pathname));
+        await Promise.all(dependencies.map((dependency) => cacheAsset(dependency).catch(() => {})));
+    }
 }
 
 async function touchPageCache(cache, pageUrl = null) {
@@ -88,7 +116,7 @@ async function latestCachedPage() {
 
     const activityResponse = await cache.match(PAGE_ACTIVITY_URL);
     const activity = activityResponse ? await activityResponse.json() : {};
-    if (activity.lastPageUrl) {
+    if (activity.lastPageUrl && new URL(activity.lastPageUrl).pathname !== '/offline.html') {
         const lastPage = await cache.match(activity.lastPageUrl, { ignoreSearch: true });
         if (lastPage) return lastPage;
     }
@@ -104,8 +132,15 @@ async function latestCachedPage() {
 }
 
 async function resetPageCache() {
-    await caches.delete(PAGE_CACHE_NAME);
+    await clearPageCache();
     await touchPageCache(await caches.open(PAGE_CACHE_NAME));
+}
+
+async function clearPageCache() {
+    await caches.delete(PAGE_CACHE_NAME);
+    const assets = await caches.open(CACHE_NAME);
+    const privateImages = (await assets.keys()).filter((request) => new URL(request.url).pathname.startsWith('/profile-photo/'));
+    await Promise.all(privateImages.map((request) => assets.delete(request)));
 }
 
 self.addEventListener('install', (event) => {
@@ -130,7 +165,7 @@ self.addEventListener('fetch', (event) => {
     if (request.mode === 'navigate') {
         event.respondWith(fetchAndCachePage(request).catch(async () => {
             const cached = url.pathname === '/offline.html' ? null : await cachedPage(request);
-            return cached || (await latestCachedPage()) || (await caches.match('/offline.html')) || Response.error();
+            return cached || (await latestCachedPage()) || Response.error();
         }));
         return;
     }
@@ -141,16 +176,16 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    if (['script', 'style', 'image', 'font'].includes(request.destination)) {
+    if (isCacheableAsset(url)) {
         const cachePromise = caches.open(CACHE_NAME);
         const update = fetch(request).then(async (response) => {
             if (response.ok) {
-                try { await (await cachePromise).put(request, response.clone()); } catch (_) {}
+                try { await (await cachePromise).put(request, normalizePageResponse(response)); } catch (_) {}
             }
             return response;
         });
         event.waitUntil(update.catch(() => {}));
-        event.respondWith(cachePromise.then((cache) => cache.match(request)).then((cached) => {
+        event.respondWith(cachePromise.then(async (cache) => (await cache.match(request)) || cache.match(request, { ignoreSearch: true })).then((cached) => {
             if (cached) return cached;
             return update;
         }));
@@ -180,8 +215,20 @@ self.addEventListener('sync', (event) => {
 });
 
 self.addEventListener('message', (event) => {
+    if (event.data?.type === 'FINWISE_CACHE_CURRENT_VIEW') {
+        const pageUrl = new URL(event.data.pageUrl || '/', self.location.origin);
+        const assetUrls = Array.isArray(event.data.assetUrls) ? event.data.assetUrls.slice(0, 100) : [];
+        event.waitUntil(Promise.all([
+            pageUrl.origin === self.location.origin
+                ? fetchAndCachePage(new Request(pageUrl.href, { credentials: 'same-origin', headers: { Accept: 'text/html', 'X-Livewire-Navigate': '1' } })).catch(() => {})
+                : Promise.resolve(),
+            ...assetUrls.map((assetUrl) => cacheAsset(assetUrl).catch(() => {})),
+        ]));
+        return;
+    }
+
     if (event.data?.type === 'FINWISE_CLEAR_PAGE_CACHE') {
-        event.waitUntil(caches.delete(PAGE_CACHE_NAME));
+        event.waitUntil(clearPageCache());
         return;
     }
 

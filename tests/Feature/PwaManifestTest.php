@@ -39,6 +39,7 @@ it('publishes PNG icons for installed applications and uses the finWise iOS icon
 it('caches previously opened pages and their assets for offline viewing and clears page cache at logout', function () {
     $serviceWorker = file_get_contents(public_path('service-worker.js'));
     $offlineScript = file_get_contents(public_path('offline.js'));
+    $transactionsView = file_get_contents(resource_path('views/livewire/transactions/index.blade.php'));
 
     expect($serviceWorker)
         ->toContain('PAGE_CACHE_NAME')
@@ -48,20 +49,34 @@ it('caches previously opened pages and their assets for offline viewing and clea
         ->toContain('const PAGE_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000')
         ->toContain('Date.now() - lastActivity > PAGE_CACHE_TTL_MS')
         ->toContain('function normalizePageResponse(response)')
-        ->toContain("value.toLowerCase() !== 'x-livewire-navigate'")
+        ->toContain("headers.delete('vary')")
+        ->toContain("const STATIC_ASSET_PREFIXES = ['/build/', '/app/', '/games/', '/pattern/', '/icons/', '/profile-photo/']")
+        ->toContain('if (isCacheableAsset(url))')
+        ->toContain("response.headers.get('content-type')?.includes('text/css')")
+        ->toContain('stylesheet.matchAll(/url\\(["\']?([^"\')]+)["\']?\\)/gi)')
+        ->toContain("event.data?.type === 'FINWISE_CACHE_CURRENT_VIEW'")
         ->toContain('async function latestCachedPage()')
         ->toContain("url.pathname === '/offline.html' ? null : await cachedPage(request)")
-        ->toContain("'/offline.html'")
+        ->toContain("new URL(key.url).pathname === '/offline.html'")
         ->toContain("response.redirected && responseUrl?.pathname === '/login'")
         ->toContain('[url.pathname, responseUrl.pathname]')
-        ->toContain("['script', 'style', 'image', 'font']")
         ->toContain("event.data?.type === 'FINWISE_CLEAR_PAGE_CACHE'")
         ->toContain("event.data?.type === 'FINWISE_RESET_PAGE_CACHE'")
         ->toContain("'/transactions/sync'")
         ->toContain("'/livewire/'");
+    expect($serviceWorker)->not->toContain("caches.match('/offline.html')");
 
     expect($offlineScript)
         ->toContain("updateCachedPages('FINWISE_CLEAR_PAGE_CACHE')")
         ->toContain("updateCachedPages('FINWISE_RESET_PAGE_CACHE')")
+        ->toContain('function cacheCurrentOfflineView()')
+        ->toContain('document.querySelectorAll(\'script[src], link[rel~="stylesheet"][href], img[src], audio[src], source[src]\')')
+        ->toContain("type: 'FINWISE_CACHE_CURRENT_VIEW', pageUrl: location.href, assetUrls")
+        ->toContain('href="/transactions"')
         ->toContain("['/login', '/register'].includes(new URL(form.action, location.href).pathname)");
+    expect($offlineScript)->not->toContain('offline.html');
+
+    expect($transactionsView)
+        ->toContain('id="offline-pending-list"')
+        ->and(file_exists(public_path('offline.html')))->toBeFalse();
 });

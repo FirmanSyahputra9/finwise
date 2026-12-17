@@ -196,13 +196,14 @@ async function refreshQueueStatus() {
     const pendingList = document.getElementById('offline-pending-list');
     if (pendingList) {
         pendingList.replaceChildren();
+        pendingList.hidden = queue.length === 0;
         for (const item of queue) {
-            const row = document.createElement('div'); row.className = 'pending-item';
+            const row = document.createElement('div'); row.className = 'flex min-w-0 items-center justify-between gap-3 rounded-2xl bg-light p-3 text-xs text-dark';
             const details = document.createElement('span');
+            details.className = 'min-w-0 flex-1 break-words';
             const syncError = item.sync_error_key ? formatMessage(item.sync_error_key, item.sync_error_params) : item.sync_error;
             details.textContent = `${t(item.type)} · IDR ${Number(item.amount).toLocaleString('id-ID')} · ${item.date}${syncError ? ` — ${syncError}` : ''}`;
-            const remove = document.createElement('button'); remove.type = 'button'; remove.textContent = t('remove'); remove.setAttribute('aria-label', t('removeOffline'));
-            remove.style.cssText = 'width:auto;margin:0;padding:6px 10px;background:#fff;color:#b42318';
+            const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'button-secondary shrink-0 px-3 py-1'; remove.textContent = t('remove'); remove.setAttribute('aria-label', t('removeOffline'));
             remove.addEventListener('click', async () => { await deleteQueueItem(item.client_id); await refreshQueueStatus(); });
             row.append(details, remove); pendingList.append(row);
         }
@@ -212,8 +213,8 @@ async function refreshQueueStatus() {
         appStatus.classList.toggle('hidden', !visible);
         if (!visible) return;
         appStatus.innerHTML = syncWarning || (navigator.onLine
-            ? `${t('online')} ${message} <a class="font-semibold text-blue underline" href="/offline.html">${t('queue')}</a>`
-            : `${t('offline')} ${message} <a class="font-semibold text-blue underline" href="/offline.html">${t('offlineForm')}</a>`);
+            ? `${t('online')} ${message} <a class="font-semibold text-blue underline" href="/transactions">${t('queue')}</a>`
+            : `${t('offline')} ${message} <a class="font-semibold text-blue underline" href="/transactions">${t('offlineForm')}</a>`);
     }
 }
 
@@ -660,8 +661,18 @@ document.addEventListener('keydown', (event) => {
 });
 document.addEventListener('livewire:navigating', () => closeInstallHelp(false));
 document.addEventListener('livewire:navigated', updateInstallPromptVisibility);
-document.addEventListener('DOMContentLoaded', () => { captureOnlineData(); setupOfflineForm(); refreshQueueStatus(); syncNotificationButton(); showFirstPushPrompt(); });
-document.addEventListener('livewire:navigated', () => { captureOnlineData(); setupOfflineForm(); refreshQueueStatus(); syncNotificationButton(); });
+function cacheCurrentOfflineView() {
+    if (!navigator.onLine || !('serviceWorker' in navigator)) return;
+    const assetUrls = [...document.querySelectorAll('script[src], link[rel~="stylesheet"][href], img[src], audio[src], source[src]')]
+        .map((element) => element.src || element.href)
+        .filter(Boolean);
+    navigator.serviceWorker.ready.then((registration) => {
+        const worker = navigator.serviceWorker.controller || registration.active;
+        worker?.postMessage({ type: 'FINWISE_CACHE_CURRENT_VIEW', pageUrl: location.href, assetUrls });
+    }).catch(() => {});
+}
+document.addEventListener('DOMContentLoaded', () => { captureOnlineData(); setupOfflineForm(); refreshQueueStatus(); syncNotificationButton(); showFirstPushPrompt(); cacheCurrentOfflineView(); });
+document.addEventListener('livewire:navigated', () => { captureOnlineData(); setupOfflineForm(); refreshQueueStatus(); syncNotificationButton(); cacheCurrentOfflineView(); });
 window.addEventListener('locale-changed', (event) => { activeLocale = event.detail?.locale || activeLocale; document.documentElement.lang = activeLocale; refreshQueueStatus(); });
 window.addEventListener('online', () => { registerBackgroundSync(); syncQueue(); });
 window.addEventListener('offline', refreshQueueStatus);
