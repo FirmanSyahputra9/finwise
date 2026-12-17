@@ -35,3 +35,21 @@ it('publishes PNG icons for installed applications and uses the finWise iOS icon
         ->assertOk()
         ->assertSee('rel="apple-touch-icon" sizes="180x180" href="'.asset('app/icons/finwise-180.png').'"', false);
 });
+
+it('caches previously opened pages and their assets for offline viewing and clears page cache at logout', function () {
+    $serviceWorker = file_get_contents(public_path('service-worker.js'));
+    $offlineScript = file_get_contents(public_path('offline.js'));
+
+    expect($serviceWorker)
+        ->toContain('PAGE_CACHE_NAME')
+        ->toContain("request.mode === 'navigate'")
+        ->toContain("request.headers.has('X-Livewire-Navigate')")
+        ->toContain('cache.match(request, { ignoreSearch: true })')
+        ->toContain("['script', 'style', 'image', 'font']")
+        ->toContain("event.data?.type === 'FINWISE_CLEAR_PAGE_CACHE'")
+        ->toContain("'/transactions/sync'")
+        ->toContain("'/livewire/'");
+
+    expect($offlineScript)
+        ->toContain("postMessage({ type: 'FINWISE_CLEAR_PAGE_CACHE' })");
+});
