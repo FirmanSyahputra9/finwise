@@ -39,6 +39,9 @@ class Dashboard extends Component
     #[Locked]
     public ?string $magangHubRegencyCode = null;
 
+    #[Locked]
+    public ?string $magangHubParticipantName = null;
+
     /** @var list<string> */
     #[Locked]
     public array $magangHubOffDays = ['SATURDAY', 'SUNDAY'];
@@ -90,6 +93,7 @@ class Dashboard extends Component
                 $profile = $client->participantProfile($connection->access_token);
                 $this->magangHubInternshipStartDate = $profile['internship_start_date'];
                 $this->magangHubInternshipEndDate = $profile['internship_end_date'];
+                $this->magangHubParticipantName = $profile['name'] ?? null;
                 $this->magangHubProvinceCode = $profile['province_code'] ?? null;
                 $this->magangHubRegencyCode = $profile['regency_code'] ?? null;
                 $this->magangHubOffDays = $profile['off_days'];
@@ -116,6 +120,7 @@ class Dashboard extends Component
             $profile = $client->participantProfile($auth['access_token']);
             $this->magangHubInternshipStartDate = $profile['internship_start_date'];
             $this->magangHubInternshipEndDate = $profile['internship_end_date'];
+            $this->magangHubParticipantName = $profile['name'] ?? null;
             $this->magangHubProvinceCode = $profile['province_code'] ?? null;
             $this->magangHubRegencyCode = $profile['regency_code'] ?? null;
             $this->magangHubOffDays = $profile['off_days'];
@@ -227,8 +232,7 @@ class Dashboard extends Component
             return;
         }
 
-        $this->magangHubSelectedLogDate = null;
-        $this->showMagangHubDailyLogs(today()->toDateString(), $client);
+        $this->loadMagangHubCalendarStatuses($client);
     }
 
     public function showMagangHubDailyLogs(string $date, MagangHubClient $client): void

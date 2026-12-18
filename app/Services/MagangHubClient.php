@@ -149,12 +149,12 @@ class MagangHubClient
         return $this->participantProfile($token)['participant_id'];
     }
 
-    /** @return array{participant_id: string|null, internship_start_date: string|null, internship_end_date: string|null, province_code: string|null, regency_code: string|null, off_days: list<string>} */
+    /** @return array{participant_id: string|null, name: string|null, internship_start_date: string|null, internship_end_date: string|null, province_code: string|null, regency_code: string|null, off_days: list<string>} */
     public function participantProfile(string $token): array
     {
         $response = Http::withToken($token)->get(self::API.'/users/me');
         if (! $response->successful()) {
-            return ['participant_id' => null, 'internship_start_date' => null, 'internship_end_date' => null, 'province_code' => null, 'regency_code' => null, 'off_days' => ['SATURDAY', 'SUNDAY']];
+            return ['participant_id' => null, 'name' => null, 'internship_start_date' => null, 'internship_end_date' => null, 'province_code' => null, 'regency_code' => null, 'off_days' => ['SATURDAY', 'SUNDAY']];
         }
 
         $profile = $response->json('data', $response->json());
@@ -175,6 +175,7 @@ class MagangHubClient
 
         return [
             'participant_id' => $participantId,
+            'name' => is_string(data_get($profile, 'name')) && trim(data_get($profile, 'name')) !== '' ? trim(data_get($profile, 'name')) : null,
             'internship_start_date' => $this->profileDate(data_get($profile, 'internship_start_date')),
             'internship_end_date' => $this->profileDate(data_get($profile, 'internship_end_date')),
             'province_code' => is_string(data_get($profile, 'internship_location_province_code')) ? data_get($profile, 'internship_location_province_code') : null,

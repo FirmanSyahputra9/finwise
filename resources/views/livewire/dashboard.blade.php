@@ -174,6 +174,35 @@
                 <h2 class="font-semibold">{{ __('ui.maganghub_title') }}</h2>
             </div>
             @if ($magangHubConnection)
+                @php($magangHubToday = today()->toDateString())
+                @php($magangHubTodayState = $magangHubDailyLogStates[$magangHubToday] ?? null)
+                @php($magangHubTodayIsHoliday = in_array($magangHubToday, $magangHubHolidayDates, true))
+                @php($magangHubTodayIsOff = in_array(strtoupper(today()->englishDayOfWeek), $magangHubOffDays, true))
+                @php($magangHubTodayStatus = $magangHubTodayIsHoliday ? ($magangHubHolidayNames[$magangHubToday] ?? __('ui.maganghub_legend_off')) : ($magangHubTodayIsOff ? __('ui.maganghub_legend_off') : match ($magangHubTodayState) {
+                    'APPROVED', 'PRESENT' => __('ui.maganghub_state_approved'),
+                    'LEAVE', 'SICK' => __('ui.maganghub_state_leave'),
+                    'ABSENT' => __('ui.maganghub_state_absent'),
+                    'REJECTED', 'DECLINED' => __('ui.maganghub_state_rejected'),
+                    'NEEDS_ACTION', 'ACTION_REQUIRED' => __('ui.maganghub_state_action'),
+                    'SUBMITTED', 'PENDING' => __('ui.maganghub_state_submitted'),
+                    'EMPTY' => __('ui.maganghub_state_empty'),
+                    default => __('ui.maganghub_summary_loading'),
+                }))
+                <div class="mb-3 flex items-center justify-between gap-3 rounded-xl border border-nav/10 bg-light p-3">
+                    <div class="min-w-0">
+                        <p class="text-xs font-medium text-nav/65">{{ __('ui.maganghub_today_summary') }}</p>
+                        <p class="mt-0.5 truncate text-sm font-semibold text-nav">{{ $magangHubTodayStatus }}</p>
+                        <p class="mt-1 truncate text-xs text-nav/70">{{ __('ui.maganghub_connected_account') }}: {{ $magangHubParticipantName ?? $magangHubConnection->participant_id }}</p>
+                    </div>
+                    <div x-data="{ open: false }" x-on:click.outside="open = false" x-on:keydown.escape.window="open = false" class="relative shrink-0">
+                        <button type="button" x-on:click="open = !open" x-bind:aria-expanded="open.toString()" aria-haspopup="menu" aria-label="{{ __('ui.maganghub_connection_options') }}" title="{{ __('ui.maganghub_connection_options') }}" class="grid size-9 place-items-center rounded-lg text-nav hover:bg-nav/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-nav">
+                            <x-icon name="more" class="size-5" />
+                        </button>
+                        <div x-cloak x-show="open" x-transition role="menu" class="absolute right-0 top-full z-20 mt-1 min-w-40 rounded-xl border border-nav/10 bg-light p-1 shadow-lg">
+                            <button type="button" role="menuitem" x-on:click="open = false" wire:click="disconnectMagangHub" wire:confirm="{{ __('ui.maganghub_disconnect_confirm') }}" wire:loading.attr="disabled" class="w-full rounded-lg px-3 py-2 text-left text-sm text-rose-700 hover:bg-rose-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-nav">{{ __('ui.maganghub_disconnect') }}</button>
+                        </div>
+                    </div>
+                </div>
                 <div wire:key="maganghub-calendar-period-{{ $magangHubPeriodOffset }}"
                     class="mt-4 overflow-hidden rounded-2xl border border-nav/10 bg-light">
                     <div wire:key="maganghub-period-navigation-{{ $magangHubPeriodOffset }}"
@@ -212,6 +241,7 @@
                     </div>
                     <div class="grid grid-cols-7">
                         @foreach ($magangHubCalendarDays as $day)
+                            @php($isToday = $day['date']->toDateString() === today()->toDateString())
                             @php($dayIsHoliday = $day['is_day_off'] || $day['is_holiday'])
                             @php($dayIsUnavailable = $dayIsHoliday || $day['is_future'])
                             @php($dayMarkerLabel = match ($day['daily_log_state']) {
@@ -231,21 +261,21 @@
                                             aria-label="{{ $day['is_holiday'] ? ($day['holiday_name'] ?? __('ui.maganghub_legend_off')) : __('ui.maganghub_legend_off') }}"
                                             title="{{ $day['is_holiday'] ? ($day['holiday_name'] ?? __('ui.maganghub_legend_off')) : __('ui.maganghub_legend_off') }}"
                                             class="grid min-h-10 min-w-10 place-items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-nav">
-                                            <span>{{ $day['date']->format('j') }}</span>
+                                            <span @class(['grid size-7 place-items-center rounded-full border-2 border-main font-semibold' => $isToday])>{{ $day['date']->format('j') }}</span>
                                             <span class="size-2 rounded-sm bg-nav" aria-hidden="true"></span>
                                         </button>
                                     @elseif ($day['is_future'])
                                         <button type="button" wire:click="showMagangHubDailyLogs('{{ $day['date']->toDateString() }}')"
                                             aria-label="{{ __('ui.maganghub_upcoming_date') }}" title="{{ __('ui.maganghub_upcoming_date') }}"
                                             class="grid min-h-10 min-w-10 place-items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-nav">
-                                            <span>{{ $day['date']->format('j') }}</span>
+                                            <span @class(['grid size-7 place-items-center rounded-full border-2 border-main font-semibold' => $isToday])>{{ $day['date']->format('j') }}</span>
                                         </button>
                                     @else
                                     <button type="button" wire:click="showMagangHubDailyLogs('{{ $day['date']->toDateString() }}')"
                                         aria-label="{{ $dayMarkerLabel ?? __('ui.maganghub_view_daily_log', ['date' => $day['date']->locale(app()->getLocale())->translatedFormat('d M Y')]) }}"
                                         title="{{ $dayMarkerLabel ?? __('ui.maganghub_view_daily_log', ['date' => $day['date']->locale(app()->getLocale())->translatedFormat('d M Y')]) }}"
-                                        class="grid min-h-10 min-w-10 place-items-center rounded-lg hover:bg-main/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-nav {{ $magangHubSelectedLogDate === $day['date']->toDateString() ? 'bg-main/15 font-bold' : '' }}">
-                                        <span>{{ $day['date']->format('j') }}</span>
+                                        class="grid min-h-10 min-w-10 place-items-center rounded-lg hover:bg-main/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-nav {{ $magangHubSelectedLogDate === $day['date']->toDateString() ? 'bg-main/15 font-bold' : ($day['date']->isToday() ? 'rounded-full ring-2 ring-main/40 font-semibold' : '') }}">
+                                        <span @class(['grid size-7 place-items-center rounded-full border-2 border-main font-semibold' => $isToday])>{{ $day['date']->format('j') }}</span>
                                         @switch($day['daily_log_state'])
                                             @case('APPROVED') @case('PRESENT') <x-icon name="check" class="size-3 text-emerald-700" /> @break
                                             @case('LEAVE') @case('SICK') <span class="font-bold leading-none text-emerald-700" aria-hidden="true">−</span> @break
@@ -304,9 +334,6 @@
                         @endif
                     </section>
                 @endif
-                <div class="mt-3 flex justify-end">
-                    <button type="button" wire:click="disconnectMagangHub" wire:confirm="{{ __('ui.maganghub_disconnect_confirm') }}" wire:loading.attr="disabled" class="button-secondary px-3 py-1.5 text-xs">{{ __('ui.maganghub_disconnect') }}</button>
-                </div>
             @else
                 <form wire:submit="connectMagangHub" class="space-y-3">
                     <input type="text" id="maganghub-username" name="magangHubUsername" wire:model="magangHubUsername" autocomplete="username" required placeholder="{{ __('ui.maganghub_username') }}" class="w-full rounded-xl border border-nav/20 bg-light px-3 py-2 text-sm text-nav">

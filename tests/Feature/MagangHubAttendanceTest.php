@@ -49,6 +49,7 @@ it('gets the participant ID and internship dates from the authenticated Monev pr
         if (str_ends_with($request->url(), '/users/me')) {
             return Http::response(['data' => [
                 'id' => '24e8aaa8-d2ac-45e0-981e-0e268ba94f20',
+                'name' => 'Firman Syahputra',
                 'program_participant_id' => '01a071cd-f120-701e-88ef-8a2a37bed501',
                 'internship_start_date' => '2026-09-21T00:00:00+07:00',
                 'internship_end_date' => '2027-03-20T23:59:59+07:00',
@@ -67,6 +68,7 @@ it('gets the participant ID and internship dates from the authenticated Monev pr
     expect($participantId)->toBe('24e8aaa8-d2ac-45e0-981e-0e268ba94f20')
         ->and($client->participantProfile('api-token'))->toBe([
             'participant_id' => '24e8aaa8-d2ac-45e0-981e-0e268ba94f20',
+            'name' => 'Firman Syahputra',
             'internship_start_date' => '2026-09-21',
             'internship_end_date' => '2027-03-20',
             'province_code' => '12',
@@ -152,6 +154,7 @@ it('renders the calendar and disconnects only the signed-in user connection', fu
     $client = Mockery::mock(MagangHubClient::class);
     $client->shouldReceive('participantProfile')->once()->andReturn([
         'participant_id' => '24e8aaa8-d2ac-45e0-981e-0e268ba94f20',
+        'name' => 'Firman Syahputra',
         'internship_start_date' => '2026-09-21', 'internship_end_date' => '2027-03-20', 'off_days' => ['SATURDAY', 'SUNDAY'],
     ]);
     $client->shouldNotReceive('dailyLogs');
@@ -248,6 +251,7 @@ it('keeps future weekdays flat and selectable without requesting a daily log', f
     $client = Mockery::mock(MagangHubClient::class);
     $client->shouldReceive('participantProfile')->once()->andReturn([
         'participant_id' => '24e8aaa8-d2ac-45e0-981e-0e268ba94f20',
+        'name' => 'Firman Syahputra',
         'internship_start_date' => '2026-09-21', 'internship_end_date' => '2027-03-20', 'off_days' => ['SATURDAY', 'SUNDAY'],
     ]);
     $client->shouldReceive('holidays')->once()->andReturn([]);
@@ -266,7 +270,7 @@ it('keeps future weekdays flat and selectable without requesting a daily log', f
         ->assertSee(__('ui.maganghub_upcoming_reason'));
 });
 
-it('selects and loads today when the visible calendar initializes', function () {
+it('loads calendar statuses and circles today without selecting it', function () {
     $this->travelTo(now()->setDate(2026, 12, 2));
     $user = User::factory()->create();
     $user->magangHubConnection()->create([
@@ -276,20 +280,28 @@ it('selects and loads today when the visible calendar initializes', function () 
     $client = Mockery::mock(MagangHubClient::class);
     $client->shouldReceive('participantProfile')->once()->andReturn([
         'participant_id' => '24e8aaa8-d2ac-45e0-981e-0e268ba94f20',
+        'name' => 'Firman Syahputra',
         'internship_start_date' => '2026-09-21', 'internship_end_date' => '2027-03-20', 'off_days' => ['SATURDAY', 'SUNDAY'],
     ]);
     $client->shouldReceive('holidays')->once()->andReturn([]);
-    $client->shouldReceive('dailyLogsForDates')->once()->andReturn([]);
-    $client->shouldReceive('dailyLogs')->once()->with('calendar-token', '2026-12-02', '24e8aaa8-d2ac-45e0-981e-0e268ba94f20')
-        ->andReturn([['date' => '2026-12-02', 'activity_log' => 'Kegiatan hari ini', 'state' => 'SUBMITTED']]);
+    $client->shouldReceive('dailyLogsForDates')->once()->andReturn([
+        '2026-12-02' => [['date' => '2026-12-02', 'activity_log' => 'Kegiatan hari ini', 'state' => 'SUBMITTED']],
+    ]);
+    $client->shouldNotReceive('dailyLogs');
     app()->instance(MagangHubClient::class, $client);
 
     $this->withUnencryptedCookies(['finwise_maganghub_visibility' => '1'])->actingAs($user);
     Livewire::withCookies(['finwise_maganghub_visibility' => '1'])->test(Dashboard::class)
         ->call('initializeMagangHubCalendar')
-        ->assertSet('magangHubSelectedLogDate', '2026-12-02')
-        ->assertSee('Kegiatan hari ini')
-        ->assertSee('bg-main/15 font-bold', false);
+        ->assertSet('magangHubSelectedLogDate', null)
+        ->assertSee('Firman Syahputra')
+        ->assertSee(__('ui.maganghub_today_summary'))
+        ->assertSee(__('ui.maganghub_state_submitted'))
+        ->assertSee(__('ui.maganghub_connection_options'))
+        ->assertSee('role="menuitem"', false)
+        ->assertSee(__('ui.maganghub_disconnect'))
+        ->assertDontSee('Kegiatan hari ini')
+        ->assertSee('size-7 place-items-center rounded-full border-2 border-main font-semibold', false);
 });
 
 it('navigates through every internship period without loading daily logs', function () {
