@@ -24,6 +24,8 @@ it('lists SQLite tables and does not reveal credentials', function () {
         ->assertSee('users')
         ->assertDontSee('migrations')
         ->call('selectTable', 'users')
+        ->assertSee(__('ui.admin_db_migrations_active'))
+        ->assertSee(__('ui.admin_db_structure'))
         ->assertSee('ID')
         ->assertSee(__('ui.admin_db_account_id').': '.$admin->profileId())
         ->assertSeeHtml('data-user-account-id="'.$admin->profileId().'"')
@@ -138,6 +140,40 @@ it('moves supported rows to soft delete instead of deleting them permanently', f
 
     expect(DB::table('admin_db_test_rows')->where('id', 1)->value('deleted_at'))->not->toBeNull()
         ->and(DB::table('admin_db_test_rows')->count())->toBe(1);
+});
+
+it('can edit, restore, and permanently delete trashed rows', function () {
+    Schema::create('admin_db_test_rows', function (Blueprint $table): void {
+        $table->id();
+        $table->string('label');
+        $table->softDeletes();
+    });
+    DB::table('admin_db_test_rows')->insert(['label' => 'Arsip', 'deleted_at' => now()]);
+    $admin = User::factory()->create(['id' => 1]);
+
+    Livewire::actingAs($admin)
+        ->test(AdminDatabase::class)
+        ->call('selectTable', 'admin_db_test_rows')
+        ->call('editRow', '1')
+        ->assertSet('editingKey', '1')
+        ->set('values.label', 'Arsip diperbarui')
+        ->call('saveRow')
+        ->assertHasNoErrors()
+        ->call('restoreRow', '1')
+        ->assertSee(__('ui.admin_db_row_restored'));
+
+    expect(DB::table('admin_db_test_rows')->where('id', 1)->value('deleted_at'))->toBeNull()
+        ->and(DB::table('admin_db_test_rows')->where('id', 1)->value('label'))->toBe('Arsip diperbarui');
+
+    DB::table('admin_db_test_rows')->where('id', 1)->update(['deleted_at' => now()]);
+
+    Livewire::actingAs($admin)
+        ->test(AdminDatabase::class)
+        ->call('selectTable', 'admin_db_test_rows')
+        ->call('permanentlyDeleteRow', '1')
+        ->assertSee(__('ui.admin_db_row_deleted'));
+
+    expect(DB::table('admin_db_test_rows')->where('id', 1)->exists())->toBeFalse();
 });
 
 it('can permanently delete a standalone Sudoku game row', function () {

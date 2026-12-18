@@ -32,6 +32,8 @@ class Database extends Component
     #[Locked]
     public ?string $selectedTable = null;
 
+    public string $tableSearch = '';
+
     public string $search = '';
 
     #[Locked]
@@ -64,6 +66,15 @@ class Database extends Component
         $this->resetPage('rowsPage');
     }
 
+    public function updatedTableSearch(): void
+    {
+        $tables = $this->filteredTables();
+        if ($this->selectedTable !== null && ! in_array($this->selectedTable, $tables, true)) {
+            $this->selectedTable = null;
+            $this->cancelEdit();
+        }
+    }
+
     public function createRow(): void
     {
         $this->authorizeAdmin();
@@ -83,7 +94,6 @@ class Database extends Component
         abort_if($primaryKey === null, 403);
         $row = DB::table($table)->where($primaryKey, $key)->first();
         abort_if($row === null, 404);
-        abort_if(Schema::hasColumn($table, 'deleted_at') && $row->deleted_at !== null, 404);
 
         $this->creating = false;
         $this->editingKey = $key;
@@ -161,6 +171,37 @@ class Database extends Component
         session()->flash('status', $softDelete ? __('ui.admin_db_row_trashed') : __('ui.admin_db_row_deleted'));
     }
 
+    public function restoreRow(string $key): void
+    {
+        $this->authorizeAdmin();
+        $table = $this->requiredTable();
+        $primaryKey = $this->primaryKey($table);
+        abort_if($primaryKey === null || ! $this->canSoftDelete($table), 403);
+
+        DB::table($table)->where($primaryKey, $key)->whereNotNull('deleted_at')->update(['deleted_at' => null]);
+        $this->cancelEdit();
+        $this->resetPage('rowsPage');
+        session()->flash('status', __('ui.admin_db_row_restored'));
+    }
+
+    public function permanentlyDeleteRow(string $key): void
+    {
+        $this->authorizeAdmin();
+        $table = $this->requiredTable();
+        $primaryKey = $this->primaryKey($table);
+        abort_if($primaryKey === null || ! $this->canPermanentlyDelete($table), 403);
+
+        try {
+            DB::table($table)->where($primaryKey, $key)->delete();
+        } catch (QueryException) {
+            throw ValidationException::withMessages(['database' => __('ui.admin_db_constraint_error')]);
+        }
+
+        $this->cancelEdit();
+        $this->resetPage('rowsPage');
+        session()->flash('status', __('ui.admin_db_row_deleted'));
+    }
+
     public function cancelEdit(): void
     {
         $this->creating = false;
@@ -173,6 +214,7 @@ class Database extends Component
     {
         $this->authorizeAdmin();
         $tables = $this->tables();
+        $filteredTables = $this->filteredTables();
         $columns = [];
         $visibleColumns = [];
         $rows = null;
@@ -181,10 +223,25 @@ class Database extends Component
         $primaryKey = null;
         $canSoftDelete = false;
         $canHardDelete = false;
+        $canPermanentlyDelete = false;
+        $schemaColumns = [];
+        $schemaIndexes = [];
+        $schemaForeignKeys = [];
+        $migrationSummary = [
+            'active' => count(glob(database_path('migrations/*.php')) ?: []),
+            'archive' => count(glob(database_path('migrations-archive/*.php')) ?: []),
+            'baseline' => count(glob(database_path('migrations-baseline/*.php')) ?: []),
+        ];
 
         if ($this->selectedTable !== null && in_array($this->selectedTable, $tables, true)) {
             $table = $this->selectedTable;
             $columns = Schema::getColumns($table);
+            $schemaColumns = array_values(array_filter(
+                $columns,
+                fn (array $column): bool => $this->isVisibleColumn($column['name']),
+            ));
+            $schemaIndexes = Schema::getIndexes($table);
+            $schemaForeignKeys = Schema::getForeignKeys($table);
             $visibleColumns = array_values(array_filter($columns, fn (array $column): bool => $this->isVisibleColumn($column['name'])));
             if ($table === 'users') {
                 $userIdColumn = collect($columns)->first(fn (array $column): bool => $column['name'] === 'id');
@@ -196,6 +253,7 @@ class Database extends Component
             $primaryKey = $this->primaryKey($table);
             $canSoftDelete = $this->canSoftDelete($table);
             $canHardDelete = $this->canHardDelete($table);
+            $canPermanentlyDelete = $this->canPermanentlyDelete($table);
             $query = DB::table($table);
             $searchable = array_column(array_filter($columns, fn (array $column): bool => $this->isVisibleColumn($column['name'])), 'name');
             if (trim($this->search) !== '' && $searchable !== []) {
@@ -209,7 +267,7 @@ class Database extends Component
             if ($primaryKey !== null) {
                 $query->orderBy($primaryKey);
             }
-            $rows = $query->paginate(20, pageName: 'rowsPage');
+            $rows = $query->paginate(10, pageName: 'rowsPage');
             if ($table === 'users' && $rows->isNotEmpty()) {
                 $accountSequences = DB::table('users as target')
                     ->join('users as same_second', function ($join): void {
@@ -241,7 +299,23 @@ class Database extends Component
             }
         }
 
-        return view('livewire.admin.database', compact('tables', 'columns', 'visibleColumns', 'rows', 'displayValues', 'accountIds', 'primaryKey', 'canSoftDelete', 'canHardDelete'));
+        return view('livewire.admin.database', compact(
+            'tables',
+            'filteredTables',
+            'columns',
+            'visibleColumns',
+            'rows',
+            'displayValues',
+            'accountIds',
+            'primaryKey',
+            'canSoftDelete',
+            'canHardDelete',
+            'canPermanentlyDelete',
+            'schemaColumns',
+            'schemaIndexes',
+            'schemaForeignKeys',
+            'migrationSummary',
+        ));
     }
 
     /** @param array<string, mixed> $column */
@@ -284,6 +358,54 @@ class Database extends Component
             ->sort()
             ->values()
             ->all();
+    }
+
+    /** @return list<string> */
+    private function filteredTables(): array
+    {
+        $term = mb_strtolower(trim($this->tableSearch));
+        $tables = $this->tables();
+
+        if ($term === '') {
+            return $tables;
+        }
+
+        return array_values(array_filter($tables, function (string $table) use ($term): bool {
+            if (str_contains(mb_strtolower($table), $term)) {
+                return true;
+            }
+
+            foreach (Schema::getColumns($table) as $column) {
+                if (str_contains(mb_strtolower((string) ($column['name'] ?? '')), $term)) {
+                    return true;
+                }
+            }
+
+            foreach (Schema::getIndexes($table) as $index) {
+                if (str_contains(mb_strtolower((string) ($index['name'] ?? '')), $term)) {
+                    return true;
+                }
+                foreach ($index['columns'] ?? [] as $column) {
+                    if (str_contains(mb_strtolower((string) $column), $term)) {
+                        return true;
+                    }
+                }
+            }
+
+            foreach (Schema::getForeignKeys($table) as $foreignKey) {
+                $foreignText = implode(' ', [
+                    (string) ($foreignKey['name'] ?? ''),
+                    (string) ($foreignKey['foreign_table'] ?? ''),
+                    implode(' ', $foreignKey['columns'] ?? []),
+                    implode(' ', $foreignKey['foreign_columns'] ?? []),
+                ]);
+                if (str_contains(mb_strtolower($foreignText), $term)) {
+                    return true;
+                }
+            }
+
+            return false;
+        }));
     }
 
     private function requiredTable(): string
@@ -353,6 +475,28 @@ class Database extends Component
         if (in_array($table, self::HARD_DELETE_BLOCKED_TABLES, true)
             || Schema::hasColumn($table, 'deleted_at')
             || $this->primaryKey($table) === null) {
+            return false;
+        }
+
+        foreach (Schema::getTables() as $candidate) {
+            $candidateName = $candidate['name'] ?? null;
+            if (! is_string($candidateName) || preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $candidateName) !== 1) {
+                continue;
+            }
+
+            foreach (Schema::getForeignKeys($candidateName) as $foreignKey) {
+                if (($foreignKey['foreign_table'] ?? null) === $table) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    private function canPermanentlyDelete(string $table): bool
+    {
+        if (in_array($table, self::HARD_DELETE_BLOCKED_TABLES, true) || $this->primaryKey($table) === null) {
             return false;
         }
 

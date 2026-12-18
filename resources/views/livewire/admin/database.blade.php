@@ -8,13 +8,27 @@
             <p role="alert" class="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{{ $message }}</p>
         @enderror
 
+        <section class="grid grid-cols-3 gap-2">
+            <div class="rounded-2xl bg-white p-3 text-center"><p class="text-lg font-semibold">{{ $migrationSummary['active'] }}</p><p class="text-xs text-dark/60">{{ __('ui.admin_db_migrations_active') }}</p></div>
+            <div class="rounded-2xl bg-white p-3 text-center"><p class="text-lg font-semibold">{{ $migrationSummary['archive'] }}</p><p class="text-xs text-dark/60">{{ __('ui.admin_db_migrations_archive') }}</p></div>
+            <div class="rounded-2xl bg-white p-3 text-center"><p class="text-lg font-semibold">{{ $migrationSummary['baseline'] }}</p><p class="text-xs text-dark/60">{{ __('ui.admin_db_migrations_baseline') }}</p></div>
+        </section>
+
         <section class="card-3d space-y-3 rounded-2xl bg-white p-4">
-            <h2 class="font-semibold">{{ __('ui.admin_db_tables') }} <span class="text-xs font-normal text-dark/50">({{ count($tables) }})</span></h2>
+            <div class="flex items-center justify-between gap-2">
+                <h2 class="font-semibold">{{ __('ui.admin_db_tables') }} <span class="text-xs font-normal text-dark/50">({{ count($filteredTables) }}/{{ count($tables) }})</span></h2>
+            </div>
+            <label class="block">
+                <span class="sr-only">{{ __('ui.admin_db_table_search') }}</span>
+                <input id="admin-db-table-search" name="tableSearch" type="search" wire:model.live.debounce.250ms="tableSearch" class="field w-full" placeholder="{{ __('ui.admin_db_table_search') }}">
+            </label>
             <div class="flex gap-2 overflow-x-auto pb-1">
-                @foreach ($tables as $table)
+                @forelse ($filteredTables as $table)
                     <button type="button" wire:click="selectTable('{{ $table }}')" @if ($selectedTable === $table) aria-current="true" @endif
                         class="shrink-0 rounded-xl px-3 py-2 text-sm {{ $selectedTable === $table ? 'bg-nav text-on-nav' : 'bg-light text-dark' }}">{{ $table }}</button>
-                @endforeach
+                @empty
+                    <p class="text-sm text-dark/60">{{ __('ui.admin_db_table_search_empty') }}</p>
+                @endforelse
             </div>
         </section>
 
@@ -49,14 +63,72 @@
                     </form>
                 @endif
 
+                <details class="card-3d rounded-2xl bg-white p-4">
+                    <summary class="cursor-pointer list-none font-semibold [&::-webkit-details-marker]:hidden">{{ __('ui.admin_db_structure') }}</summary>
+                    <div class="mt-3 space-y-3">
+                    <div class="overflow-x-auto">
+                        <table class="w-full min-w-[620px] text-left text-xs">
+                            <thead class="bg-light text-dark/70"><tr>
+                                <th class="px-3 py-2">{{ __('ui.admin_db_column') }}</th>
+                                <th class="px-3 py-2">{{ __('ui.admin_db_type') }}</th>
+                                <th class="px-3 py-2">{{ __('ui.admin_db_default') }}</th>
+                                <th class="px-3 py-2">{{ __('ui.admin_db_nullable') }}</th>
+                                <th class="px-3 py-2">{{ __('ui.admin_db_key') }}</th>
+                            </tr></thead>
+                            <tbody class="divide-y divide-dark/5">
+                                @foreach ($schemaColumns as $column)
+                                    @php
+                                        $indexesForColumn = collect($schemaIndexes)->filter(fn (array $index): bool => in_array($column['name'], $index['columns'] ?? [], true));
+                                        $keys = $indexesForColumn->map(function (array $index): string {
+                                            if ($index['primary'] ?? false) return 'PK';
+                                            if ($index['unique'] ?? false) return 'UNI';
+                                            return 'MUL';
+                                        })->unique()->implode(',');
+                                    @endphp
+                                    <tr>
+                                        <td class="px-3 py-2 font-mono font-semibold">{{ $column['name'] }}</td>
+                                        <td class="px-3 py-2">{{ $column['type'] }}</td>
+                                        <td class="max-w-40 truncate px-3 py-2">{{ $column['default'] === null ? __('ui.admin_db_null') : $column['default'] }}</td>
+                                        <td class="px-3 py-2">{{ $column['nullable'] ? __('ui.admin_db_yes') : __('ui.admin_db_no') }}</td>
+                                        <td class="px-3 py-2">{{ $keys ?: '—' }}</td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+
+                    @if ($schemaIndexes !== [])
+                        <div>
+                            <h4 class="text-sm font-semibold">{{ __('ui.admin_db_indexes') }}</h4>
+                            <div class="mt-2 flex flex-wrap gap-2">
+                                @foreach ($schemaIndexes as $index)
+                                    <span class="rounded-lg bg-light px-2 py-1 font-mono text-[11px]">{{ $index['name'] }} ({{ implode(', ', $index['columns'] ?? []) }}{{ ($index['unique'] ?? false) ? ', UNIQUE' : '' }})</span>
+                                @endforeach
+                            </div>
+                        </div>
+                    @endif
+
+                    @if ($schemaForeignKeys !== [])
+                        <div>
+                            <h4 class="text-sm font-semibold">{{ __('ui.admin_db_foreign_keys') }}</h4>
+                            <div class="mt-2 space-y-1">
+                                @foreach ($schemaForeignKeys as $foreignKey)
+                                    <p class="rounded-lg bg-light px-2 py-1 font-mono text-[11px]">{{ implode(', ', $foreignKey['columns'] ?? []) }} → {{ $foreignKey['foreign_table'] }}.{{ implode(', ', $foreignKey['foreign_columns'] ?? []) }}</p>
+                                @endforeach
+                            </div>
+                        </div>
+                    @endif
+                    </div>
+                </details>
+
                 <div class="overflow-x-auto rounded-2xl bg-white">
                     <table class="w-full min-w-max text-left text-xs">
-                        <thead class="bg-light text-dark/70"><tr>
+                        <thead class="sticky top-0 z-20 bg-light text-dark/70"><tr>
                             @foreach ($visibleColumns as $column)
                                 <th class="whitespace-nowrap px-3 py-2 font-semibold {{ $selectedTable === 'users' && $column['name'] === 'id' ? 'sticky left-0 z-10 bg-light' : '' }}">{{ $selectedTable === 'users' && $column['name'] === 'id' ? 'ID' : $column['name'] }}</th>
                                 @if ($selectedTable === 'users' && $column['name'] === 'id')<th class="whitespace-nowrap px-3 py-2 font-semibold">{{ __('ui.admin_db_account_id') }}</th>@endif
                             @endforeach
-                            @if ($primaryKey)<th class="sticky right-0 bg-light px-3 py-2">{{ __('ui.admin_db_actions') }}</th>@endif
+                            @if ($primaryKey)<th class="sticky right-0 z-30 bg-light px-3 py-2">{{ __('ui.admin_db_actions') }}</th>@endif
                         </tr></thead>
                         <tbody class="divide-y divide-dark/5">
                             @forelse ($rows as $row)
@@ -68,14 +140,17 @@
                                     @endforeach
                                     @if ($primaryKey)
                                         <td class="sticky right-0 whitespace-nowrap bg-white px-2 py-2">
-                                            @if (! $canSoftDelete || ! ($row->deleted_at ?? null))
-                                                <button type="button" wire:click="editRow(@js((string) $row->{$primaryKey}))" class="rounded-lg px-2 py-1 text-nav">{{ __('ui.edit_profile') }}</button>
-                                            @endif
-                                            @if (($canSoftDelete || $canHardDelete) && ! ($row->deleted_at ?? null))
-                                                <button type="button" wire:click="deleteRow(@js((string) $row->{$primaryKey}))" wire:loading.attr="disabled" wire:target="deleteRow" data-confirm="{{ $canSoftDelete ? __('ui.admin_db_delete_confirm') : __('ui.admin_db_hard_delete_confirm') }}" class="rounded-lg px-2 py-1 text-red-600 disabled:opacity-50">{{ __('ui.delete') }}</button>
-                                            @elseif ($canSoftDelete)
-                                                <span class="px-2 text-xs text-dark/50">{{ __('ui.admin_db_trashed') }}</span>
-                                            @endif
+                                            <div class="flex flex-nowrap items-center gap-1">
+                                                <button type="button" wire:click="editRow(@js((string) $row->{$primaryKey}))" aria-label="{{ __('ui.edit_profile') }}" title="{{ __('ui.edit_profile') }}" class="button-icon button-icon-neutral size-8 shrink-0 text-blue"><x-icon name="edit" class="size-4" /></button>
+                                                @if ($canSoftDelete && ($row->deleted_at ?? null))
+                                                    <button type="button" wire:click="restoreRow(@js((string) $row->{$primaryKey}))" aria-label="{{ __('ui.undo') }}" title="{{ __('ui.undo') }}" class="button-icon button-icon-primary size-8 shrink-0"><x-icon name="undo" class="size-4" /></button>
+                                                    @if ($canPermanentlyDelete)
+                                                        <button type="button" wire:click="permanentlyDeleteRow(@js((string) $row->{$primaryKey}))" data-confirm="{{ __('ui.permanent_delete_confirm') }}" aria-label="{{ __('ui.permanent_delete') }}" title="{{ __('ui.permanent_delete') }}" class="button-icon button-icon-danger size-8 shrink-0"><x-icon name="trash" class="size-4" /></button>
+                                                    @endif
+                                                @elseif (($canSoftDelete || $canHardDelete) && ! ($row->deleted_at ?? null))
+                                                    <button type="button" wire:click="deleteRow(@js((string) $row->{$primaryKey}))" wire:loading.attr="disabled" wire:target="deleteRow" data-confirm="{{ $canSoftDelete ? __('ui.admin_db_delete_confirm') : __('ui.admin_db_hard_delete_confirm') }}" aria-label="{{ __('ui.delete') }}" title="{{ __('ui.delete') }}" class="button-icon button-icon-danger size-8 shrink-0 disabled:opacity-50"><x-icon name="trash" class="size-4" /></button>
+                                                @endif
+                                            </div>
                                         </td>
                                     @endif
                                 </tr>
@@ -86,7 +161,12 @@
                     </table>
                 </div>
                 @if (! $primaryKey)<p class="text-xs text-dark/60">{{ __('ui.admin_db_no_primary_key') }}</p>@endif
-                <div>{{ $rows->links() }}</div>
+                @include('livewire.partials.quiz-pagination', [
+                    'paginator' => $rows,
+                    'pageName' => 'rowsPage',
+                    'itemsLabel' => __('ui.admin_db_pagination_rows'),
+                    'sticky' => true,
+                ])
             </section>
         @else
             <p class="rounded-2xl bg-white p-5 text-center text-sm text-dark/65">{{ __('ui.admin_db_choose_table') }}</p>
