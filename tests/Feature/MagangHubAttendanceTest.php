@@ -19,6 +19,7 @@ it('stores an encrypted Monev token for its owner', function () {
             'participant_id' => '24e8aaa8-d2ac-45e0-981e-0e268ba94f20',
             'internship_start_date' => '2026-09-21',
             'internship_end_date' => '2027-03-20',
+            'off_days' => ['SATURDAY', 'SUNDAY'],
             'province_code' => null,
             'regency_code' => null,
         ]);
@@ -53,6 +54,7 @@ it('gets the participant ID and internship dates from the authenticated Monev pr
                 'internship_end_date' => '2027-03-20T23:59:59+07:00',
                 'internship_location_province_code' => '12',
                 'internship_location_regency_code' => '1271',
+                'off_days' => ['SATURDAY', 'SUNDAY'],
             ]]);
         }
 
@@ -69,6 +71,7 @@ it('gets the participant ID and internship dates from the authenticated Monev pr
             'internship_end_date' => '2027-03-20',
             'province_code' => '12',
             'regency_code' => '1271',
+            'off_days' => ['SATURDAY', 'SUNDAY'],
         ]);
 });
 
@@ -112,6 +115,8 @@ it('does not query MagangHub data or call its API while visibility is disabled',
     ]);
     $client = Mockery::mock(MagangHubClient::class);
     $client->shouldNotReceive('dailyLogs');
+    $client->shouldNotReceive('holidays');
+    $client->shouldNotReceive('dailyLogsForDates');
     $client->shouldNotReceive('participantProfile');
     app()->instance(MagangHubClient::class, $client);
 
@@ -123,12 +128,17 @@ it('does not query MagangHub data or call its API while visibility is disabled',
     });
 
     $this->actingAs($user);
-    Livewire::test(Dashboard::class)->assertDontSee('data-maganghub-card', false);
+    Livewire::test(Dashboard::class)
+        ->assertDontSee('data-maganghub-card', false)
+        ->call('loadMagangHubCalendarStatuses')
+        ->call('previousMagangHubPeriod')
+        ->call('nextMagangHubPeriod')
+        ->call('showMagangHubDailyLogs', '2026-12-04');
 
     expect($magangHubQueries)->toBeEmpty();
 });
 
-it('renders the API calendar and can refresh or disconnect only the signed-in user connection', function () {
+it('renders the calendar and disconnects only the signed-in user connection', function () {
     $user = User::factory()->create();
     $other = User::factory()->create();
     $user->magangHubConnection()->create([
@@ -142,7 +152,7 @@ it('renders the API calendar and can refresh or disconnect only the signed-in us
     $client = Mockery::mock(MagangHubClient::class);
     $client->shouldReceive('participantProfile')->once()->andReturn([
         'participant_id' => '24e8aaa8-d2ac-45e0-981e-0e268ba94f20',
-        'internship_start_date' => '2026-09-21', 'internship_end_date' => '2027-03-20',
+        'internship_start_date' => '2026-09-21', 'internship_end_date' => '2027-03-20', 'off_days' => ['SATURDAY', 'SUNDAY'],
     ]);
     $client->shouldNotReceive('dailyLogs');
     app()->instance(MagangHubClient::class, $client);
@@ -165,7 +175,7 @@ it('does not read attendance history when the dashboard opens', function () {
     $client = Mockery::mock(MagangHubClient::class);
     $client->shouldReceive('participantProfile')->once()->andReturn([
         'participant_id' => '24e8aaa8-d2ac-45e0-981e-0e268ba94f20',
-        'internship_start_date' => '2026-09-21', 'internship_end_date' => '2027-03-20',
+        'internship_start_date' => '2026-09-21', 'internship_end_date' => '2027-03-20', 'off_days' => ['SATURDAY', 'SUNDAY'],
     ]);
     $client->shouldNotReceive('dailyLogs');
     app()->instance(MagangHubClient::class, $client);
@@ -189,6 +199,7 @@ it('loads the internship dates from the profile endpoint for an existing connect
         'participant_id' => '24e8aaa8-d2ac-45e0-981e-0e268ba94f20',
         'internship_start_date' => '2026-09-21',
         'internship_end_date' => '2027-03-20',
+        'off_days' => ['SATURDAY', 'SUNDAY'],
     ]);
     $client->shouldNotReceive('dailyLogs');
     app()->instance(MagangHubClient::class, $client);
@@ -213,7 +224,7 @@ it('renders selectable work dates without per-day attendance status indicators',
     $client = Mockery::mock(MagangHubClient::class);
     $client->shouldReceive('participantProfile')->once()->andReturn([
         'participant_id' => '24e8aaa8-d2ac-45e0-981e-0e268ba94f20',
-        'internship_start_date' => '2026-09-21', 'internship_end_date' => '2027-03-20',
+        'internship_start_date' => '2026-09-21', 'internship_end_date' => '2027-03-20', 'off_days' => ['SATURDAY', 'SUNDAY'],
     ]);
     $client->shouldNotReceive('dailyLogs');
     app()->instance(MagangHubClient::class, $client);
@@ -225,6 +236,30 @@ it('renders selectable work dates without per-day attendance status indicators',
         ->assertDontSee('wire:mouseenter', false)
         ->assertSee(__('ui.maganghub_calendar_legend'))
         ->assertSee('2026', false);
+});
+
+it('renders future weekdays flat without daily-log controls or an empty-status marker', function () {
+    $this->travelTo(now()->setDate(2026, 12, 1));
+    $user = User::factory()->create();
+    $user->magangHubConnection()->create([
+        'participant_id' => '24e8aaa8-d2ac-45e0-981e-0e268ba94f20', 'access_token' => 'calendar-token',
+        'token_type' => 'Bearer', 'attendance_date' => today(),
+    ]);
+    $client = Mockery::mock(MagangHubClient::class);
+    $client->shouldReceive('participantProfile')->once()->andReturn([
+        'participant_id' => '24e8aaa8-d2ac-45e0-981e-0e268ba94f20',
+        'internship_start_date' => '2026-09-21', 'internship_end_date' => '2027-03-20', 'off_days' => ['SATURDAY', 'SUNDAY'],
+    ]);
+    $client->shouldNotReceive('dailyLogs');
+    app()->instance(MagangHubClient::class, $client);
+
+    $this->withUnencryptedCookies(['finwise_maganghub_visibility' => '1'])->actingAs($user);
+    Livewire::withCookies(['finwise_maganghub_visibility' => '1'])->test(Dashboard::class)
+        ->assertSee('aria-label="'.__('ui.maganghub_upcoming_date').'"', false)
+        ->assertDontSee('showMagangHubDailyLogs(\'2026-12-02\')', false)
+        ->assertSee(__('ui.maganghub_state_empty'))
+        ->assertSee(__('ui.maganghub_state_approved'))
+        ->call('showMagangHubDailyLogs', '2026-12-02');
 });
 
 it('navigates through every internship period without loading daily logs', function () {
@@ -246,7 +281,7 @@ it('navigates through every internship period without loading daily logs', funct
     $client = Mockery::mock(MagangHubClient::class);
     $client->shouldReceive('participantProfile')->once()->andReturn([
         'participant_id' => '24e8aaa8-d2ac-45e0-981e-0e268ba94f20',
-        'internship_start_date' => '2026-09-21', 'internship_end_date' => '2027-03-20',
+        'internship_start_date' => '2026-09-21', 'internship_end_date' => '2027-03-20', 'off_days' => ['SATURDAY', 'SUNDAY'],
     ]);
     $client->shouldNotReceive('dailyLogs');
     $client->shouldReceive('holidays')->once()->andReturn([]);
@@ -263,7 +298,6 @@ it('navigates through every internship period without loading daily logs', funct
         ->assertSee(__('ui.maganghub_period_number', ['number' => 2]))
         ->assertSee($periodTwoStart->locale(app()->getLocale())->translatedFormat('d M Y').' - '.$periodTwoEnd->locale(app()->getLocale())->translatedFormat('d M Y'))
         ->assertSee('wire:click="nextMagangHubPeriod"', false)
-        ->assertDontSee('wire:click="refreshMagangHub"', false)
         ->call('nextMagangHubPeriod')
         ->assertSet('magangHubPeriodOffset', 0)
         ->assertSee($activePeriodStart->locale(app()->getLocale())->translatedFormat('d M Y').' - '.$activePeriodEnd->locale(app()->getLocale())->translatedFormat('d M Y'))
@@ -295,7 +329,7 @@ it('keeps next enabled in a past period and updates the period through Livewire'
     $client = Mockery::mock(MagangHubClient::class);
     $client->shouldReceive('participantProfile')->once()->andReturn([
         'participant_id' => '24e8aaa8-d2ac-45e0-981e-0e268ba94f20',
-        'internship_start_date' => '2026-09-21', 'internship_end_date' => '2027-03-20',
+        'internship_start_date' => '2026-09-21', 'internship_end_date' => '2027-03-20', 'off_days' => ['SATURDAY', 'SUNDAY'],
     ]);
     $client->shouldNotReceive('dailyLogs');
     $client->shouldReceive('holidays')->once()->andReturn([]);
@@ -325,7 +359,7 @@ it('allows next navigation through the final internship period and stops there',
     $client = Mockery::mock(MagangHubClient::class);
     $client->shouldReceive('participantProfile')->once()->andReturn([
         'participant_id' => '24e8aaa8-d2ac-45e0-981e-0e268ba94f20',
-        'internship_start_date' => '2026-09-21', 'internship_end_date' => '2027-03-20',
+        'internship_start_date' => '2026-09-21', 'internship_end_date' => '2027-03-20', 'off_days' => ['SATURDAY', 'SUNDAY'],
     ]);
     $client->shouldNotReceive('dailyLogs');
     $client->shouldReceive('holidays')->once()->andReturn([]);
@@ -343,6 +377,7 @@ it('allows next navigation through the final internship period and stops there',
         ->call('nextMagangHubPeriod')
         ->assertSet('magangHubPeriodOffset', 3)
         ->assertSee(__('ui.maganghub_period_number', ['number' => 6]))
+        ->assertDontSee(__('ui.maganghub_state_empty'))
         ->assertSee('button type="button" disabled aria-label="'.__('ui.maganghub_next_period').'"', false)
         ->call('nextMagangHubPeriod')
         ->assertSet('magangHubPeriodOffset', 3);
@@ -427,20 +462,23 @@ it('loads daily logs for selected work dates and skips dates listed as holidays'
     $client = Mockery::mock(MagangHubClient::class);
     $client->shouldReceive('participantProfile')->once()->andReturn([
         'participant_id' => '24e8aaa8-d2ac-45e0-981e-0e268ba94f20',
-        'internship_start_date' => '2026-09-21', 'internship_end_date' => '2027-03-20', 'province_code' => '12', 'regency_code' => '1271',
+        'internship_start_date' => '2026-09-21', 'internship_end_date' => '2027-03-20', 'off_days' => ['SATURDAY', 'SUNDAY'], 'province_code' => '12', 'regency_code' => '1271',
     ]);
     $client->shouldReceive('holidays')->once()->with('calendar-token', '12', '1271')->andReturn([['date' => '2026-12-01', 'name' => 'Libur']]);
     $client->shouldReceive('dailyLogsForDates')->once()->withArgs(function ($token, $participantId, $dates) {
         return $token === 'calendar-token'
             && $participantId === '24e8aaa8-d2ac-45e0-981e-0e268ba94f20'
             && in_array('2026-12-02', $dates, true)
-            && ! in_array('2026-12-01', $dates, true);
+            && in_array('2026-12-04', $dates, true)
+            && ! in_array('2026-12-01', $dates, true)
+            && ! in_array('2026-12-05', $dates, true);
     })->andReturn([
-        '2026-12-02' => [[
-            'date' => '2026-12-02', 'activity_log' => 'Mencatat kegiatan', 'lesson_learned' => 'Dokumentasi', 'obstacles' => 'Tidak ada', 'state' => 'SUBMITTED',
-        ]],
+        '2026-12-02' => [['date' => '2026-12-02', 'state' => 'SUBMITTED']],
     ]);
-    $client->shouldNotReceive('dailyLogs');
+    $client->shouldReceive('dailyLogs')->once()->with('calendar-token', '2026-12-02', '24e8aaa8-d2ac-45e0-981e-0e268ba94f20')
+        ->andReturn([[
+            'date' => '2026-12-02', 'activity_log' => 'Mencatat kegiatan', 'lesson_learned' => 'Dokumentasi', 'obstacles' => 'Tidak ada', 'state' => 'SUBMITTED',
+        ]]);
     app()->instance(MagangHubClient::class, $client);
 
     $this->withUnencryptedCookies(['finwise_maganghub_visibility' => '1'])->actingAs($user);
@@ -450,6 +488,8 @@ it('loads daily logs for selected work dates and skips dates listed as holidays'
         ->assertSet('magangHubDailyLogs', [])
         ->assertSee(__('ui.maganghub_legend_off'))
         ->call('showMagangHubDailyLogs', '2026-12-02')
+        ->assertSet('magangHubDailyLogStates.2026-12-02', 'SUBMITTED')
+        ->assertSee('title="'.__('ui.maganghub_state_submitted').'"', false)
         ->assertSee('Mencatat kegiatan')
         ->assertSee('Dokumentasi')
         ->assertSee(__('ui.maganghub_state_submitted'))

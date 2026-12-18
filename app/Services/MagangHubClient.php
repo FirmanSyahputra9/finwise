@@ -149,12 +149,12 @@ class MagangHubClient
         return $this->participantProfile($token)['participant_id'];
     }
 
-    /** @return array{participant_id: string|null, internship_start_date: string|null, internship_end_date: string|null, province_code: string|null, regency_code: string|null} */
+    /** @return array{participant_id: string|null, internship_start_date: string|null, internship_end_date: string|null, province_code: string|null, regency_code: string|null, off_days: list<string>} */
     public function participantProfile(string $token): array
     {
         $response = Http::withToken($token)->get(self::API.'/users/me');
         if (! $response->successful()) {
-            return ['participant_id' => null, 'internship_start_date' => null, 'internship_end_date' => null, 'province_code' => null, 'regency_code' => null];
+            return ['participant_id' => null, 'internship_start_date' => null, 'internship_end_date' => null, 'province_code' => null, 'regency_code' => null, 'off_days' => ['SATURDAY', 'SUNDAY']];
         }
 
         $profile = $response->json('data', $response->json());
@@ -168,12 +168,18 @@ class MagangHubClient
             }
         }
 
+        $offDays = data_get($profile, 'off_days', []);
+        $offDays = is_array($offDays)
+            ? array_values(array_filter($offDays, fn (mixed $day): bool => is_string($day) && in_array(strtoupper($day), ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'], true)))
+            : [];
+
         return [
             'participant_id' => $participantId,
             'internship_start_date' => $this->profileDate(data_get($profile, 'internship_start_date')),
             'internship_end_date' => $this->profileDate(data_get($profile, 'internship_end_date')),
             'province_code' => is_string(data_get($profile, 'internship_location_province_code')) ? data_get($profile, 'internship_location_province_code') : null,
             'regency_code' => is_string(data_get($profile, 'internship_location_regency_code')) ? data_get($profile, 'internship_location_regency_code') : null,
+            'off_days' => $offDays === [] ? ['SATURDAY', 'SUNDAY'] : array_map('strtoupper', $offDays),
         ];
     }
 

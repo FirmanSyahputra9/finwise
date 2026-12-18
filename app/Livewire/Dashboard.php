@@ -41,6 +41,10 @@ class Dashboard extends Component
 
     /** @var list<string> */
     #[Locked]
+    public array $magangHubOffDays = ['SATURDAY', 'SUNDAY'];
+
+    /** @var list<string> */
+    #[Locked]
     public array $magangHubHolidayDates = [];
 
     #[Locked]
@@ -60,10 +64,6 @@ class Dashboard extends Component
     /** @var list<string> */
     #[Locked]
     public array $magangHubLoadedPeriodStarts = [];
-
-    /** @var array<string, list<array<string, mixed>>> */
-    #[Locked]
-    public array $magangHubDailyLogsByDate = [];
 
     public function mount(MagangHubClient $client): void
     {
@@ -85,6 +85,7 @@ class Dashboard extends Component
                 $this->magangHubInternshipEndDate = $profile['internship_end_date'];
                 $this->magangHubProvinceCode = $profile['province_code'] ?? null;
                 $this->magangHubRegencyCode = $profile['regency_code'] ?? null;
+                $this->magangHubOffDays = $profile['off_days'];
             } catch (\Throwable) {
                 // Keep the cached calendar available if the profile endpoint is temporarily unavailable.
             }
@@ -110,6 +111,7 @@ class Dashboard extends Component
             $this->magangHubInternshipEndDate = $profile['internship_end_date'];
             $this->magangHubProvinceCode = $profile['province_code'] ?? null;
             $this->magangHubRegencyCode = $profile['regency_code'] ?? null;
+            $this->magangHubOffDays = $profile['off_days'];
             $connection = Auth::user()->magangHubConnection()->updateOrCreate([], [
                 'participant_id' => $profile['participant_id'],
                 'access_token' => $auth['access_token'],
@@ -191,7 +193,7 @@ class Dashboard extends Component
             $dates = [];
             for ($date = $periodStart->copy(); $date <= $periodEnd; $date = $date->addDay()) {
                 $dateString = $date->toDateString();
-                if ($date->isWeekend() || in_array($dateString, $this->magangHubHolidayDates, true)
+                if ($date->isAfter(today()) || $this->magangHubIsOffDay($date) || in_array($dateString, $this->magangHubHolidayDates, true)
                     || ! $date->betweenIncluded($firstDate, $lastDate)) {
                     continue;
                 }
@@ -200,7 +202,6 @@ class Dashboard extends Component
 
             $logsByDate = $client->dailyLogsForDates($connection->access_token, $connection->participant_id, $dates);
             foreach ($logsByDate as $date => $logs) {
-                $this->magangHubDailyLogsByDate[$date] = $logs;
                 $this->magangHubDailyLogStates[$date] = $this->magangHubLogState($logs);
             }
             $this->magangHubLoadedPeriodStarts[] = $periodKey;
@@ -226,7 +227,7 @@ class Dashboard extends Component
         }
 
         [$periodStart, $periodEnd] = $this->magangHubPeriodDates();
-        if (! $selectedDate->betweenIncluded($periodStart, $periodEnd) || $selectedDate->isWeekend()) {
+        if (! $selectedDate->betweenIncluded($periodStart, $periodEnd) || $this->magangHubIsOffDay($selectedDate) || $selectedDate->isAfter(today())) {
             return;
         }
         if ($this->magangHubSelectedLogDate === $date && ! $this->getErrorBag()->has('magangHubDailyLogs')) {
@@ -240,19 +241,17 @@ class Dashboard extends Component
 
         try {
             $this->loadMagangHubCalendarStatuses($client);
+            if (! $this->magangHubHolidaysLoaded) {
+                return;
+            }
             $this->magangHubSelectedLogDate = $date;
             $this->magangHubDailyLogs = [];
             if (in_array($date, $this->magangHubHolidayDates, true)) {
                 return;
             }
 
-            if (array_key_exists($date, $this->magangHubDailyLogsByDate)) {
-                $this->magangHubDailyLogs = $this->magangHubDailyLogsByDate[$date];
-            } else {
-                $this->magangHubDailyLogs = $client->dailyLogs($connection->access_token, $date, $connection->participant_id);
-                $this->magangHubDailyLogsByDate[$date] = $this->magangHubDailyLogs;
-                $this->magangHubDailyLogStates[$date] = $this->magangHubLogState($this->magangHubDailyLogs);
-            }
+            $this->magangHubDailyLogs = $client->dailyLogs($connection->access_token, $date, $connection->participant_id);
+            $this->magangHubDailyLogStates[$date] = $this->magangHubLogState($this->magangHubDailyLogs);
             $this->resetErrorBag('magangHubDailyLogs');
         } catch (\Throwable) {
             $this->addError('magangHubDailyLogs', __('ui.maganghub_daily_log_error'));
@@ -276,6 +275,11 @@ class Dashboard extends Component
         $state = data_get($logs, '0.state');
 
         return is_string($state) ? strtoupper($state) : ($logs === [] ? 'EMPTY' : null);
+    }
+
+    private function magangHubIsOffDay(CarbonImmutable $date): bool
+    {
+        return in_array(strtoupper($date->englishDayOfWeek), $this->magangHubOffDays, true);
     }
 
     private function currentMagangHubPeriodOffset(): int
@@ -379,11 +383,14 @@ class Dashboard extends Component
                 $calendarDays[] = [
                     'date' => $day->copy(),
                     'in_period' => $day->betweenIncluded($periodStart, $periodEnd),
-                    'is_day_off' => $day->isWeekend(),
+                    'is_day_off' => $this->magangHubIsOffDay($day),
                     'is_holiday' => in_array($date, $this->magangHubHolidayDates, true),
-                    'daily_log_state' => $this->magangHubSelectedLogDate === $date
-                        ? $this->magangHubLogState($this->magangHubDailyLogs)
-                        : ($this->magangHubDailyLogStates[$date] ?? 'EMPTY'),
+                    'daily_log_state' => $day->isAfter(today())
+                        ? null
+                        : ($this->magangHubSelectedLogDate === $date
+                            ? $this->magangHubLogState($this->magangHubDailyLogs)
+                            : ($this->magangHubDailyLogStates[$date] ?? 'EMPTY')),
+                    'is_future' => $day->isAfter(today()),
                 ];
             }
             $magangHubData = [

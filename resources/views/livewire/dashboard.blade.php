@@ -213,6 +213,7 @@
                     <div class="grid grid-cols-7">
                         @foreach ($magangHubCalendarDays as $day)
                             @php($dayIsHoliday = $day['is_day_off'] || $day['is_holiday'])
+                            @php($dayIsUnavailable = $dayIsHoliday || $day['is_future'])
                             @php($dayMarkerLabel = match ($day['daily_log_state']) {
                                 'APPROVED', 'PRESENT' => __('ui.maganghub_state_approved'),
                                 'LEAVE', 'SICK' => __('ui.maganghub_state_leave'),
@@ -223,28 +224,34 @@
                                 'EMPTY' => __('ui.maganghub_state_empty'),
                                 default => null,
                             })
-                            <div class="flex min-h-14 flex-col items-center border-b border-nav/10 py-1.5 text-xs {{ $day['in_period'] ? ($dayIsHoliday ? 'bg-nav/5 text-nav/45' : 'text-nav') : 'text-transparent' }}">
+                            <div class="flex min-h-14 flex-col items-center border-b border-nav/10 py-1.5 text-xs {{ $day['in_period'] ? ($dayIsUnavailable ? 'bg-nav/5 text-nav/45' : 'text-nav') : 'text-transparent' }}">
                                 @if ($day['in_period'])
-                                    <button type="button" wire:click="showMagangHubDailyLogs('{{ $day['date']->toDateString() }}')"
-                                        @disabled($dayIsHoliday)
-                                        aria-label="{{ $dayIsHoliday ? __('ui.maganghub_legend_off') : ($dayMarkerLabel ?? __('ui.maganghub_view_daily_log', ['date' => $day['date']->locale(app()->getLocale())->translatedFormat('d M Y')])) }}"
-                                        title="{{ $dayIsHoliday ? __('ui.maganghub_legend_off') : ($dayMarkerLabel ?? __('ui.maganghub_view_daily_log', ['date' => $day['date']->locale(app()->getLocale())->translatedFormat('d M Y')])) }}"
-                                        class="grid min-h-10 min-w-10 place-items-center rounded-lg {{ $dayIsHoliday ? 'cursor-not-allowed' : 'hover:bg-main/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-nav' }} {{ $magangHubSelectedLogDate === $day['date']->toDateString() ? 'bg-main/15 font-bold' : '' }}">
-                                        <span>{{ $day['date']->format('j') }}</span>
-                                        @if ($dayIsHoliday)
+                                    @if ($dayIsHoliday)
+                                        <span class="grid min-h-10 min-w-10 place-items-center" aria-label="{{ __('ui.maganghub_legend_off') }}" title="{{ __('ui.maganghub_legend_off') }}">
+                                            <span>{{ $day['date']->format('j') }}</span>
                                             <span class="size-2 rounded-sm bg-nav" aria-hidden="true"></span>
-                                        @else
-                                            @switch($day['daily_log_state'])
-                                                @case('APPROVED') @case('PRESENT') <x-icon name="check" class="size-3 text-emerald-700" /> @break
-                                                @case('LEAVE') @case('SICK') <span class="font-bold leading-none text-emerald-700" aria-hidden="true">−</span> @break
-                                                @case('ABSENT') <span class="size-2 rounded-full bg-rose-700" aria-hidden="true"></span> @break
-                                                @case('REJECTED') @case('DECLINED') <x-icon name="close" class="size-3 text-rose-700" /> @break
-                                                @case('NEEDS_ACTION') @case('ACTION_REQUIRED') <span class="size-0 border-x-[5px] border-b-[8px] border-x-transparent border-b-amber-700" aria-hidden="true"></span> @break
-                                                @case('SUBMITTED') @case('PENDING') <span class="size-2 rotate-45 bg-blue-700" aria-hidden="true"></span> @break
-                                                @case('EMPTY') <span class="size-2 rounded-full border-2 border-nav/60" aria-hidden="true"></span> @break
-                                            @endswitch
-                                        @endif
+                                        </span>
+                                    @elseif ($day['is_future'])
+                                        <span class="grid min-h-10 min-w-10 place-items-center" aria-label="{{ __('ui.maganghub_upcoming_date') }}" title="{{ __('ui.maganghub_upcoming_date') }}">
+                                            <span>{{ $day['date']->format('j') }}</span>
+                                        </span>
+                                    @else
+                                    <button type="button" wire:click="showMagangHubDailyLogs('{{ $day['date']->toDateString() }}')"
+                                        aria-label="{{ $dayMarkerLabel ?? __('ui.maganghub_view_daily_log', ['date' => $day['date']->locale(app()->getLocale())->translatedFormat('d M Y')]) }}"
+                                        title="{{ $dayMarkerLabel ?? __('ui.maganghub_view_daily_log', ['date' => $day['date']->locale(app()->getLocale())->translatedFormat('d M Y')]) }}"
+                                        class="grid min-h-10 min-w-10 place-items-center rounded-lg hover:bg-main/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-nav {{ $magangHubSelectedLogDate === $day['date']->toDateString() ? 'bg-main/15 font-bold' : '' }}">
+                                        <span>{{ $day['date']->format('j') }}</span>
+                                        @switch($day['daily_log_state'])
+                                            @case('APPROVED') @case('PRESENT') <x-icon name="check" class="size-3 text-emerald-700" /> @break
+                                            @case('LEAVE') @case('SICK') <span class="font-bold leading-none text-emerald-700" aria-hidden="true">−</span> @break
+                                            @case('ABSENT') <span class="size-2 rounded-full bg-rose-700" aria-hidden="true"></span> @break
+                                            @case('REJECTED') @case('DECLINED') <x-icon name="close" class="size-3 text-rose-700" /> @break
+                                            @case('NEEDS_ACTION') @case('ACTION_REQUIRED') <span class="size-0 border-x-[5px] border-b-[8px] border-x-transparent border-b-amber-700" aria-hidden="true"></span> @break
+                                            @case('SUBMITTED') @case('PENDING') <span class="size-2 rotate-45 bg-blue-700" aria-hidden="true"></span> @break
+                                            @case('EMPTY') <span class="size-2 rounded-full border-2 border-nav/60" aria-hidden="true"></span> @break
+                                        @endswitch
                                     </button>
+                                    @endif
                                 @endif
                             </div>
                         @endforeach
@@ -258,17 +265,20 @@
                         <span role="listitem" class="inline-flex items-center gap-1"><x-icon name="close" class="size-3 text-rose-700" />{{ __('ui.maganghub_state_rejected') }}</span>
                         <span role="listitem" class="inline-flex items-center gap-1"><span class="size-0 border-x-[5px] border-b-[8px] border-x-transparent border-b-amber-700"></span>{{ __('ui.maganghub_state_action') }}</span>
                         <span role="listitem" class="inline-flex items-center gap-1"><span class="size-2 rotate-45 bg-blue-700"></span>{{ __('ui.maganghub_state_submitted') }}</span>
-                        <span role="listitem" class="inline-flex items-center gap-1"><span class="size-2 rounded-full border-2 border-nav/60"></span>{{ __('ui.maganghub_state_empty') }}</span>
+                        @if ($magangHubPeriodStart->lessThanOrEqualTo(today()))
+                            <span role="listitem" class="inline-flex items-center gap-1"><span class="size-2 rounded-full border-2 border-nav/60"></span>{{ __('ui.maganghub_state_empty') }}</span>
+                        @endif
                         <span role="listitem" class="inline-flex items-center gap-1"><span class="size-2 rounded-sm bg-nav"></span>{{ __('ui.maganghub_legend_off') }}</span>
                     </div>
                 </div>
+                @error('magangHubDailyLogs')<p class="mt-2 text-sm text-rose-700">{{ $message }}</p>@enderror
+                <p wire:loading wire:target="loadMagangHubCalendarStatuses,previousMagangHubPeriod,nextMagangHubPeriod" class="mt-2 text-xs text-nav/60">{{ __('ui.maganghub_calendar_loading') }}</p>
                 @if ($magangHubSelectedLogDate)
                     <section class="mt-3 rounded-xl border border-nav/10 bg-light p-3" aria-live="polite">
                         <div class="mb-2 flex items-center justify-between gap-2">
                             <h3 class="text-sm font-semibold">{{ __('ui.maganghub_daily_log_title', ['date' => \Carbon\CarbonImmutable::parse($magangHubSelectedLogDate)->locale(app()->getLocale())->translatedFormat('d M Y')]) }}</h3>
                             <button type="button" wire:click="clearMagangHubDailyLogs" aria-label="{{ __('ui.close') }}" class="grid size-8 place-items-center rounded-lg text-nav hover:bg-nav/10">×</button>
                         </div>
-                        @error('magangHubDailyLogs')<p class="text-sm text-rose-700">{{ $message }}</p>@enderror
                         @if (in_array($magangHubSelectedLogDate, $magangHubHolidayDates, true))
                             <p class="text-sm text-nav/70">{{ __('ui.maganghub_legend_off') }}</p>
                         @elseif (count($magangHubDailyLogs) === 0)
