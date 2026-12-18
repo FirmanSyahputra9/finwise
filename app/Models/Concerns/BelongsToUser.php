@@ -4,24 +4,28 @@ namespace App\Models\Concerns;
 
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Auth;
 
 /**
  * Otomatis isi user_id saat create dan batasi query ke data milik user login.
+ *
+ * @mixin \Illuminate\Database\Eloquent\Model
  */
 trait BelongsToUser
 {
     protected static function bootBelongsToUser(): void
     {
-        static::addGlobalScope('owner', function (Builder $query) {
-            if (auth()->check()) {
-                $query->where($query->getModel()->getTable().'.user_id', auth()->id());
+        forward_static_call([static::class, 'addGlobalScope'], 'owner', function (Builder $query) {
+            if (Auth::check()) {
+                $query->where($query->getModel()->getTable().'.user_id', Auth::id());
             }
         });
 
-        static::creating(function ($model) {
-            if (! $model->user_id && auth()->check()) {
-                $model->user_id = auth()->id();
+        forward_static_call([static::class, 'creating'], function (Model $model) {
+            if (! $model->getAttribute('user_id') && Auth::check()) {
+                $model->setAttribute('user_id', Auth::id());
             }
         });
     }

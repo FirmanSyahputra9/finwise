@@ -55,7 +55,7 @@ class Sudoku extends Component
     public function mount(): void
     {
         $this->gameId = SudokuGameModel::query()
-            ->where('user_id', auth()->id())
+            ->where('user_id', Auth::id())
             ->whereIn('status', ['playing', 'completed'])
             ->latest('id')
             ->value('id');
@@ -74,12 +74,12 @@ class Sudoku extends Component
 
         $game = DB::transaction(function () use ($difficulty, $configuration, $generated) {
             SudokuGameModel::query()
-                ->where('user_id', auth()->id())
+                ->where('user_id', Auth::id())
                 ->whereIn('status', ['playing', 'abandoned'])
                 ->delete();
 
             return SudokuGameModel::query()->create([
-                'user_id' => auth()->id(),
+                'user_id' => Auth::id(),
                 'difficulty' => $difficulty,
                 'puzzle' => $generated['puzzle'],
                 'solution' => $generated['solution'],
@@ -317,7 +317,7 @@ class Sudoku extends Component
             return null;
         }
 
-        return SudokuGameModel::query()->where('user_id', auth()->id())->find($this->gameId);
+        return SudokuGameModel::query()->where('user_id', Auth::id())->find($this->gameId);
     }
 
     private function activeGameSeconds(SudokuGameModel $game): int
@@ -344,7 +344,7 @@ class Sudoku extends Component
         }
 
         return SudokuGameModel::query()
-            ->where('user_id', auth()->id())
+            ->where('user_id', Auth::id())
             ->where('status', 'playing')
             ->lockForUpdate()
             ->find($this->gameId);

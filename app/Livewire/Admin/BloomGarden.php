@@ -4,6 +4,7 @@ namespace App\Livewire\Admin;
 
 use App\Models\BloomGameSetting;
 use App\Models\BloomGardenSave;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Livewire\Attributes\Layout;
@@ -226,7 +227,7 @@ class BloomGarden extends Component
 
     private function authorizeAdmin(): void
     {
-        abort_unless(auth()->id() === 1, 403);
+        abort_unless(Auth::id() === 1, 403);
     }
 
     public function render(): View

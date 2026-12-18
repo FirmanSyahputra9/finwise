@@ -5,6 +5,7 @@ namespace App\Livewire\Admin;
 use App\Models\AppRelease;
 use App\Models\User;
 use App\Notifications\AppReleaseNotification;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
@@ -90,7 +91,7 @@ class AppReleases extends Component
             'changed_features' => $featureData['changed'],
             'removed_features' => $featureData['removed'],
             'published_at' => $release->published_at ?? now(),
-            'created_by' => $release->created_by ?? auth()->id(),
+            'created_by' => $release->created_by ?? Auth::id(),
         ])->save();
 
         if ($newlyPublished) {
@@ -148,6 +149,6 @@ class AppReleases extends Component
 
     private function authorizeAdmin(): void
     {
-        abort_unless(auth()->id() === 1, 403);
+        abort_unless(Auth::id() === 1, 403);
     }
 }

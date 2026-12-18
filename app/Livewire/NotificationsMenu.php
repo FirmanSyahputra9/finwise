@@ -44,7 +44,7 @@ class NotificationsMenu extends Component
             $this->currentTeamGameSessionId = is_numeric($sessionId) ? (int) $sessionId : null;
         }
 
-        $user = auth()->user();
+        $user = $this->authenticatedUser();
         $latestRelease = $releaseLog->all()[0] ?? null;
         $this->latestReleaseVersion = $latestRelease === null ? null : $latestRelease['version'];
         $releaseNotification = null;
@@ -93,7 +93,7 @@ class NotificationsMenu extends Component
         $this->seenNotificationIds = $latestNotificationIds;
 
         if ($newNotificationIds !== []) {
-            $notifications = auth()->user()->notifications()->whereIn('id', $newNotificationIds)->oldest()->get()
+            $notifications = $this->authenticatedUser()->notifications()->whereIn('id', $newNotificationIds)->oldest()->get()
                 ->map(fn (DatabaseNotification $notification): array => $this->notificationToast($notification))
                 ->all();
 
@@ -147,14 +147,14 @@ class NotificationsMenu extends Component
 
     public function markAllRead(): void
     {
-        auth()->user()->unreadNotifications()->get()
+        $this->authenticatedUser()->unreadNotifications()->get()
             ->reject(fn (DatabaseNotification $notification): bool => in_array($notification->data['type'] ?? null, ['quiz_team_invitation', 'chat_connection_request'], true))
             ->each->markAsRead();
     }
 
     public function deleteAll(): void
     {
-        auth()->user()->notifications()->update(['deleted_at' => now()]);
+        $this->authenticatedUser()->notifications()->update(['deleted_at' => now()]);
     }
 
     public function delete(string $id): void
@@ -210,10 +210,10 @@ class NotificationsMenu extends Component
             return $team;
         });
 
-        auth()->user()->notifications()->get()
+        $this->authenticatedUser()->notifications()->get()
             ->filter(fn (DatabaseNotification $item): bool => ($item->data['type'] ?? null) === 'quiz_team_invitation')
             ->each->markAsRead();
-        User::query()->findOrFail($team->leader_id)->notify(new QuizTeamNotification('accepted', ['team' => $team->name, 'actor' => Auth::user()->name]));
+        User::query()->findOrFail($team->leader_id)->notify(new QuizTeamNotification('accepted', ['team' => $team->name, 'actor' => $this->authenticatedUser()->name]));
         session()->flash('status', __('ui.quiz_team_joined', ['name' => $team->name]));
         $this->redirectRoute('quiz.teams.for', ['quiz' => $team->quiz_id], navigate: true);
     }
@@ -264,7 +264,7 @@ class NotificationsMenu extends Component
         if ($accept) {
             User::query()->findOrFail($connection->requested_by)->notify(new ChatActivityNotification(
                 'connection_accepted',
-                ['actor' => Auth::user()->name],
+                ['actor' => $this->authenticatedUser()->name],
             ));
         }
     }
@@ -279,7 +279,7 @@ class NotificationsMenu extends Component
 
     private function notification(string $id): ?DatabaseNotification
     {
-        return auth()->user()->notifications()->whereKey($id)->first();
+        return $this->authenticatedUser()->notifications()->whereKey($id)->first();
     }
 
     public function render(): View
@@ -339,7 +339,7 @@ class NotificationsMenu extends Component
     /** @return MorphMany<AppDatabaseNotification, User> */
     private function nonReleaseNotificationsQuery(): MorphMany
     {
-        return auth()->user()->notifications()->where(fn ($query) => $query
+        return $this->authenticatedUser()->notifications()->where(fn ($query) => $query
             ->whereNull('data->type')
             ->orWhere('data->type', '!=', 'app_release'));
     }
@@ -350,13 +350,21 @@ class NotificationsMenu extends Component
             return null;
         }
 
-        return auth()->user()->notifications()
+        return $this->authenticatedUser()->notifications()
             ->where('data->type', 'app_release')
             ->where(fn ($query) => $query
                 ->where('data->release_version', $this->latestReleaseVersion)
                 ->orWhere('data->message_params->version', $this->latestReleaseVersion))
             ->latest()
             ->first();
+    }
+
+    private function authenticatedUser(): User
+    {
+        $user = Auth::user();
+        abort_unless($user instanceof User, 403);
+
+        return $user;
     }
 
     /**

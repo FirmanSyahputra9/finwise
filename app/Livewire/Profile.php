@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
@@ -26,8 +27,8 @@ class Profile extends Component
 
     public function mount(): void
     {
-        $this->name = auth()->user()->name;
-        $this->email = auth()->user()->email;
+        $this->name = $this->authenticatedUser()->name;
+        $this->email = $this->authenticatedUser()->email;
         $this->language = session('locale', 'id');
     }
 
@@ -49,10 +50,10 @@ class Profile extends Component
     {
         $this->validate([
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'email', 'max:255', Rule::unique('users')->ignore(auth()->id())],
+            'email' => ['required', 'email', 'max:255', Rule::unique('users')->ignore(Auth::id())],
         ]);
 
-        auth()->user()->update(['name' => $this->name, 'email' => $this->email]);
+        $this->authenticatedUser()->update(['name' => $this->name, 'email' => $this->email]);
         $this->dispatch('profile-updated');
         $this->dispatch('app-toast', message: __('ui.profile_updated'));
     }
@@ -67,7 +68,7 @@ class Profile extends Component
             'newPassword.confirmed' => __('ui.password_confirmation'),
         ]);
 
-        auth()->user()->update(['password' => Hash::make($this->newPassword)]);
+        $this->authenticatedUser()->update(['password' => Hash::make($this->newPassword)]);
         $this->reset('currentPassword', 'newPassword', 'newPassword_confirmation');
         $this->dispatch('password-updated');
         $this->dispatch('app-toast', message: __('ui.password_updated'));
@@ -84,6 +85,14 @@ class Profile extends Component
 
     public function render(): View
     {
-        return view('livewire.profile', ['user' => auth()->user()]);
+        return view('livewire.profile', ['user' => $this->authenticatedUser()]);
+    }
+
+    private function authenticatedUser(): User
+    {
+        $user = Auth::user();
+        abort_unless($user instanceof User, 403);
+
+        return $user;
     }
 }

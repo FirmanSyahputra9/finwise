@@ -152,7 +152,7 @@ class MagangHubClient
     /** @return array{participant_id: string|null, name: string|null, internship_start_date: string|null, internship_end_date: string|null, province_code: string|null, regency_code: string|null, off_days: list<string>} */
     public function participantProfile(string $token): array
     {
-        $response = Http::withToken($token)->get(self::API.'/users/me');
+        $response = Http::withToken($token)->timeout(8)->get(self::API.'/users/me');
         if (! $response->successful()) {
             return ['participant_id' => null, 'name' => null, 'internship_start_date' => null, 'internship_end_date' => null, 'province_code' => null, 'regency_code' => null, 'off_days' => ['SATURDAY', 'SUNDAY']];
         }
@@ -222,27 +222,30 @@ class MagangHubClient
             return [];
         }
 
-        $responses = Http::pool(function (Pool $pool) use ($token, $participantId, $dates) {
-            $requests = [];
-            foreach (array_values(array_unique($dates)) as $date) {
-                $params = ['date' => $date, 'limit' => 100];
-                if ($participantId) {
-                    $params['participant_id'] = $participantId;
-                }
-                $requests[$date] = $pool->as($date)->withToken($token)->get(self::API.'/daily-logs', $params);
-            }
-
-            return $requests;
-        });
-
         $dailyLogsByDate = [];
-        foreach (array_values(array_unique($dates)) as $date) {
-            $response = $responses[$date] ?? null;
-            if (! $response instanceof Response || ! $response->successful()) {
-                throw new RuntimeException(__('ui.maganghub_daily_log_error'));
-            }
+        $uniqueDates = array_values(array_unique($dates));
+        foreach (array_chunk($uniqueDates, 8) as $dateChunk) {
+            $responses = Http::pool(function (Pool $pool) use ($token, $participantId, $dateChunk) {
+                $requests = [];
+                foreach ($dateChunk as $date) {
+                    $params = ['date' => $date, 'limit' => 100];
+                    if ($participantId) {
+                        $params['participant_id'] = $participantId;
+                    }
+                    $requests[$date] = $pool->as($date)->withToken($token)->timeout(8)->get(self::API.'/daily-logs', $params);
+                }
 
-            $dailyLogsByDate[$date] = $this->filterDailyLogRows($response->json('data', []), $date, $participantId);
+                return $requests;
+            });
+
+            foreach ($dateChunk as $date) {
+                $response = $responses[$date] ?? null;
+                if (! $response instanceof Response || ! $response->successful()) {
+                    throw new RuntimeException(__('ui.maganghub_daily_log_error'));
+                }
+
+                $dailyLogsByDate[$date] = $this->filterDailyLogRows($response->json('data', []), $date, $participantId);
+            }
         }
 
         return $dailyLogsByDate;
@@ -285,7 +288,7 @@ class MagangHubClient
     /** @return list<array{date: string, name: string|null}> */
     public function holidays(string $token, ?string $provinceCode, ?string $regencyCode): array
     {
-        $response = Http::withToken($token)->get(self::API.'/holidays', ['page' => 1, 'limit' => 100]);
+        $response = Http::withToken($token)->timeout(8)->get(self::API.'/holidays', ['page' => 1, 'limit' => 100]);
         if (! $response->successful()) {
             throw new RuntimeException(__('ui.maganghub_daily_log_error'));
         }

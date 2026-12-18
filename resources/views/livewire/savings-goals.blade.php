@@ -11,7 +11,7 @@
                 <p class="text-xs text-dark/60">{{ __('ui.savings_progress') }}</p>
             </div>
             <button type="button" wire:click="create"
-                class="grid size-11 place-items-center rounded-full bg-dark text-mint"
+                class="grid size-11 place-items-center rounded-full bg-main text-on-main"
                 aria-label="{{ __('ui.create_goal') }}"><x-icon name="plus" class="size-6" /></button>
         </div>
 
@@ -62,7 +62,7 @@
                             placeholder="{{ __('ui.savings_amount') }}" class="field flex-1 user-text-color-control"
                             aria-label="{{ __('ui.savings_amount') }}" />
                         <button type="submit"
-                            class="user-text-color-control inline-flex items-center gap-2 rounded-full bg-dark px-4 text-xs font-medium text-mint"><span
+                            class="user-text-color-control inline-flex items-center gap-2 rounded-full bg-main px-4 text-xs font-medium text-on-main"><span
                                 wire:loading wire:target="addContribution"
                                 class="app-spinner size-3"></span>{{ __('ui.add') }}</button>
                     </form>

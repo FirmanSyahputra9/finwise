@@ -1389,6 +1389,8 @@ function bindScreenScroll() {
 
 let dashboardBalanceHidden = false;
 let dashboardBalanceInitialized = false;
+let dashboardBalanceRender = null;
+let dashboardBalanceSyncScheduled = false;
 let amountFitObserver;
 let amountFitMutationObserver;
 
@@ -1446,7 +1448,15 @@ function bindAmountFit(root = document) {
             observe(element);
             fitAmount(element, true);
         });
-        if (dashboardBalanceInitialized && dashboardBalanceHidden) bindDashboardBalanceVisibility();
+        if (dashboardBalanceInitialized && dashboardBalanceHidden) {
+            if (!dashboardBalanceSyncScheduled) {
+                dashboardBalanceSyncScheduled = true;
+                window.requestAnimationFrame(() => {
+                    dashboardBalanceSyncScheduled = false;
+                    dashboardBalanceRender?.();
+                });
+            }
+        }
     });
     amountFitMutationObserver.observe(document.body, { childList: true, characterData: true, subtree: true });
 }
@@ -1483,6 +1493,7 @@ function bindDashboardBalanceVisibility() {
         });
     };
 
+    dashboardBalanceRender = render;
     render();
     if (document.documentElement.dataset.balanceToggleBound === 'true') return;
     document.documentElement.dataset.balanceToggleBound = 'true';

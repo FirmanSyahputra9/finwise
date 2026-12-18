@@ -4,6 +4,7 @@ namespace App\Livewire\Admin;
 
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
@@ -373,6 +374,6 @@ class Database extends Component
 
     private function authorizeAdmin(): void
     {
-        abort_unless(auth()->id() === 1, 403);
+        abort_unless(Auth::id() === 1, 403);
     }
 }

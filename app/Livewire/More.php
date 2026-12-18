@@ -4,6 +4,7 @@ namespace App\Livewire;
 
 use App\Models\QuizRoom;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
 
@@ -12,7 +13,7 @@ class More extends Component
 {
     public function render()
     {
-        $userId = (int) auth()->id();
+        $userId = (int) Auth::id();
         $unfinishedActiveRoomCount = QuizRoom::query()
             ->whereHas('members', fn (Builder $query) => $query->where('users.id', $userId))
             ->where('starts_at', '<=', now())

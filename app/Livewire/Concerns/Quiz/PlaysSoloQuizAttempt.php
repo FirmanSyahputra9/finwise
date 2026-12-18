@@ -1166,7 +1166,7 @@ trait PlaysSoloQuizAttempt
         $attempt->save();
     }
 
-    /** @return int<0, max> */
+    /** @return non-negative-int */
     private function elapsedForAttempt(): int
     {
         if ($this->quizStartedAt === null) {

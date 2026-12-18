@@ -7,6 +7,7 @@ use App\Models\ChatGroup;
 use App\Models\ChatMessage;
 use App\Models\User;
 use App\Support\ActiveUsers;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -177,7 +178,7 @@ class Users extends Component
 
     private function authorizeAdmin(): void
     {
-        abort_unless(auth()->id() === 1, 403);
+        abort_unless(Auth::id() === 1, 403);
     }
 
     private function deleteOwnedProfilePhoto(?string $path): void

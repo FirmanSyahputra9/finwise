@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\View\View;
+use Illuminate\Auth\SessionGuard;
 
 class AuthController extends Controller
 {
@@ -26,7 +27,9 @@ class AuthController extends Controller
             'password' => ['required', 'string'],
         ]);
 
-        Auth::guard()->setRememberDuration(self::REMEMBER_DURATION_MINUTES);
+        /** @var SessionGuard $guard */
+        $guard = Auth::guard();
+        $guard->setRememberDuration(self::REMEMBER_DURATION_MINUTES);
 
         if (! Auth::attempt($credentials, $request->boolean('remember'))) {
             return back()->withErrors(['email' => __('ui.invalid_credentials')])->onlyInput('email');

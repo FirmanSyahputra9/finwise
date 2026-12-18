@@ -8,6 +8,7 @@ use App\Models\Budget;
 use App\Models\Category;
 use App\Models\SavingsGoal;
 use App\Models\Transaction;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 class OfflineFinanceSnapshot
@@ -24,7 +25,7 @@ class OfflineFinanceSnapshot
             ->inMonth($now->year, $now->month)->sum('amount');
 
         return [
-            'userId' => auth()->id(),
+            'userId' => Auth::id(),
             'locale' => app()->getLocale(),
             'capturedAt' => now()->toIso8601String(),
             'accounts' => $accounts->map(fn (Account $account) => [
@@ -72,7 +73,7 @@ class OfflineFinanceSnapshot
                 'income' => $sum(TransactionType::Income),
                 'expense' => $sum(TransactionType::Expense),
                 'monthly_budget' => (int) DB::table('monthly_budget_limits')
-                    ->where('user_id', auth()->id())->where('month', $now->month)->where('year', $now->year)->value('amount'),
+                    ->where('user_id', Auth::id())->where('month', $now->month)->where('year', $now->year)->value('amount'),
             ],
         ];
     }

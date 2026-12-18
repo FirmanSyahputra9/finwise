@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property array<string, mixed>|null $result_snapshot
  * @property float|null $score_points
  * @property float|null $max_score_points
- * @property int<0, max>|null $duration_seconds
+ * @property non-negative-int|null $duration_seconds
  */
 class QuizAttempt extends Model
 {

@@ -7,9 +7,11 @@ use App\Models\Account;
 use App\Models\Budget;
 use App\Models\Category;
 use App\Models\Transaction;
+use App\Models\User;
 use App\Notifications\FinanceActivityNotification;
 use App\Support\OfflineFinanceSnapshot;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
@@ -59,16 +61,16 @@ class Index extends Component
     {
         return [
             'type' => ['required', Rule::enum(TransactionType::class)],
-            'account_id' => ['required', Rule::exists('accounts', 'id')->where('user_id', auth()->id())->whereNull('deleted_at')],
+            'account_id' => ['required', Rule::exists('accounts', 'id')->where('user_id', Auth::id())->whereNull('deleted_at')],
             'to_account_id' => [
                 Rule::requiredIf($this->type === 'transfer'),
                 'nullable', 'different:account_id',
-                Rule::exists('accounts', 'id')->where('user_id', auth()->id())->whereNull('deleted_at'),
+                Rule::exists('accounts', 'id')->where('user_id', Auth::id())->whereNull('deleted_at'),
             ],
             'category_id' => [
                 Rule::requiredIf($this->type !== 'transfer'),
                 'nullable',
-                Rule::exists('categories', 'id')->where('user_id', auth()->id())->where('type', $this->type)->whereNull('deleted_at'),
+                Rule::exists('categories', 'id')->where('user_id', Auth::id())->where('type', $this->type)->whereNull('deleted_at'),
             ],
             'amount' => ['required', 'integer', 'min:1', 'max:9999999999999'],
             'date' => ['required', 'date'],
@@ -110,7 +112,7 @@ class Index extends Component
 
         $amount = (int) $data['amount'];
         $rp = fn (int $value) => 'IDR '.number_format($value, 0, ',', '.');
-        auth()->user()->notify(new FinanceActivityNotification([
+        $this->authenticatedUser()->notify(new FinanceActivityNotification([
             'title_key' => 'notification_saved',
             'message_key' => 'notification_recorded',
             'message_params' => ['type' => $data['type'], 'amount' => $rp($amount)],
@@ -122,7 +124,7 @@ class Index extends Component
         if ($budget && $budget->amount > 0) {
             $spentAfter = $spentBefore + $amount;
             if ($spentBefore < $budget->amount && $spentAfter >= $budget->amount) {
-                auth()->user()->notify(new FinanceActivityNotification([
+                $this->authenticatedUser()->notify(new FinanceActivityNotification([
                     'title_key' => 'notification_budget_reached',
                     'message_key' => 'notification_budget_detail',
                     'message_params' => ['category' => $budget->category->name, 'spent' => $rp($spentAfter), 'budget' => $rp($budget->amount)],
@@ -130,7 +132,7 @@ class Index extends Component
                     'message' => __('ui.notification_budget_detail', ['category' => $budget->category->name, 'spent' => $rp($spentAfter), 'budget' => $rp($budget->amount)]),
                 ]));
             } elseif ($spentBefore < $budget->amount * 0.8 && $spentAfter >= $budget->amount * 0.8) {
-                auth()->user()->notify(new FinanceActivityNotification([
+                $this->authenticatedUser()->notify(new FinanceActivityNotification([
                     'title_key' => 'notification_budget_low',
                     'message_key' => 'notification_budget_detail',
                     'message_params' => ['category' => $budget->category->name, 'spent' => $rp($spentAfter), 'budget' => $rp($budget->amount)],
@@ -258,5 +260,13 @@ class Index extends Component
             'filterTypes' => $filterTypes,
             'offlineDataJson' => $offlineDataJson,
         ]);
+    }
+
+    private function authenticatedUser(): User
+    {
+        $user = Auth::user();
+        abort_unless($user instanceof User, 403);
+
+        return $user;
     }
 }

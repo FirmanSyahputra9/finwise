@@ -7,10 +7,12 @@ use App\Models\Account;
 use App\Models\Budget;
 use App\Models\Category;
 use App\Models\Transaction;
+use App\Models\User;
 use App\Services\MagangHubClient;
 use App\Support\OfflineFinanceSnapshot;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -87,10 +89,11 @@ class Dashboard extends Component
             return;
         }
 
-        $connection = Auth::user()->magangHubConnection;
+        $connection = $this->authenticatedUser()->magangHubConnection;
         if ($connection) {
+            $profileKey = 'maganghub:profile:'.($connection->participant_id ?: $connection->id);
             try {
-                $profile = $client->participantProfile($connection->access_token);
+                $profile = Cache::remember($profileKey, now()->addHours(6), fn (): array => $client->participantProfile($connection->access_token));
                 $this->magangHubInternshipStartDate = $profile['internship_start_date'];
                 $this->magangHubInternshipEndDate = $profile['internship_end_date'];
                 $this->magangHubParticipantName = $profile['name'] ?? null;
@@ -124,7 +127,7 @@ class Dashboard extends Component
             $this->magangHubProvinceCode = $profile['province_code'] ?? null;
             $this->magangHubRegencyCode = $profile['regency_code'] ?? null;
             $this->magangHubOffDays = $profile['off_days'];
-            $connection = Auth::user()->magangHubConnection()->updateOrCreate([], [
+            $connection = $this->authenticatedUser()->magangHubConnection()->updateOrCreate([], [
                 'participant_id' => $profile['participant_id'],
                 'access_token' => $auth['access_token'],
                 'token_type' => $auth['token_type'],
@@ -180,18 +183,19 @@ class Dashboard extends Component
             return;
         }
 
-        $connection = Auth::user()->magangHubConnection;
+        $connection = $this->authenticatedUser()->magangHubConnection;
         if (! $connection) {
             return;
         }
 
         try {
             if (! $this->magangHubHolidaysLoaded) {
-                $holidays = $client->holidays(
+                $holidayKey = 'maganghub:holidays:'.($connection->participant_id ?: $connection->id);
+                $holidays = Cache::remember($holidayKey, now()->addHours(24), fn (): array => $client->holidays(
                     $connection->access_token,
                     $this->magangHubProvinceCode,
                     $this->magangHubRegencyCode,
-                );
+                ));
                 $this->magangHubHolidayDates = array_map(fn (array $holiday): string => $holiday['date'], $holidays);
                 $this->magangHubHolidayNames = collect($holidays)
                     ->mapWithKeys(fn (array $holiday): array => [$holiday['date'] => $holiday['name']])
@@ -215,7 +219,12 @@ class Dashboard extends Component
                 $dates[] = $dateString;
             }
 
-            $logsByDate = $client->dailyLogsForDates($connection->access_token, $connection->participant_id, $dates);
+            $periodCacheKey = 'maganghub:period:'.($connection->participant_id ?: $connection->id).':'.$periodKey;
+            $logsByDate = Cache::remember($periodCacheKey, now()->addMinutes(15), fn (): array => $client->dailyLogsForDates(
+                $connection->access_token,
+                $connection->participant_id,
+                $dates,
+            ));
             foreach ($logsByDate as $date => $logs) {
                 $this->magangHubDailyLogStates[$date] = $this->magangHubLogState($logs);
             }
@@ -258,7 +267,7 @@ class Dashboard extends Component
             return;
         }
 
-        $connection = Auth::user()->magangHubConnection;
+        $connection = $this->authenticatedUser()->magangHubConnection;
         if (! $connection) {
             return;
         }
@@ -394,7 +403,7 @@ class Dashboard extends Component
             return;
         }
 
-        Auth::user()->magangHubConnection()->delete();
+        $this->authenticatedUser()->magangHubConnection()->delete();
     }
 
     public function render(): View
@@ -412,7 +421,7 @@ class Dashboard extends Component
         if ($this->magangHubAttendanceVisible()) {
             $magangHubPeriodOffset = $this->magangHubPeriodOffset;
             [$periodStart, $periodEnd] = $this->magangHubPeriodDates($magangHubPeriodOffset);
-            $magangHubConnection = Auth::user()->magangHubConnection;
+            $magangHubConnection = $this->authenticatedUser()->magangHubConnection;
             $calendarStart = $periodStart->copy()->startOfWeek(CarbonImmutable::MONDAY);
             $calendarEnd = $periodEnd->copy()->endOfWeek(CarbonImmutable::MONDAY);
             [$minimumOffset, $maximumOffset] = $this->magangHubPeriodOffsetBounds();
@@ -458,8 +467,16 @@ class Dashboard extends Component
             'offlineDataJson' => $offlineDataJson,
             'recent' => Transaction::with(['category', 'account'])->latest('date')->latest('id')->limit(5)->get(),
             'budgets' => Budget::with('category')->where('month', $now->month)->where('year', $now->year)->get(),
-            'monthlyBudget' => (int) DB::table('monthly_budget_limits')->where('user_id', auth()->id())->where('month', $now->month)->where('year', $now->year)->value('amount'),
+            'monthlyBudget' => (int) DB::table('monthly_budget_limits')->where('user_id', Auth::id())->where('month', $now->month)->where('year', $now->year)->value('amount'),
             'allocatedBudget' => (int) Budget::where('month', $now->month)->where('year', $now->year)->sum('amount'),
         ]);
+    }
+
+    private function authenticatedUser(): User
+    {
+        $user = Auth::user();
+        abort_unless($user instanceof User, 403);
+
+        return $user;
     }
 }

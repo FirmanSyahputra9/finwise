@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Support\DeletionRetention;
+use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\On;
 use Livewire\Component;
 
@@ -31,7 +32,7 @@ class DeletionUndo extends Component
             return;
         }
 
-        $retention->restore($this->type, $this->recordId, auth()->user());
+        $retention->restore($this->type, $this->recordId, Auth::user());
         $this->reset('type', 'recordId');
         $this->dispatch('deletion-undone');
     }

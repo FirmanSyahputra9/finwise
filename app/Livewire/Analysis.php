@@ -7,6 +7,7 @@ use App\Livewire\Concerns\HasSummary;
 use App\Models\Budget;
 use App\Models\Category;
 use App\Models\Transaction;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
@@ -106,7 +107,7 @@ class Analysis extends Component
 
     public function mount(): void
     {
-        $this->monthlyBudget = (int) DB::table('monthly_budget_limits')->where('user_id', auth()->id())->where('month', now()->month)->where('year', now()->year)->value('amount') ?: null;
+        $this->monthlyBudget = (int) DB::table('monthly_budget_limits')->where('user_id', Auth::id())->where('month', now()->month)->where('year', now()->year)->value('amount') ?: null;
     }
 
     public function saveMonthlyBudget(): void
@@ -121,7 +122,7 @@ class Analysis extends Component
         }
 
         DB::table('monthly_budget_limits')->updateOrInsert(
-            ['user_id' => auth()->id(), 'month' => now()->month, 'year' => now()->year],
+            ['user_id' => Auth::id(), 'month' => now()->month, 'year' => now()->year],
             ['amount' => $data['monthlyBudget'], 'updated_at' => now(), 'created_at' => now()]
         );
         $this->dispatch('app-toast', message: __('ui.saved'));
@@ -152,7 +153,7 @@ class Analysis extends Component
             ->where('month', $month)
             ->where('year', $year)
             ->first();
-        $limit = (int) DB::table('monthly_budget_limits')->where('user_id', auth()->id())->where('month', $month)->where('year', $year)->value('amount');
+        $limit = (int) DB::table('monthly_budget_limits')->where('user_id', Auth::id())->where('month', $month)->where('year', $year)->value('amount');
         $allocated = (int) Budget::where('month', $month)->where('year', $year)->when($budget, fn ($q) => $q->where('id', '<>', $budget->id))->sum('amount');
 
         if (! $limit) {
@@ -162,7 +163,7 @@ class Analysis extends Component
         }
 
         $data = $this->validate([
-            'categoryId' => ['required', Rule::exists('categories', 'id')->where('user_id', auth()->id())->where('type', 'expense')->whereNull('deleted_at')],
+            'categoryId' => ['required', Rule::exists('categories', 'id')->where('user_id', Auth::id())->where('type', 'expense')->whereNull('deleted_at')],
             'budgetAmount' => ['required', 'integer', 'min:1', 'max:9999999999999'],
         ]);
 
@@ -173,7 +174,7 @@ class Analysis extends Component
         }
 
         validator(['categoryId' => $data['categoryId']], [
-            'categoryId' => [Rule::unique('budgets', 'category_id')->where('user_id', auth()->id())->where('month', $month)->where('year', $year)->ignore($budget?->id ?? $trashedBudget?->id)],
+            'categoryId' => [Rule::unique('budgets', 'category_id')->where('user_id', Auth::id())->where('month', $month)->where('year', $year)->ignore($budget?->id ?? $trashedBudget?->id)],
         ], ['categoryId.unique' => __('ui.category_budget_exists')])->validate();
 
         if ($budget) {
@@ -315,7 +316,7 @@ class Analysis extends Component
             'analysisExpenseCategories' => Category::where('type', 'expense')->orderBy('name')->get(),
             'selectedAnalysisIncomeCategories' => Category::whereIn('id', $this->analysisIncomeCategoryIds)->orderBy('name')->pluck('name')->all(),
             'selectedAnalysisExpenseCategories' => Category::whereIn('id', $this->analysisExpenseCategoryIds)->orderBy('name')->pluck('name')->all(),
-            'monthlyBudget' => (int) DB::table('monthly_budget_limits')->where('user_id', auth()->id())->where('month', now()->month)->where('year', now()->year)->value('amount'),
+            'monthlyBudget' => (int) DB::table('monthly_budget_limits')->where('user_id', Auth::id())->where('month', now()->month)->where('year', now()->year)->value('amount'),
             'allocatedBudget' => (int) Budget::where('month', now()->month)->where('year', now()->year)->sum('amount'),
         ]);
     }

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\ChatMessage;
 use App\Support\ChatConversationUuid;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\Response;
@@ -38,6 +39,7 @@ class ChatAttachmentController
         abort_unless($message && $attachmentIndex !== null, 404);
         $attachment = $message->imageAttachments()[$attachmentIndex];
 
+        /** @var FilesystemAdapter $disk */
         $disk = Storage::disk('local');
         if (! $disk->exists($attachment['path'])) {
             $label = htmlspecialchars(__('ui.photo_unavailable'), ENT_QUOTES | ENT_XML1, 'UTF-8');

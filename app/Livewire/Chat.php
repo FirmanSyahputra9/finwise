@@ -14,6 +14,7 @@ use App\Support\ActiveUsers;
 use App\Support\ChatConversationUuid;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
@@ -81,7 +82,7 @@ class Chat extends Component
         if ($type === 'direct') {
             $connection = ChatConnection::query()
                 ->where('status', 'accepted')
-                ->where(fn ($query) => $query->where('user_one_id', auth()->id())->orWhere('user_two_id', auth()->id()))
+                ->where(fn ($query) => $query->where('user_one_id', Auth::id())->orWhere('user_two_id', Auth::id()))
                 ->get()
                 ->first(fn (ChatConnection $item) => hash_equals(ChatConversationUuid::from('direct', (int) $item->id), strtolower($id)));
             abort_unless($connection, 404);
@@ -93,7 +94,7 @@ class Chat extends Component
 
         abort_unless($type === 'group', 404);
         $group = ChatGroup::query()
-            ->whereHas('members', fn ($query) => $query->where('users.id', auth()->id()))
+            ->whereHas('members', fn ($query) => $query->where('users.id', Auth::id()))
             ->get()
             ->first(fn (ChatGroup $item) => hash_equals(ChatConversationUuid::from('group', (int) $item->id), strtolower($id)));
         abort_unless($group, 404);
@@ -105,13 +106,13 @@ class Chat extends Component
     {
         $this->validate(['accountId' => ['required', 'string', 'regex:/^\d{13,}$/']]);
         $target = $this->findUserByAccountId(trim($this->accountId));
-        if (! $target || $target->is(auth()->user())) {
+        if (! $target || $target->is($this->authenticatedUser())) {
             $this->addError('accountId', __('ui.chat_user_not_found'));
 
             return;
         }
 
-        $me = (int) auth()->id();
+        $me = (int) Auth::id();
         $first = min($me, (int) $target->id);
         $second = max($me, (int) $target->id);
         $connection = ChatConnection::firstOrCreate(
@@ -121,7 +122,7 @@ class Chat extends Component
 
         if ($connection->wasRecentlyCreated) {
             $target->notify(new ChatActivityNotification('connection_request', [
-                'sender' => auth()->user()->name,
+                'sender' => $this->authenticatedUser()->name,
                 'connection_id' => $connection->id,
                 'sender_id' => $me,
             ]));
@@ -146,10 +147,10 @@ class Chat extends Component
         $connection = ChatConnection::query()->whereKey($connectionId)
             ->where('status', 'pending')
             ->where(function ($query) {
-                $query->where('user_one_id', auth()->id())->orWhere('user_two_id', auth()->id());
+                $query->where('user_one_id', Auth::id())->orWhere('user_two_id', Auth::id());
             })->firstOrFail();
 
-        if ($connection->requested_by === auth()->id()) {
+        if ($connection->requested_by === Auth::id()) {
             abort(403);
         }
 
@@ -157,7 +158,7 @@ class Chat extends Component
             $connection->update(['status' => 'accepted']);
             User::query()->findOrFail($connection->requested_by)->notify(new ChatActivityNotification(
                 'connection_accepted',
-                ['actor' => auth()->user()->name],
+                ['actor' => $this->authenticatedUser()->name],
             ));
             $this->redirectRoute('chat.conversation', ['type' => 'direct', 'id' => ChatConversationUuid::from('direct', $connection->id)], navigate: true);
             $this->notice = __('ui.chat_connected');
@@ -171,7 +172,7 @@ class Chat extends Component
 
     private function markConnectionRequestNotificationsRead(int $connectionId): void
     {
-        auth()->user()->unreadNotifications()
+        $this->authenticatedUser()->unreadNotifications()
             ->where('data->type', 'chat_connection_request')
             ->where('data->connection_id', $connectionId)
             ->get()
@@ -202,8 +203,8 @@ class Chat extends Component
         }
 
         $group = DB::transaction(function () use ($data, $inviteIds) {
-            $group = ChatGroup::create(['name' => $data['groupName'], 'creator_id' => auth()->id()]);
-            $group->members()->attach(auth()->id(), ['role' => 'admin']);
+            $group = ChatGroup::create(['name' => $data['groupName'], 'creator_id' => Auth::id()]);
+            $group->members()->attach(Auth::id(), ['role' => 'admin']);
             if ($inviteIds->isNotEmpty()) {
                 $group->members()->attach($inviteIds->mapWithKeys(fn ($id) => [$id => ['role' => 'member']])->all());
             }
@@ -213,7 +214,7 @@ class Chat extends Component
 
         User::query()->whereKey($inviteIds)->get()->each(fn (User $member) => $member->notify(new ChatActivityNotification(
             'group_added',
-            ['actor' => auth()->user()->name, 'group' => $group->name],
+            ['actor' => $this->authenticatedUser()->name, 'group' => $group->name],
         )));
 
         $this->selectedGroup = $group->id;
@@ -245,10 +246,10 @@ class Chat extends Component
     {
         if ($this->selectedConnection) {
             $connection = $this->authorizedConnection($this->selectedConnection);
-            $contact = $connection->otherUser((int) auth()->id());
+            $contact = $connection->otherUser((int) Auth::id());
             abort_unless($contact, 404);
             $this->contactNickname = ChatContactNickname::query()
-                ->where('owner_id', auth()->id())
+                ->where('owner_id', Auth::id())
                 ->where('contact_id', $contact->id)
                 ->value('nickname') ?? '';
         } elseif ($this->selectedGroup) {
@@ -265,21 +266,21 @@ class Chat extends Component
     {
         abort_unless($this->selectedConnection !== null, 404);
         $connection = $this->authorizedConnection($this->selectedConnection);
-        $contact = $connection->otherUser((int) auth()->id());
+        $contact = $connection->otherUser((int) Auth::id());
         abort_unless($contact, 404);
 
         $this->contactNickname = trim($this->contactNickname);
         $this->validate(['contactNickname' => ['nullable', 'string', 'max:50']]);
 
         if ($this->contactNickname === '') {
-            ChatContactNickname::query()->where('owner_id', auth()->id())->where('contact_id', $contact->id)->delete();
+            ChatContactNickname::query()->where('owner_id', Auth::id())->where('contact_id', $contact->id)->delete();
             $this->dispatch('app-toast', message: __('ui.chat_nickname_cleared'));
 
             return;
         }
 
         ChatContactNickname::query()->updateOrCreate(
-            ['owner_id' => auth()->id(), 'contact_id' => $contact->id],
+            ['owner_id' => Auth::id(), 'contact_id' => $contact->id],
             ['nickname' => $this->contactNickname],
         );
         $this->dispatch('app-toast', message: __('ui.chat_nickname_saved'));
@@ -312,7 +313,7 @@ class Chat extends Component
         $group->members()->attach($userId, ['role' => 'member']);
         User::query()->findOrFail($userId)->notify(new ChatActivityNotification(
             'group_added',
-            ['actor' => auth()->user()->name, 'group' => $group->name],
+            ['actor' => $this->authenticatedUser()->name, 'group' => $group->name],
         ));
         $this->reset('inviteUserId');
         $this->dispatch('app-toast', message: __('ui.chat_group_invited'));
@@ -329,10 +330,10 @@ class Chat extends Component
         }
         $member->notify(new ChatActivityNotification(
             'group_removed',
-            ['actor' => auth()->user()->name, 'group' => $group->name],
+            ['actor' => $this->authenticatedUser()->name, 'group' => $group->name],
         ));
         $group->members()->detach($userId);
-        if ($userId === (int) auth()->id()) {
+        if ($userId === (int) Auth::id()) {
             $this->redirectRoute('chat', navigate: true);
         }
     }
@@ -388,13 +389,13 @@ class Chat extends Component
 
         $lastVisibleIncomingId = $conversation->messages()
             ->whereIn('id', $ids)
-            ->where('sender_id', '!=', auth()->id())
+            ->where('sender_id', '!=', Auth::id())
             ->max('id');
         if (! $lastVisibleIncomingId) {
             return;
         }
 
-        $identity = ['user_id' => auth()->id()];
+        $identity = ['user_id' => Auth::id()];
         $identity[$this->selectedConnection ? 'connection_id' : 'group_id'] = $conversation->id;
         $position = ChatReadPosition::query()->firstOrNew($identity);
         if ((int) ($position->last_read_message_id ?? 0) < (int) $lastVisibleIncomingId) {
@@ -410,7 +411,7 @@ class Chat extends Component
     private function prepareConversation(ChatConnection|ChatGroup $conversation): void
     {
         $this->purgeExpiredMessages($conversation);
-        $identity = ['user_id' => auth()->id()];
+        $identity = ['user_id' => Auth::id()];
         $identity[$conversation instanceof ChatConnection ? 'connection_id' : 'group_id'] = $conversation->id;
         $latestMessageId = (int) ($conversation->messages()->max('id') ?? 0);
         $position = ChatReadPosition::query()->firstOrNew($identity);
@@ -448,14 +449,14 @@ class Chat extends Component
     public function disconnect(int $connectionId): void
     {
         $connection = $this->authorizedConnection($connectionId);
-        $contactId = (int) $connection->otherUser((int) auth()->id())->id;
+        $contactId = (int) $connection->otherUser((int) Auth::id())->id;
         DB::transaction(function () use ($connection, $contactId) {
             ChatMessage::where('connection_id', $connection->id)->get()->each(fn (ChatMessage $message) => $message->deleteAttachmentFile());
             ChatMessage::where('connection_id', $connection->id)->delete();
             ChatContactNickname::query()->where(function ($query) use ($contactId) {
-                $query->where('owner_id', auth()->id())->where('contact_id', $contactId);
+                $query->where('owner_id', Auth::id())->where('contact_id', $contactId);
             })->orWhere(function ($query) use ($contactId) {
-                $query->where('owner_id', $contactId)->where('contact_id', auth()->id());
+                $query->where('owner_id', $contactId)->where('contact_id', Auth::id());
             })->delete();
             $connection->delete();
         });
@@ -511,7 +512,7 @@ class Chat extends Component
         }
 
         $data = [
-            'sender_id' => auth()->id(),
+            'sender_id' => Auth::id(),
             'body' => $body,
         ];
         if ($this->selectedConnection) {
@@ -546,14 +547,14 @@ class Chat extends Component
                 $message,
             ) === 1);
         } else {
-            $person = $conversation->otherUser((int) auth()->id());
+            $person = $conversation->otherUser((int) Auth::id());
             $recipients = $person && preg_match(
                 '/(?<![\pL\pN_])@'.preg_quote($person->name, '/').'(?![\pL\pN_])/u',
                 $message,
             ) === 1 ? collect([$person]) : collect();
         }
 
-        $sender = auth()->user();
+        $sender = $this->authenticatedUser();
         $conversationName = $conversation instanceof ChatGroup ? $conversation->name : __('ui.chat');
         $recipients->reject(fn (User $recipient) => $recipient->is($sender))
             ->unique('id')
@@ -575,7 +576,7 @@ class Chat extends Component
             throw ValidationException::withMessages(['message' => __('ui.chat_choose_first')]);
         }
 
-        $data = ['sender_id' => auth()->id(), 'body' => ChatMessage::STICKER_PREFIX.$sticker];
+        $data = ['sender_id' => Auth::id(), 'body' => ChatMessage::STICKER_PREFIX.$sticker];
         if ($this->selectedConnection) {
             $this->authorizedConnection($this->selectedConnection);
             $data['connection_id'] = $this->selectedConnection;
@@ -592,18 +593,18 @@ class Chat extends Component
     {
         return ChatConnection::query()->whereKey($id)->where('status', 'accepted')
             ->where(function ($query) {
-                $query->where('user_one_id', auth()->id())->orWhere('user_two_id', auth()->id());
+                $query->where('user_one_id', Auth::id())->orWhere('user_two_id', Auth::id());
             })->firstOrFail();
     }
 
     private function authorizedGroup(int $id, bool $admin = false): ChatGroup
     {
         $group = ChatGroup::query()->whereKey($id)
-            ->whereHas('members', fn ($query) => $query->where('users.id', auth()->id()))
+            ->whereHas('members', fn ($query) => $query->where('users.id', Auth::id()))
             ->with('members')
             ->firstOrFail();
 
-        if ($admin && $group->members->firstWhere('id', auth()->id())?->pivot->role !== 'admin') {
+        if ($admin && $group->members->firstWhere('id', Auth::id())?->pivot->role !== 'admin') {
             abort(403);
         }
 
@@ -614,10 +615,10 @@ class Chat extends Component
     {
         return ChatConnection::query()
             ->where('status', 'accepted')
-            ->where(fn ($query) => $query->where('user_one_id', auth()->id())->orWhere('user_two_id', auth()->id()))
+            ->where(fn ($query) => $query->where('user_one_id', Auth::id())->orWhere('user_two_id', Auth::id()))
             ->with(['userOne', 'userTwo'])
             ->get()
-            ->map(fn (ChatConnection $connection) => $connection->otherUser((int) auth()->id()))
+            ->map(fn (ChatConnection $connection) => $connection->otherUser((int) Auth::id()))
             ->filter()
             ->unique('id')
             ->values();
@@ -650,7 +651,7 @@ class Chat extends Component
 
     public function render()
     {
-        $me = (int) auth()->id();
+        $me = (int) Auth::id();
         $connections = ChatConnection::query()->where('status', 'accepted')
             ->where(fn ($query) => $query->where('user_one_id', $me)->orWhere('user_two_id', $me))
             ->with(['userOne', 'userTwo', 'latestMessage.sender'])->withMax('messages', 'id')
@@ -783,7 +784,7 @@ class Chat extends Component
         $groups->each(function (ChatGroup $chatGroup) use ($contactNicknames): void {
             $chatGroup->latestMessage?->sender?->setAttribute(
                 'display_name',
-                $chatGroup->latestMessage->sender_id === auth()->id()
+                $chatGroup->latestMessage->sender_id === Auth::id()
                     ? $chatGroup->latestMessage->sender->name
                     : ($contactNicknames->get($chatGroup->latestMessage->sender_id) ?: $chatGroup->latestMessage->sender->name),
             );
@@ -845,5 +846,13 @@ class Chat extends Component
         $view = $connection || $group ? 'livewire.chat-conversation' : 'livewire.chat';
 
         return view($view, compact('connections', 'pending', 'outgoing', 'connection', 'group', 'groups', 'messages', 'totalMessageCount', 'unreadMessageId', 'hasOlderMessages', 'hasNewerMessages', 'chatDateSeparators', 'connectedUsers', 'filteredConnectedUsers', 'filteredGroups', 'conversationItems', 'inviteableUsers', 'mentionOptions'));
+    }
+
+    private function authenticatedUser(): User
+    {
+        $user = Auth::user();
+        abort_unless($user instanceof User, 403);
+
+        return $user;
     }
 }

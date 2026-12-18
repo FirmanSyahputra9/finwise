@@ -105,12 +105,12 @@ class QuizTeams extends Component
                 'leader_id' => $userId,
                 'name' => trim($validated['teamName']),
                 'member_ids' => [$userId],
-                'members' => [['id' => $userId, 'name' => Auth::user()->name, 'joined_at' => now()->toIso8601String()]],
+                'members' => [['id' => $userId, 'name' => $this->authenticatedUser()->name, 'joined_at' => now()->toIso8601String()]],
                 'invitee_ids' => $inviteeIds,
             ]);
         });
 
-        User::query()->whereIn('id', $inviteeIds)->get()->each(fn (User $invitee) => $invitee->notify(new QuizTeamNotification('invited', ['team' => $team->name, 'actor' => Auth::user()->name, 'team_id' => (int) $team->id])));
+        User::query()->whereIn('id', $inviteeIds)->get()->each(fn (User $invitee) => $invitee->notify(new QuizTeamNotification('invited', ['team' => $team->name, 'actor' => $this->authenticatedUser()->name, 'team_id' => (int) $team->id])));
 
         $this->reset('teamName', 'selectedInvitees');
         $this->showCreateTeamForm = false;
@@ -157,7 +157,7 @@ class QuizTeams extends Component
         }
 
         $team->refresh();
-        User::query()->findOrFail($inviteeId)->notify(new QuizTeamNotification('invited', ['team' => $team->name, 'actor' => Auth::user()->name, 'team_id' => (int) $team->id]));
+        User::query()->findOrFail($inviteeId)->notify(new QuizTeamNotification('invited', ['team' => $team->name, 'actor' => $this->authenticatedUser()->name, 'team_id' => (int) $team->id]));
 
         unset($this->inviteUserIds[$teamId]);
         session()->flash('status', __('ui.quiz_team_invited'));
@@ -234,7 +234,7 @@ class QuizTeams extends Component
             return;
         }
         $this->markTeamInvitationNotificationsRead();
-        User::query()->findOrFail($team->leader_id)->notify(new QuizTeamNotification('accepted', ['team' => $team->name, 'actor' => Auth::user()->name]));
+        User::query()->findOrFail($team->leader_id)->notify(new QuizTeamNotification('accepted', ['team' => $team->name, 'actor' => $this->authenticatedUser()->name]));
         session()->flash('status', __('ui.quiz_team_joined', ['name' => $team->name]));
         $this->redirectRoute('quiz.teams.for', ['quiz' => $team->quiz_id], navigate: true);
     }
@@ -249,7 +249,10 @@ class QuizTeams extends Component
 
     private function markTeamInvitationNotificationsRead(?int $teamId = null): void
     {
-        Auth::user()->notifications()->get()
+        $user = $this->authenticatedUser();
+        abort_unless($user instanceof User, 403);
+
+        $user->notifications()->get()
             ->filter(fn ($notification): bool => ($notification->data['type'] ?? null) === 'quiz_team_invitation'
                 && ($teamId === null || (int) ($notification->data['message_params']['team_id'] ?? 0) === $teamId))
             ->each->markAsRead();
@@ -266,7 +269,7 @@ class QuizTeams extends Component
             return;
         }
         $team->update(['member_ids' => array_values(array_diff(array_map('intval', $team->member_ids ?? []), [$memberId])), 'members' => array_values(array_filter($team->members ?? [], fn (array $member): bool => (int) $member['id'] !== $memberId))]);
-        User::query()->findOrFail($memberId)->notify(new QuizTeamNotification('removed', ['team' => $team->name, 'actor' => Auth::user()->name]));
+        User::query()->findOrFail($memberId)->notify(new QuizTeamNotification('removed', ['team' => $team->name, 'actor' => $this->authenticatedUser()->name]));
     }
 
     public function leaveTeam(int $teamId): void
@@ -297,7 +300,7 @@ class QuizTeams extends Component
             return $team;
         });
 
-        User::query()->findOrFail($team->leader_id)->notify(new QuizTeamNotification('member_left', ['team' => $team->name, 'actor' => Auth::user()->name]));
+        User::query()->findOrFail($team->leader_id)->notify(new QuizTeamNotification('member_left', ['team' => $team->name, 'actor' => $this->authenticatedUser()->name]));
         session()->flash('status', __('ui.quiz_team_left'));
     }
 
@@ -351,7 +354,7 @@ class QuizTeams extends Component
     /** @param array<int, int|string> $recipientIds */
     private function notifyTeamDisbanded(QuizTeam $team, array $recipientIds): void
     {
-        $actor = Auth::user();
+        $actor = $this->authenticatedUser();
         foreach (array_unique(array_map('intval', $recipientIds)) as $recipientId) {
             if ($recipientId === (int) $actor->id) {
                 continue;
@@ -546,5 +549,13 @@ class QuizTeams extends Component
         });
 
         return view('livewire.quiz-teams', compact('quiz', 'contacts', 'inviteableContacts', 'pendingInvitations', 'teams', 'availableContactsByTeam', 'leaveRemainingSecondsByTeam', 'topTeamScores'));
+    }
+
+    private function authenticatedUser(): User
+    {
+        $user = Auth::user();
+        abort_unless($user instanceof User, 403);
+
+        return $user;
     }
 }
