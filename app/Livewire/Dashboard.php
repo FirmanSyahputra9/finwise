@@ -47,11 +47,18 @@ class Dashboard extends Component
     #[Locked]
     public array $magangHubHolidayDates = [];
 
+    /** @var array<string, string> */
+    #[Locked]
+    public array $magangHubHolidayNames = [];
+
     #[Locked]
     public bool $magangHubHolidaysLoaded = false;
 
     #[Locked]
     public ?string $magangHubSelectedLogDate = null;
+
+    #[Locked]
+    public ?string $magangHubSelectedDateReason = null;
 
     /** @var list<array<string, mixed>> */
     #[Locked]
@@ -181,6 +188,9 @@ class Dashboard extends Component
                     $this->magangHubRegencyCode,
                 );
                 $this->magangHubHolidayDates = array_map(fn (array $holiday): string => $holiday['date'], $holidays);
+                $this->magangHubHolidayNames = collect($holidays)
+                    ->mapWithKeys(fn (array $holiday): array => [$holiday['date'] => $holiday['name']])
+                    ->all();
                 $this->magangHubHolidaysLoaded = true;
             }
 
@@ -227,7 +237,7 @@ class Dashboard extends Component
         }
 
         [$periodStart, $periodEnd] = $this->magangHubPeriodDates();
-        if (! $selectedDate->betweenIncluded($periodStart, $periodEnd) || $this->magangHubIsOffDay($selectedDate) || $selectedDate->isAfter(today())) {
+        if (! $selectedDate->betweenIncluded($periodStart, $periodEnd)) {
             return;
         }
         if ($this->magangHubSelectedLogDate === $date && ! $this->getErrorBag()->has('magangHubDailyLogs')) {
@@ -246,7 +256,21 @@ class Dashboard extends Component
             }
             $this->magangHubSelectedLogDate = $date;
             $this->magangHubDailyLogs = [];
+            $this->magangHubSelectedDateReason = null;
             if (in_array($date, $this->magangHubHolidayDates, true)) {
+                $this->magangHubSelectedDateReason = __('ui.maganghub_holiday_reason', ['name' => $this->magangHubHolidayNames[$date] ?? __('ui.maganghub_legend_off')]);
+
+                return;
+            }
+            if ($this->magangHubIsOffDay($selectedDate)) {
+                $weekday = strtolower(substr($selectedDate->englishDayOfWeek, 0, 3));
+                $this->magangHubSelectedDateReason = __('ui.maganghub_weekly_off_reason', ['day' => __('ui.maganghub_weekday_'.$weekday)]);
+
+                return;
+            }
+            if ($selectedDate->isAfter(today())) {
+                $this->magangHubSelectedDateReason = __('ui.maganghub_upcoming_reason');
+
                 return;
             }
 
@@ -265,6 +289,7 @@ class Dashboard extends Component
         }
 
         $this->magangHubSelectedLogDate = null;
+        $this->magangHubSelectedDateReason = null;
         $this->magangHubDailyLogs = [];
         $this->resetErrorBag('magangHubDailyLogs');
     }
@@ -385,6 +410,7 @@ class Dashboard extends Component
                     'in_period' => $day->betweenIncluded($periodStart, $periodEnd),
                     'is_day_off' => $this->magangHubIsOffDay($day),
                     'is_holiday' => in_array($date, $this->magangHubHolidayDates, true),
+                    'holiday_name' => $this->magangHubHolidayNames[$date] ?? null,
                     'daily_log_state' => $day->isAfter(today())
                         ? null
                         : ($this->magangHubSelectedLogDate === $date

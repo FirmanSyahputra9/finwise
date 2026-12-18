@@ -227,14 +227,19 @@
                             <div class="flex min-h-14 flex-col items-center border-b border-nav/10 py-1.5 text-xs {{ $day['in_period'] ? ($dayIsUnavailable ? 'bg-nav/5 text-nav/45' : 'text-nav') : 'text-transparent' }}">
                                 @if ($day['in_period'])
                                     @if ($dayIsHoliday)
-                                        <span class="grid min-h-10 min-w-10 place-items-center" aria-label="{{ __('ui.maganghub_legend_off') }}" title="{{ __('ui.maganghub_legend_off') }}">
+                                        <button type="button" wire:click="showMagangHubDailyLogs('{{ $day['date']->toDateString() }}')"
+                                            aria-label="{{ $day['is_holiday'] ? ($day['holiday_name'] ?? __('ui.maganghub_legend_off')) : __('ui.maganghub_legend_off') }}"
+                                            title="{{ $day['is_holiday'] ? ($day['holiday_name'] ?? __('ui.maganghub_legend_off')) : __('ui.maganghub_legend_off') }}"
+                                            class="grid min-h-10 min-w-10 place-items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-nav">
                                             <span>{{ $day['date']->format('j') }}</span>
                                             <span class="size-2 rounded-sm bg-nav" aria-hidden="true"></span>
-                                        </span>
+                                        </button>
                                     @elseif ($day['is_future'])
-                                        <span class="grid min-h-10 min-w-10 place-items-center" aria-label="{{ __('ui.maganghub_upcoming_date') }}" title="{{ __('ui.maganghub_upcoming_date') }}">
+                                        <button type="button" wire:click="showMagangHubDailyLogs('{{ $day['date']->toDateString() }}')"
+                                            aria-label="{{ __('ui.maganghub_upcoming_date') }}" title="{{ __('ui.maganghub_upcoming_date') }}"
+                                            class="grid min-h-10 min-w-10 place-items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-nav">
                                             <span>{{ $day['date']->format('j') }}</span>
-                                        </span>
+                                        </button>
                                     @else
                                     <button type="button" wire:click="showMagangHubDailyLogs('{{ $day['date']->toDateString() }}')"
                                         aria-label="{{ $dayMarkerLabel ?? __('ui.maganghub_view_daily_log', ['date' => $day['date']->locale(app()->getLocale())->translatedFormat('d M Y')]) }}"
@@ -279,8 +284,8 @@
                             <h3 class="text-sm font-semibold">{{ __('ui.maganghub_daily_log_title', ['date' => \Carbon\CarbonImmutable::parse($magangHubSelectedLogDate)->locale(app()->getLocale())->translatedFormat('d M Y')]) }}</h3>
                             <button type="button" wire:click="clearMagangHubDailyLogs" aria-label="{{ __('ui.close') }}" class="grid size-8 place-items-center rounded-lg text-nav hover:bg-nav/10">×</button>
                         </div>
-                        @if (in_array($magangHubSelectedLogDate, $magangHubHolidayDates, true))
-                            <p class="text-sm text-nav/70">{{ __('ui.maganghub_legend_off') }}</p>
+                        @if ($magangHubSelectedDateReason)
+                            <p class="text-sm text-nav/70">{{ $magangHubSelectedDateReason }}</p>
                         @elseif (count($magangHubDailyLogs) === 0)
                             <p class="text-sm text-nav/70">{{ __('ui.maganghub_daily_log_empty') }}</p>
                         @else

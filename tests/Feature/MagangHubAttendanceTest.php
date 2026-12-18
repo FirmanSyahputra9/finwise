@@ -238,7 +238,7 @@ it('renders selectable work dates without per-day attendance status indicators',
         ->assertSee('2026', false);
 });
 
-it('renders future weekdays flat without daily-log controls or an empty-status marker', function () {
+it('keeps future weekdays flat and selectable without requesting a daily log', function () {
     $this->travelTo(now()->setDate(2026, 12, 1));
     $user = User::factory()->create();
     $user->magangHubConnection()->create([
@@ -250,16 +250,20 @@ it('renders future weekdays flat without daily-log controls or an empty-status m
         'participant_id' => '24e8aaa8-d2ac-45e0-981e-0e268ba94f20',
         'internship_start_date' => '2026-09-21', 'internship_end_date' => '2027-03-20', 'off_days' => ['SATURDAY', 'SUNDAY'],
     ]);
+    $client->shouldReceive('holidays')->once()->andReturn([]);
+    $client->shouldReceive('dailyLogsForDates')->once()->andReturn([]);
     $client->shouldNotReceive('dailyLogs');
     app()->instance(MagangHubClient::class, $client);
 
     $this->withUnencryptedCookies(['finwise_maganghub_visibility' => '1'])->actingAs($user);
     Livewire::withCookies(['finwise_maganghub_visibility' => '1'])->test(Dashboard::class)
         ->assertSee('aria-label="'.__('ui.maganghub_upcoming_date').'"', false)
-        ->assertDontSee('showMagangHubDailyLogs(\'2026-12-02\')', false)
+        ->assertSee('wire:click="showMagangHubDailyLogs(\'2026-12-02\')"', false)
         ->assertSee(__('ui.maganghub_state_empty'))
         ->assertSee(__('ui.maganghub_state_approved'))
-        ->call('showMagangHubDailyLogs', '2026-12-02');
+        ->call('showMagangHubDailyLogs', '2026-12-02')
+        ->assertSet('magangHubSelectedDateReason', __('ui.maganghub_upcoming_reason'))
+        ->assertSee(__('ui.maganghub_upcoming_reason'));
 });
 
 it('navigates through every internship period without loading daily logs', function () {
@@ -464,7 +468,7 @@ it('loads daily logs for selected work dates and skips dates listed as holidays'
         'participant_id' => '24e8aaa8-d2ac-45e0-981e-0e268ba94f20',
         'internship_start_date' => '2026-09-21', 'internship_end_date' => '2027-03-20', 'off_days' => ['SATURDAY', 'SUNDAY'], 'province_code' => '12', 'regency_code' => '1271',
     ]);
-    $client->shouldReceive('holidays')->once()->with('calendar-token', '12', '1271')->andReturn([['date' => '2026-12-01', 'name' => 'Libur']]);
+    $client->shouldReceive('holidays')->once()->with('calendar-token', '12', '1271')->andReturn([['date' => '2026-12-01', 'name' => 'Libur Daerah']]);
     $client->shouldReceive('dailyLogsForDates')->once()->withArgs(function ($token, $participantId, $dates) {
         return $token === 'calendar-token'
             && $participantId === '24e8aaa8-d2ac-45e0-981e-0e268ba94f20'
@@ -486,7 +490,11 @@ it('loads daily logs for selected work dates and skips dates listed as holidays'
         ->call('showMagangHubDailyLogs', '2026-12-01')
         ->assertSet('magangHubSelectedLogDate', '2026-12-01')
         ->assertSet('magangHubDailyLogs', [])
-        ->assertSee(__('ui.maganghub_legend_off'))
+        ->assertSet('magangHubSelectedDateReason', __('ui.maganghub_holiday_reason', ['name' => 'Libur Daerah']))
+        ->assertSee('Libur Daerah')
+        ->call('showMagangHubDailyLogs', '2026-12-05')
+        ->assertSet('magangHubSelectedDateReason', __('ui.maganghub_weekly_off_reason', ['day' => __('ui.maganghub_weekday_sat')]))
+        ->assertSee(__('ui.maganghub_weekly_off_reason', ['day' => __('ui.maganghub_weekday_sat')]))
         ->call('showMagangHubDailyLogs', '2026-12-02')
         ->assertSet('magangHubDailyLogStates.2026-12-02', 'SUBMITTED')
         ->assertSee('title="'.__('ui.maganghub_state_submitted').'"', false)
