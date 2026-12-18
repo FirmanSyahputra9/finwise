@@ -14,6 +14,46 @@ it('restricts the database manager to user id one', function () {
     $this->actingAs($user)->get(route('admin.database'))->assertForbidden();
 });
 
+it('runs only read-only SQL console statements', function () {
+    $admin = User::factory()->create(['id' => 1]);
+
+    Livewire::actingAs($admin)
+        ->test(AdminDatabase::class)
+        ->set('sqlQuery', 'DELETE FROM users')
+        ->call('runSqlQuery')
+        ->assertSet('sqlError', __('ui.admin_db_sql_readonly'))
+        ->set('sqlQuery', 'SELECT id, email FROM users LIMIT 5')
+        ->call('runSqlQuery')
+        ->assertSet('sqlError', null)
+        ->assertSet('sqlColumns', ['id', 'email']);
+});
+
+it('offers SQL console rows edit actions for direct single-table queries', function () {
+    $admin = User::factory()->create(['id' => 1]);
+
+    Livewire::actingAs($admin)
+        ->test(AdminDatabase::class)
+        ->set('sqlQuery', 'SELECT id, email FROM users LIMIT 5')
+        ->call('runSqlQuery')
+        ->assertSet('sqlActionTable', 'users')
+        ->assertSet('sqlActionKeyColumn', 'id')
+        ->assertSeeHtml('wire:click="editSqlRow')
+        ->call('editSqlRow', (string) $admin->id)
+        ->assertSet('selectedTable', 'users')
+        ->assertSet('editingKey', (string) $admin->id);
+});
+
+it('does not offer SQL row edit actions for comma-separated table sources', function () {
+    $admin = User::factory()->create(['id' => 1]);
+
+    Livewire::actingAs($admin)
+        ->test(AdminDatabase::class)
+        ->set('sqlQuery', 'SELECT * FROM users, categories')
+        ->call('runSqlQuery')
+        ->assertSet('sqlActionTable', null)
+        ->assertSet('sqlActionKeyColumn', null);
+});
+
 it('lists SQLite tables and does not reveal credentials', function () {
     $admin = User::factory()->create(['id' => 1]);
     $otherUser = User::factory()->create(['id' => 2]);

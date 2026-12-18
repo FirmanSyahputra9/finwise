@@ -36,6 +36,24 @@ class Database extends Component
 
     public string $search = '';
 
+    public string $sqlQuery = '';
+
+    /** @var list<string> */
+    public array $sqlColumns = [];
+
+    /** @var list<array<string, mixed>> */
+    public array $sqlRows = [];
+
+    public ?string $sqlError = null;
+
+    #[Locked]
+    public ?string $sqlActionTable = null;
+
+    #[Locked]
+    public ?string $sqlActionKeyColumn = null;
+
+    public bool $sqlResultsActive = false;
+
     #[Locked]
     public ?string $editingKey = null;
 
@@ -64,6 +82,105 @@ class Database extends Component
     public function updatedSearch(): void
     {
         $this->resetPage('rowsPage');
+    }
+
+    public function runSqlQuery(): void
+    {
+        $this->authorizeAdmin();
+        $this->sqlColumns = [];
+        $this->sqlRows = [];
+        $this->sqlError = null;
+        $this->sqlActionTable = null;
+        $this->sqlActionKeyColumn = null;
+        $this->sqlResultsActive = false;
+
+        $sql = trim($this->sqlQuery);
+        if ($sql === '') {
+            $this->sqlError = __('ui.admin_db_sql_empty');
+
+            return;
+        }
+
+        $normalized = ltrim($sql);
+        $firstKeyword = mb_strtolower((string) strtok($normalized, " \t\r\n"));
+        if (! in_array($firstKeyword, ['select', 'with'], true)) {
+            $this->sqlError = __('ui.admin_db_sql_readonly');
+
+            return;
+        }
+
+        if (preg_match('/\b(insert|update|delete|replace|upsert|create|alter|drop|truncate|attach|detach|pragma|vacuum|reindex)\b/i', $normalized) === 1) {
+            $this->sqlError = __('ui.admin_db_sql_readonly');
+
+            return;
+        }
+
+        if (str_contains($normalized, ';') && preg_match('/;\\s*[^\\s;]/', $normalized) === 1) {
+            $this->sqlError = __('ui.admin_db_sql_single');
+
+            return;
+        }
+
+        try {
+            $pdo = DB::connection()->getPdo();
+            $pdo->exec('PRAGMA query_only = ON');
+            $statement = $pdo->query(rtrim($normalized, ';'));
+            $rows = $statement->fetchAll(\PDO::FETCH_ASSOC);
+            $this->sqlColumns = array_values(array_keys($rows[0] ?? []));
+            $this->sqlRows = array_slice($rows, 0, 100);
+            $this->detectSqlAction();
+            if ($this->sqlActionTable !== null) {
+                $this->selectedTable = $this->sqlActionTable;
+                $this->sqlResultsActive = true;
+            }
+        } catch (\Throwable $exception) {
+            $this->sqlError = $exception->getMessage();
+        } finally {
+            try {
+                DB::connection()->getPdo()->exec('PRAGMA query_only = OFF');
+            } catch (\Throwable) {
+            }
+        }
+    }
+
+    public function editSqlRow(string $key): void
+    {
+        $this->authorizeAdmin();
+        $table = $this->sqlActionTable;
+        abort_unless(is_string($table) && in_array($table, $this->tables(), true), 404);
+        $this->selectedTable = $table;
+        $this->search = '';
+        $this->cancelEdit();
+        $this->resetPage('rowsPage');
+        $this->editRow($key);
+    }
+
+    private function detectSqlAction(): void
+    {
+        if (! preg_match('/\bFROM\s+(?:"([^"]+)"|\[([^\]]+)\]|`([^`]+)`|([A-Za-z_][A-Za-z0-9_]*))/i', $this->sqlQuery, $match)) {
+            return;
+        }
+
+        $table = $match[1] ?: ($match[2] ?: ($match[3] ?: ($match[4] ?? null)));
+        if (! is_string($table) || ! in_array($table, $this->tables(), true)) {
+            return;
+        }
+
+        $fromCount = preg_match_all('/\bFROM\s+/i', $this->sqlQuery);
+        $joinCount = preg_match_all('/\bJOIN\s+/i', $this->sqlQuery);
+        $fromClause = preg_replace('/\bWHERE\b.*$/is', '', (string) $this->sqlQuery);
+        $hasMultipleCommaSources = preg_match('/\bFROM\b[^;]*,/i', (string) $fromClause) === 1;
+        if ($fromCount !== 1 || $joinCount !== 0 || $hasMultipleCommaSources) {
+            return;
+        }
+
+        $primaryKey = $this->primaryKey($table);
+        if ($primaryKey === null || ! in_array($primaryKey, $this->sqlColumns, true)) {
+            return;
+        }
+
+        $this->sqlActionTable = $table;
+        $this->sqlActionKeyColumn = $primaryKey;
     }
 
     public function updatedTableSearch(): void
