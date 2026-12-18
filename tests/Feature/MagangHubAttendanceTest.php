@@ -229,10 +229,14 @@ it('renders selectable work dates without per-day attendance status indicators',
         'participant_id' => '24e8aaa8-d2ac-45e0-981e-0e268ba94f20',
         'internship_start_date' => '2026-09-21', 'internship_end_date' => '2027-03-20', 'off_days' => ['SATURDAY', 'SUNDAY'],
     ]);
+    $client->shouldReceive('holidays')->once()->andReturn([]);
+    $client->shouldReceive('dailyLogsForDates')->once()->andReturn([]);
     $client->shouldNotReceive('dailyLogs');
     app()->instance(MagangHubClient::class, $client);
     $this->withUnencryptedCookies(['finwise_maganghub_visibility' => '1'])->actingAs($user);
     Livewire::withCookies(['finwise_maganghub_visibility' => '1'])->test(Dashboard::class)
+        ->assertSee('aria-label="'.__('ui.maganghub_calendar_loading').'"', false)
+        ->call('initializeMagangHubCalendar')
         ->assertSee(__('ui.maganghub_period_number', ['number' => 3]))
         ->assertDontSee('Status hari ini')
         ->assertSee('wire:click="showMagangHubDailyLogs(', false)
@@ -261,6 +265,7 @@ it('keeps future weekdays flat and selectable without requesting a daily log', f
 
     $this->withUnencryptedCookies(['finwise_maganghub_visibility' => '1'])->actingAs($user);
     Livewire::withCookies(['finwise_maganghub_visibility' => '1'])->test(Dashboard::class)
+        ->call('initializeMagangHubCalendar')
         ->assertSee('aria-label="'.__('ui.maganghub_upcoming_date').'"', false)
         ->assertSee('wire:click="showMagangHubDailyLogs(\'2026-12-02\')"', false)
         ->assertSee(__('ui.maganghub_state_empty'))

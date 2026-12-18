@@ -6,6 +6,7 @@ use App\Enums\AccountType;
 use App\Models\Account;
 use App\Models\Transaction;
 use Illuminate\Validation\Rule;
+use Illuminate\View\View;
 use Livewire\Component;
 
 class AccountManager extends Component
@@ -29,7 +30,7 @@ class AccountManager extends Component
         $account = Account::findOrFail($id);
         $this->accountId = $account->id;
         $this->name = $account->name;
-        $this->type = $account->type->value;
+        $this->type = AccountType::from((string) $account->getRawOriginal('type'))->value;
         $this->open = true;
     }
 
@@ -71,7 +72,7 @@ class AccountManager extends Component
         $this->dispatch('deletion-made', type: 'account', id: $account->id);
     }
 
-    public function render()
+    public function render(): View
     {
         return view('livewire.account-manager', ['accounts' => Account::orderBy('name')->get()]);
     }

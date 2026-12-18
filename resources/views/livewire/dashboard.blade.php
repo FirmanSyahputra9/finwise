@@ -211,6 +211,15 @@
                             <div class="py-2">{{ __('ui.maganghub_weekday_'.$weekday) }}</div>
                         @endforeach
                     </div>
+                    @if ($magangHubCalendarLoading)
+                    <div class="grid grid-cols-7" role="status" aria-label="{{ __('ui.maganghub_calendar_loading') }}" aria-busy="true">
+                        @foreach ($magangHubCalendarDays as $placeholderDay)
+                            <div class="flex min-h-14 items-center justify-center border-b border-nav/10 py-1.5">
+                                <span class="size-6 animate-pulse rounded-full bg-nav/10"></span>
+                            </div>
+                        @endforeach
+                    </div>
+                    @else
                     <div class="grid grid-cols-7">
                         @foreach ($magangHubCalendarDays as $day)
                             @php($isToday = $day['date']->toDateString() === today()->toDateString())
@@ -263,6 +272,7 @@
                             </div>
                         @endforeach
                     </div>
+                    @endif
                 </div>
                 <div class="mt-3" role="list" aria-label="{{ __('ui.maganghub_calendar_legend') }}">
                     <div class="flex flex-wrap gap-x-3 gap-y-2 text-[10px] text-nav/80">

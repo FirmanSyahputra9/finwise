@@ -439,6 +439,8 @@ class Dashboard extends Component
                 'magangHubPeriodStart' => $periodStart,
                 'magangHubPeriodEnd' => $periodEnd,
                 'magangHubPeriodOffset' => $magangHubPeriodOffset,
+                'magangHubCalendarLoading' => ! in_array($periodStart->toDateString(), $this->magangHubLoadedPeriodStarts, true)
+                    && ! $this->getErrorBag()->has('magangHubDailyLogs'),
                 'magangHubPeriodNumber' => $this->magangHubInternshipStartDate
                     ? $this->magangHubPeriodIndex($periodStart, CarbonImmutable::parse($this->magangHubInternshipStartDate))
                     : 1 - $magangHubPeriodOffset,
