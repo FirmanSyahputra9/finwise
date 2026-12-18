@@ -169,7 +169,7 @@
         </section>
 
         @if (request()->cookie('finwise_maganghub_visibility') === '1')
-        <section wire:key="maganghub-card-{{ $magangHubConnection?->id ?? 'unconnected' }}" wire:init="loadMagangHubCalendarStatuses" class="card-3d rounded-2xl p-4" data-maganghub-card>
+        <section wire:key="maganghub-card-{{ $magangHubConnection?->id ?? 'unconnected' }}" wire:init="initializeMagangHubCalendar" class="card-3d rounded-2xl p-4" data-maganghub-card>
             <div class="mb-3 flex items-center justify-between gap-3">
                 <h2 class="font-semibold">{{ __('ui.maganghub_title') }}</h2>
             </div>

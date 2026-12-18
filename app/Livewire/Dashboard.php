@@ -221,6 +221,16 @@ class Dashboard extends Component
         }
     }
 
+    public function initializeMagangHubCalendar(MagangHubClient $client): void
+    {
+        if (! $this->magangHubAttendanceVisible()) {
+            return;
+        }
+
+        $this->magangHubSelectedLogDate = null;
+        $this->showMagangHubDailyLogs(today()->toDateString(), $client);
+    }
+
     public function showMagangHubDailyLogs(string $date, MagangHubClient $client): void
     {
         if (! $this->magangHubAttendanceVisible()) {

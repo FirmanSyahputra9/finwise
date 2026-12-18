@@ -266,6 +266,32 @@ it('keeps future weekdays flat and selectable without requesting a daily log', f
         ->assertSee(__('ui.maganghub_upcoming_reason'));
 });
 
+it('selects and loads today when the visible calendar initializes', function () {
+    $this->travelTo(now()->setDate(2026, 12, 2));
+    $user = User::factory()->create();
+    $user->magangHubConnection()->create([
+        'participant_id' => '24e8aaa8-d2ac-45e0-981e-0e268ba94f20', 'access_token' => 'calendar-token',
+        'token_type' => 'Bearer', 'attendance_date' => today(),
+    ]);
+    $client = Mockery::mock(MagangHubClient::class);
+    $client->shouldReceive('participantProfile')->once()->andReturn([
+        'participant_id' => '24e8aaa8-d2ac-45e0-981e-0e268ba94f20',
+        'internship_start_date' => '2026-09-21', 'internship_end_date' => '2027-03-20', 'off_days' => ['SATURDAY', 'SUNDAY'],
+    ]);
+    $client->shouldReceive('holidays')->once()->andReturn([]);
+    $client->shouldReceive('dailyLogsForDates')->once()->andReturn([]);
+    $client->shouldReceive('dailyLogs')->once()->with('calendar-token', '2026-12-02', '24e8aaa8-d2ac-45e0-981e-0e268ba94f20')
+        ->andReturn([['date' => '2026-12-02', 'activity_log' => 'Kegiatan hari ini', 'state' => 'SUBMITTED']]);
+    app()->instance(MagangHubClient::class, $client);
+
+    $this->withUnencryptedCookies(['finwise_maganghub_visibility' => '1'])->actingAs($user);
+    Livewire::withCookies(['finwise_maganghub_visibility' => '1'])->test(Dashboard::class)
+        ->call('initializeMagangHubCalendar')
+        ->assertSet('magangHubSelectedLogDate', '2026-12-02')
+        ->assertSee('Kegiatan hari ini')
+        ->assertSee('bg-main/15 font-bold', false);
+});
+
 it('navigates through every internship period without loading daily logs', function () {
     $user = User::factory()->create();
     $reference = today();
