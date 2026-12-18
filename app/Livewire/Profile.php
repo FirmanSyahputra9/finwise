@@ -5,6 +5,7 @@ namespace App\Livewire;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
+use Illuminate\View\View;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
 
@@ -72,16 +73,16 @@ class Profile extends Component
         $this->dispatch('app-toast', message: __('ui.password_updated'));
     }
 
-    public function logout()
+    public function logout(): void
     {
         Auth::logout();
         session()->invalidate();
         session()->regenerateToken();
 
-        return $this->redirect('/', navigate: true);
+        $this->redirect('/', navigate: true);
     }
 
-    public function render()
+    public function render(): View
     {
         return view('livewire.profile', ['user' => auth()->user()]);
     }

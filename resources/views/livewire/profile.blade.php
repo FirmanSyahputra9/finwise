@@ -4,7 +4,7 @@
                 security: false,
                 help: false,
                 appearanceGroup: null,
-                appearance: { theme: 'light', accent: 'green', textColor: 'default', font: 'poppins', size: '16', pattern: 'none', analysisChart: 'bar', disableZoom: true, gameLoaderAnimated: false, gameLoaderSound: false, gameLoaderStyle: '1' },
+                appearance: { theme: 'light', accent: 'green', textColor: 'default', font: 'poppins', size: '16', pattern: 'none', analysisChart: 'bar', disableZoom: true, gameLoaderAnimated: false, gameLoaderSound: false, gameLoaderStyle: '1', showMagangHubAttendance: false },
                 init() { this.appearance = window.finwiseAppearance.read() },
                 saveAppearance() {
                     this.appearance = window.finwiseAppearance.save(this.appearance);
@@ -314,6 +314,20 @@
                                         class="appearance-section-chevron size-4 text-dark/60" />
                                 </summary>
                                 <div class="border-t border-dark/10 px-1">
+                                    <div class="flex items-center justify-between gap-3 py-3">
+                                        <span class="min-w-0"><span
+                                                class="block text-sm font-medium text-dark">{{ __('ui.maganghub_dashboard_visibility') }}</span><span
+                                                class="mt-1 block text-xs text-dark/60">{{ __('ui.maganghub_dashboard_visibility_hint') }}</span></span>
+                                        <button type="button" role="switch"
+                                            aria-label="{{ __('ui.maganghub_dashboard_visibility') }}"
+                                            x-bind:aria-checked="appearance.showMagangHubAttendance.toString()"
+                                            x-bind:class="appearance.showMagangHubAttendance ? 'bg-blue' : 'bg-dark/20'"
+                                            x-on:click="appearance.showMagangHubAttendance = !appearance.showMagangHubAttendance; saveAppearance()"
+                                            class="relative grid h-7 w-12 shrink-0 place-items-center rounded-full transition-colors">
+                                            <span x-bind:class="appearance.showMagangHubAttendance ? 'translate-x-5' : 'translate-x-0'"
+                                                class="absolute left-1 size-5 rounded-full bg-white shadow transition-transform"></span>
+                                        </button>
+                                    </div>
                                     <div class="flex items-center justify-between gap-3 py-3">
                                         <span class="min-w-0"><span
                                                 class="block text-sm font-medium text-dark">{{ __('ui.disable_zoom') }}</span><span

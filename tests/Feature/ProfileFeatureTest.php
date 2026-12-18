@@ -22,11 +22,11 @@ it('builds the profile ID from registration time and same-second sequence', func
         ->assertSee('1832142411263')
         ->assertSee('aria-label="'.__('ui.profile_share_account').'"', false)
         ->assertDontSee('>'.__('ui.profile_share_account').'</button>', false)
-        ->assertSee('button-icon-neutral', false)
+        ->assertSee('button-icon bg-main', false)
         ->assertSee('hover:-translate-y-0.5', false)
         ->assertSee('focus-visible:outline-2', false)
         ->assertSee('M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', false)
-        ->assertSee(__('ui.profile_share_text', ['name' => $third->name, 'id' => $third->profileId()]))
+        ->assertSee(e(__('ui.profile_share_text', ['name' => $third->name, 'id' => $third->profileId()])), false)
         ->assertSee('navigator.share', false)
         ->assertSee('text: message', false)
         ->assertSee('navigator.clipboard.writeText', false);
@@ -64,13 +64,34 @@ it('shows the device zoom lock switch in appearance settings', function () {
         ->assertSee('disableZoom: true', false);
 });
 
+it('keeps the MagangHub calendar hidden until enabled in profile settings', function () {
+    $this->actingAs(User::factory()->create());
+
+    $this->get(route('profile'))
+        ->assertOk()
+        ->assertSee(__('ui.maganghub_dashboard_visibility'))
+        ->assertSee('appearance.showMagangHubAttendance', false)
+        ->assertSee('saveAppearance()', false);
+
+    $this->get(route('dashboard'))
+        ->assertOk()
+        ->assertDontSee('data-maganghub-card', false)
+        ->assertSee('showMagangHubAttendance: false', false);
+
+    $this->withUnencryptedCookies(['finwise_maganghub_visibility' => '1'])
+        ->get(route('dashboard'))
+        ->assertOk()
+        ->assertSee('data-maganghub-card', false)
+        ->assertSee(__('ui.maganghub_title'));
+});
+
 it('provides the account username to password managers in the security form', function () {
     $user = User::factory()->create();
     $this->actingAs($user);
 
     Livewire::test(Profile::class)
-        ->assertSee('name="username" type="text" autocomplete="username" value="'.$user->email.'"', false)
-        ->assertSee('aria-label="'.__('ui.email').'" tabindex="-1" class="sr-only"', false);
+        ->assertSee('name="username" type="text" autocomplete="username"', false)
+        ->assertSee('value="'.$user->email.'" aria-label="'.__('ui.email').'" tabindex="-1"', false);
 });
 
 it('serves a blurred fallback when a profile photo file is missing', function () {

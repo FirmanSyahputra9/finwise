@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" data-game-launch="{{ request()->query('game_launch') === '1' ? 'true' : 'false' }}" data-pwa-version="{{ config('pwa.manifest.version') }}">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" data-game-launch="{{ request()->query('game_launch') === '1' ? 'true' : 'false' }}" data-maganghub-visible="{{ request()->cookie('finwise_maganghub_visibility') === '1' ? 'true' : 'false' }}" data-pwa-version="{{ config('pwa.manifest.version') }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -9,7 +9,7 @@
     <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('app/icons/finwise-180.png') }}">
     <script>
         (() => {
-            const defaults = { theme: 'light', accent: 'green', textColor: 'default', font: 'poppins', size: '16', pattern: 'none', analysisChart: 'bar', disableZoom: true, gameLoaderAnimated: false, gameLoaderSound: false, gameLoaderStyle: '1' };
+            const defaults = { theme: 'light', accent: 'green', textColor: 'default', font: 'poppins', size: '16', pattern: 'none', analysisChart: 'bar', disableZoom: true, gameLoaderAnimated: false, gameLoaderSound: false, gameLoaderStyle: '1', showMagangHubAttendance: false };
             const allowed = {
                 theme: ['light', 'dark'],
                 accent: ['green', 'blue', 'pink', 'purple', 'orange', 'red'],
@@ -22,10 +22,16 @@
                 gameLoaderAnimated: [true, false],
                 gameLoaderSound: [true, false],
                 gameLoaderStyle: ['1', '2', '3'],
+                showMagangHubAttendance: [true, false],
             };
             const normalize = (value = {}) => Object.fromEntries(
                 Object.keys(defaults).map((key) => [key, allowed[key].includes(value[key]) ? value[key] : defaults[key]])
             );
+            const syncMagangHubCookie = (settings) => {
+                document.cookie = settings.showMagangHubAttendance
+                    ? 'finwise_maganghub_visibility=1; Path=/; SameSite=Lax; Max-Age=31536000'
+                    : 'finwise_maganghub_visibility=; Path=/; SameSite=Lax; Max-Age=0';
+            };
             const root = document.documentElement;
             if (root.dataset.gameLaunch === 'true') {
                 const launchUrl = new URL(window.location.href);
@@ -70,14 +76,27 @@
                 save(value) {
                     const settings = apply(value);
                     try { localStorage.setItem('finwise-appearance', JSON.stringify({ ...settings, gameLoaderStyleVersion: 2 })); } catch (_) {}
+                    syncMagangHubCookie(settings);
                     return settings;
                 },
                 apply,
             };
-            apply(window.finwiseAppearance.read());
+            const initialSettings = window.finwiseAppearance.read();
+            initialSettings.showMagangHubAttendance = root.dataset.maganghubVisible === 'true';
+            apply(initialSettings);
+            syncMagangHubCookie(initialSettings);
+            try { localStorage.setItem('finwise-appearance', JSON.stringify({ ...initialSettings, gameLoaderStyleVersion: 2 })); } catch (_) {}
             window.addEventListener('storage', (event) => {
                 if (event.key === 'finwise-appearance') {
-                    try { apply(JSON.parse(event.newValue || '{}')); } catch (_) { apply(defaults); }
+                    try {
+                        const settings = apply(JSON.parse(event.newValue || '{}'));
+                        syncMagangHubCookie(settings);
+                        if (settings.showMagangHubAttendance !== (root.dataset.maganghubVisible === 'true')) window.location.reload();
+                    } catch (_) {
+                        const settings = apply(defaults);
+                        syncMagangHubCookie(settings);
+                        if (settings.showMagangHubAttendance !== (root.dataset.maganghubVisible === 'true')) window.location.reload();
+                    }
                 }
             });
             const appearanceAttributes = ['data-theme', 'data-accent', 'data-text-color', 'data-font', 'data-font-size', 'data-pattern', 'data-game-loader-style'];

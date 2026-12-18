@@ -50,6 +50,12 @@ class User extends Authenticatable
         return $this->hasOne(BloomFantasySave::class);
     }
 
+    /** @return HasOne<MagangHubConnection, $this> */
+    public function magangHubConnection(): HasOne
+    {
+        return $this->hasOne(MagangHubConnection::class);
+    }
+
     public function profileId(): string
     {
         $createdAt = $this->created_at;
