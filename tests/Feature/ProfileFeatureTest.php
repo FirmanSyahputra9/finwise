@@ -5,7 +5,25 @@ use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Notification;
+use App\Notifications\PendingEmailChangeNotification;
 use Livewire\Livewire;
+
+it('keeps the old profile email until the new email is verified', function () {
+    Notification::fake();
+    $user = User::factory()->create(['email' => 'old@example.com', 'email_verified_at' => now()]);
+
+    Livewire::actingAs($user)
+        ->test(Profile::class)
+        ->set('name', 'Updated Name')
+        ->set('email', 'new@example.com')
+        ->call('updateProfile')
+        ->assertSet('pendingEmailChange', 'new@example.com');
+
+    expect($user->fresh()->email)->toBe('old@example.com')
+        ->and($user->fresh()->name)->toBe('Updated Name');
+    Notification::assertSentOnDemand(PendingEmailChangeNotification::class);
+});
 
 it('builds the profile ID from registration time and same-second sequence', function () {
     $timestamp = Carbon::parse('2026-11-24 14:32:18');

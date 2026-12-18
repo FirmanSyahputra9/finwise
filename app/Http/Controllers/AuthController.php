@@ -6,6 +6,7 @@ use App\Models\User;
 use Database\Seeders\DefaultCategorySeeder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Foundation\Auth\EmailVerificationRequest;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\View\View;
@@ -62,8 +63,67 @@ class AuthController extends Controller
         $categories->seedFor($user);
         Auth::login($user);
         $request->session()->regenerate();
+        try {
+            $user->sendEmailVerificationNotification();
+            $request->session()->put('verification_resend_available_at', now()->addMinute()->timestamp);
+        } catch (\Throwable $exception) {
+            report($exception);
+            \Illuminate\Support\Facades\Log::error('App verification email send failed', [
+                'user_id' => $user->id,
+                'recipient_domain' => substr(strrchr((string) $user->email, '@') ?: '', 1),
+                'exception' => $exception::class,
+            ]);
+            $request->session()->flash('verification_error', __('ui.verify_email_send_failed'));
+        }
+
+        return redirect()->route('verification.notice');
+    }
+
+    public function verificationNotice(Request $request): View|RedirectResponse
+    {
+        if ($request->user()?->hasVerifiedEmail()) {
+            return redirect()->route('dashboard');
+        }
+
+        return view('auth.verify-email', [
+            'resendAvailableAt' => (int) $request->session()->get('verification_resend_available_at', 0),
+        ]);
+    }
+
+    public function verify(EmailVerificationRequest $request): RedirectResponse
+    {
+        $request->fulfill();
 
         return redirect()->route('dashboard');
+    }
+
+    public function resendVerification(Request $request): RedirectResponse
+    {
+        if ($request->user()?->hasVerifiedEmail()) {
+            return redirect()->route('dashboard');
+        }
+
+        $availableAt = (int) $request->session()->get('verification_resend_available_at', 0);
+        if ($availableAt > now()->timestamp) {
+            return back()->with('verification_error', __('ui.verify_email_cooldown'));
+        }
+
+        try {
+            $request->user()?->sendEmailVerificationNotification();
+        } catch (\Throwable $exception) {
+            report($exception);
+            \Illuminate\Support\Facades\Log::error('App verification resend failed', [
+                'user_id' => $request->user()?->id,
+                'recipient_domain' => substr(strrchr((string) $request->user()?->email, '@') ?: '', 1),
+                'exception' => $exception::class,
+            ]);
+
+            return back()->with('verification_error', __('ui.verify_email_send_failed'));
+        }
+
+        $request->session()->put('verification_resend_available_at', now()->addMinute()->timestamp);
+
+        return back()->with('status', 'verification-link-sent');
     }
 
     public function destroy(Request $request): RedirectResponse

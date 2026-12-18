@@ -14,6 +14,9 @@
                 x-on:password-updated.window="security = false">
                 <x-screen :title="__('ui.profile')">
                     <x-slot:top>
+                        @if (session('verification_error'))
+                            <p role="alert" class="mx-5 mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{{ session('verification_error') }}</p>
+                        @endif
                         <div class="mt-6 flex justify-center" data-profile-photo-area>
                             <div data-profile-avatar
                                 class="size-[117px] overflow-hidden rounded-full bg-sky text-on-sky ring-4 ring-light">
@@ -522,6 +525,13 @@
                         @error('email')
                             <p class="text-xs text-red-500">{{ $message }}</p>
                         @enderror
+                        @if ($pendingEmailChange)
+                           <p class="mt-2 rounded-xl bg-light px-3 py-2 text-xs text-dark/70">{{ __('ui.profile_email_pending', ['email' => $pendingEmailChange]) }}</p>
+                           <div class="mt-2 flex gap-2">
+                               <button type="button" wire:click="resendPendingEmailChange" wire:loading.attr="disabled" class="btn-soft flex-1 px-3 py-2 text-xs disabled:opacity-50">{{ __('ui.profile_email_resend') }}</button>
+                               <button type="button" wire:click="cancelPendingEmailChange" class="btn-soft flex-1 px-3 py-2 text-xs">{{ __('ui.profile_email_cancel') }}</button>
+                           </div>
+                        @endif
                         <div class="mt-6 flex flex-col items-center gap-3"><button
                                 class="btn inline-flex items-center justify-center gap-2 w-full max-w-[218px]"><span
                                     wire:loading wire:target="updateProfile"

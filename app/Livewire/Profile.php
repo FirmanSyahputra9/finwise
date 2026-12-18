@@ -5,10 +5,15 @@ namespace App\Livewire;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
+use App\Notifications\PendingEmailChangeNotification;
 
 #[Layout('layouts.app')]
 class Profile extends Component
@@ -25,11 +30,14 @@ class Profile extends Component
 
     public string $newPassword_confirmation = '';
 
+    public ?string $pendingEmailChange = null;
+
     public function mount(): void
     {
         $this->name = $this->authenticatedUser()->name;
         $this->email = $this->authenticatedUser()->email;
         $this->language = session('locale', 'id');
+        $this->pendingEmailChange = session('pending_email_change');
     }
 
     public function updatedLanguage(string $language): void
@@ -53,9 +61,95 @@ class Profile extends Component
             'email' => ['required', 'email', 'max:255', Rule::unique('users')->ignore(Auth::id())],
         ]);
 
-        $this->authenticatedUser()->update(['name' => $this->name, 'email' => $this->email]);
+        $user = $this->authenticatedUser();
+        $currentEmail = (string) $user->email;
+        $requestedEmail = mb_strtolower(trim($this->email));
+
+        $user->update(['name' => $this->name]);
+
+        if (! hash_equals(mb_strtolower($currentEmail), $requestedEmail)) {
+            $previousToken = session('profile_email_change_token');
+            if (is_string($previousToken) && $previousToken !== '') {
+                Cache::forget('profile-email-change:'.$previousToken);
+            }
+            $token = Str::random(64);
+            Cache::put('profile-email-change:'.$token, [
+                'user_id' => $user->id,
+                'email' => $requestedEmail,
+            ], now()->addHour());
+            session(['pending_email_change' => $requestedEmail]);
+            session(['profile_email_change_token' => $token]);
+            $this->pendingEmailChange = $requestedEmail;
+            $url = URL::temporarySignedRoute('profile.email-change.confirm', now()->addHour(), ['token' => $token]);
+
+            try {
+                Notification::route('mail', $requestedEmail)
+                    ->notify(new PendingEmailChangeNotification($url));
+            } catch (\Throwable $exception) {
+                report($exception);
+                \Illuminate\Support\Facades\Log::error('App profile email-change notification failed', [
+                    'user_id' => $user->id,
+                    'recipient_domain' => substr(strrchr($requestedEmail, '@') ?: '', 1),
+                    'exception' => $exception::class,
+                ]);
+                session()->flash('verification_error', __('ui.profile_email_verification_send_failed'));
+
+                return;
+            }
+
+            $this->dispatch('app-toast', message: __('ui.profile_email_verification_sent'));
+
+            return;
+        }
+
         $this->dispatch('profile-updated');
         $this->dispatch('app-toast', message: __('ui.profile_updated'));
+    }
+
+    public function resendPendingEmailChange(): void
+    {
+        $email = $this->pendingEmailChange;
+        $user = $this->authenticatedUser();
+        abort_unless(is_string($email) && $email !== '', 404);
+
+        $previousToken = session('profile_email_change_token');
+        if (is_string($previousToken) && $previousToken !== '') {
+            Cache::forget('profile-email-change:'.$previousToken);
+        }
+
+        $token = Str::random(64);
+        Cache::put('profile-email-change:'.$token, [
+            'user_id' => $user->id,
+            'email' => mb_strtolower($email),
+        ], now()->addHour());
+        session(['profile_email_change_token' => $token]);
+
+        $url = URL::temporarySignedRoute('profile.email-change.confirm', now()->addHour(), ['token' => $token]);
+
+        try {
+            Notification::route('mail', $email)
+                ->notify(new PendingEmailChangeNotification($url));
+        } catch (\Throwable $exception) {
+            report($exception);
+            session()->flash('verification_error', __('ui.profile_email_verification_send_failed'));
+
+            return;
+        }
+
+        $this->dispatch('app-toast', message: __('ui.profile_email_verification_sent'));
+    }
+
+    public function cancelPendingEmailChange(): void
+    {
+        $token = session('profile_email_change_token');
+        if (is_string($token) && $token !== '') {
+            Cache::forget('profile-email-change:'.$token);
+        }
+
+        session()->forget(['pending_email_change', 'profile_email_change_token']);
+        $this->pendingEmailChange = null;
+        $this->email = $this->authenticatedUser()->email;
+        $this->dispatch('app-toast', message: __('ui.profile_email_change_cancelled'));
     }
 
     public function updatePassword(): void

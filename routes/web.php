@@ -5,6 +5,7 @@ use App\Http\Controllers\ChatAttachmentController;
 use App\Http\Controllers\ChatCallController;
 use App\Http\Controllers\OfflineTransactionSyncController;
 use App\Http\Controllers\ProfilePhotoController;
+use App\Http\Controllers\ProfileEmailChangeController;
 use App\Http\Controllers\PushSubscriptionController;
 use App\Http\Controllers\QuizImageController;
 use App\Livewire\Admin\BloomGarden as AdminBloomGarden;
@@ -46,6 +47,19 @@ Route::middleware('guest')->group(function () {
 });
 
 Route::middleware('auth')->group(function () {
+    Route::get('/profile/email-change/{token}', [ProfileEmailChangeController::class, 'confirm'])
+        ->middleware('signed')
+        ->name('profile.email-change.confirm');
+    Route::get('/email/verify', [AuthController::class, 'verificationNotice'])->name('verification.notice');
+    Route::get('/email/verify/{id}/{hash}', [AuthController::class, 'verify'])
+        ->middleware(['signed', 'throttle:6,1'])
+        ->name('verification.verify');
+    Route::post('/email/verification-notification', [AuthController::class, 'resendVerification'])
+        ->name('verification.send');
+    Route::post('/logout', [AuthController::class, 'destroy'])->name('logout');
+});
+
+Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/notifications/push-subscription', [PushSubscriptionController::class, 'store'])->middleware('throttle:10,1')->name('notifications.push-subscription.store');
     Route::delete('/notifications/push-subscription', [PushSubscriptionController::class, 'destroy'])->middleware('throttle:10,1')->name('notifications.push-subscription.destroy');
     Route::get('/dashboard', Dashboard::class)->name('dashboard');
@@ -82,6 +96,5 @@ Route::middleware('auth')->group(function () {
     Route::get('/chat/calls/{uuid}/signals', [ChatCallController::class, 'signals'])->whereUuid('uuid')->middleware('throttle:90,1')->name('chat.calls.signals');
     Route::post('/chat/calls/{uuid}/signals', [ChatCallController::class, 'sendSignal'])->whereUuid('uuid')->middleware('throttle:180,1')->name('chat.calls.signal');
     Route::post('/profile/photo', ProfilePhotoController::class)->middleware('throttle:10,1')->name('profile.photo');
-    Route::post('/logout', [AuthController::class, 'destroy'])->name('logout');
     Route::post('/transactions/sync', OfflineTransactionSyncController::class)->middleware('throttle:30,1')->name('transactions.sync');
 });
