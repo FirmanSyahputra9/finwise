@@ -1368,6 +1368,7 @@ return [
     'maganghub_error_token' => 'Monev did not return an access token.',
     'maganghub_period_number' => 'Period :number',
     'maganghub_today_summary' => 'Today',
+    'maganghub_calendar_dropdown' => 'Attendance calendar',
     'maganghub_connected_account' => 'Connected account',
     'maganghub_connection_options' => 'MagangHub connection options',
     'maganghub_summary_loading' => 'Loading status…',

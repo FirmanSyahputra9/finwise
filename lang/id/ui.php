@@ -1592,6 +1592,7 @@ return [
     'maganghub_error_token' => 'Monev tidak mengembalikan token akses.',
     'maganghub_period_number' => 'Periode :number',
     'maganghub_today_summary' => 'Ringkasan hari ini',
+    'maganghub_calendar_dropdown' => 'Kalender absensi',
     'maganghub_connected_account' => 'Akun terhubung',
     'maganghub_connection_options' => 'Opsi koneksi MagangHub',
     'maganghub_summary_loading' => 'Memuat status…',

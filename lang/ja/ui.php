@@ -1592,6 +1592,7 @@ return [
     'maganghub_error_token' => 'Monev からアクセストークンを取得できませんでした。',
     'maganghub_period_number' => '第:number期',
     'maganghub_today_summary' => '今日の概要',
+    'maganghub_calendar_dropdown' => '出席カレンダー',
     'maganghub_connected_account' => '接続中のアカウント',
     'maganghub_connection_options' => 'MagangHub接続オプション',
     'maganghub_summary_loading' => '状態を読み込み中…',

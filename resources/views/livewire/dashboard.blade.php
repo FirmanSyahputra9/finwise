@@ -133,46 +133,12 @@
             </div>
         </section>
 
-        <livewire:account-manager />
-
-        <section>
-            <h2 class="mb-2 font-semibold">{{ __('ui.monthly_budget') }}</h2>
-            @if ($monthlyBudget)
-                <div class="card-3d dashboard-budget-card mb-4 rounded-2xl p-4">
-                    <div class="flex justify-between gap-2 text-sm"><span>{{ __('ui.budget_total') }}</span><strong
-                            data-balance-value data-fit-amount
-                            class="max-w-[60%] text-right">{{ $rp($monthlyBudget) }}</strong></div>
-                    <p data-fit-amount class="mt-1 text-xs">{{ __('ui.spent') }} <span data-balance-value>{{ $rp($expense) }}</span></p>
-                    <p data-fit-amount class="mt-1 text-xs">{{ __('ui.remaining_budget') }}
-                        <span data-balance-value>{{ $rp($monthlyBudget - $expense) }}</span>
-                    </p>
-                </div>
-            @endif
-            @forelse ($budgets as $budget)
-                @php($spent = $budget->spent())
-                @php($pct = $budget->amount > 0 ? min(100, round(($spent / $budget->amount) * 100)) : 0)
-                <div class="mb-3">
-                    <div class="flex justify-between text-sm">
-                        <span>{{ $budget->category->name }}</span>
-                        <span data-fit-amount class="max-w-[58%] text-right"><span
-                                data-balance-value>{{ $rp($spent) }}</span> /
-                            <span data-balance-value>{{ $rp($budget->amount) }}</span></span>
-                    </div>
-                    <div class="h-2 rounded bg-gray-200">
-                        <div class="h-2 rounded {{ $pct >= 100 ? 'bg-red-500' : 'bg-emerald-500' }}"
-                            style="width: {{ $pct }}%"></div>
-                    </div>
-                </div>
-            @empty
-                <p class="text-sm text-nav/60">{{ __('ui.no_budget') }}</p>
-            @endforelse
-        </section>
-
         @if (request()->cookie('finwise_maganghub_visibility') === '1')
-        <section wire:key="maganghub-card-{{ $magangHubConnection?->id ?? 'unconnected' }}" wire:init="initializeMagangHubCalendar" class="card-3d rounded-2xl p-4" data-maganghub-card>
+        <section wire:key="maganghub-card-{{ $magangHubConnection?->id ?? 'unconnected' }}" wire:init="initializeMagangHubCalendar" data-maganghub-card>
             <div class="mb-3 flex items-center justify-between gap-3">
                 <h2 class="font-semibold">{{ __('ui.maganghub_title') }}</h2>
             </div>
+            <div class="card-3d rounded-2xl p-4">
             @if ($magangHubConnection)
                 @php($magangHubToday = today()->toDateString())
                 @php($magangHubTodayState = $magangHubDailyLogStates[$magangHubToday] ?? null)
@@ -188,7 +154,7 @@
                     'EMPTY' => __('ui.maganghub_state_empty'),
                     default => __('ui.maganghub_summary_loading'),
                 }))
-                <div class="mb-3 flex items-center justify-between gap-3 rounded-xl border border-nav/10 bg-light p-3">
+                <div class="mb-3 flex items-center justify-between gap-3 py-1">
                     <div class="min-w-0">
                         <p class="text-xs font-medium text-nav/65">{{ __('ui.maganghub_today_summary') }}</p>
                         <p class="mt-0.5 truncate text-sm font-semibold text-nav">{{ $magangHubTodayStatus }}</p>
@@ -203,8 +169,14 @@
                         </div>
                     </div>
                 </div>
+                <details x-data="{ calendarOpen: false }" x-on:toggle="calendarOpen = $el.open" x-bind:open="calendarOpen" class="group">
+                    <summary class="flex cursor-pointer list-none items-center justify-between rounded-xl border border-nav/10 bg-light px-3 py-2.5 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-nav">
+                        {{ __('ui.maganghub_calendar_dropdown') }}
+                        <x-icon name="chevron-down" class="size-4 transition group-open:rotate-180" />
+                    </summary>
+                    <div class="pt-3">
                 <div wire:key="maganghub-calendar-period-{{ $magangHubPeriodOffset }}"
-                    class="mt-4 overflow-hidden rounded-2xl border border-nav/10 bg-light">
+                    class="overflow-hidden rounded-2xl border border-nav/10 bg-light">
                     <div wire:key="maganghub-period-navigation-{{ $magangHubPeriodOffset }}"
                         class="flex items-center justify-between gap-2 border-b border-nav/10 px-2 py-2">
                         @if ($hasPreviousMagangHubPeriod)
@@ -334,6 +306,8 @@
                         @endif
                     </section>
                 @endif
+                    </div>
+                </details>
             @else
                 <form wire:submit="connectMagangHub" class="space-y-3">
                     <input type="text" id="maganghub-username" name="magangHubUsername" wire:model="magangHubUsername" autocomplete="username" required placeholder="{{ __('ui.maganghub_username') }}" class="w-full rounded-xl border border-nav/20 bg-light px-3 py-2 text-sm text-nav">
@@ -342,8 +316,44 @@
                     <button type="submit" wire:loading.attr="disabled" class="button-primary w-full">{{ __('ui.maganghub_connect') }}</button>
                 </form>
             @endif
+            </div>
         </section>
         @endif
+        <livewire:account-manager />
+
+        <section>
+            <h2 class="mb-2 font-semibold">{{ __('ui.monthly_budget') }}</h2>
+            @if ($monthlyBudget)
+                <div class="card-3d dashboard-budget-card mb-4 rounded-2xl p-4">
+                    <div class="flex justify-between gap-2 text-sm"><span>{{ __('ui.budget_total') }}</span><strong
+                            data-balance-value data-fit-amount
+                            class="max-w-[60%] text-right">{{ $rp($monthlyBudget) }}</strong></div>
+                    <p data-fit-amount class="mt-1 text-xs">{{ __('ui.spent') }} <span data-balance-value>{{ $rp($expense) }}</span></p>
+                    <p data-fit-amount class="mt-1 text-xs">{{ __('ui.remaining_budget') }}
+                        <span data-balance-value>{{ $rp($monthlyBudget - $expense) }}</span>
+                    </p>
+                </div>
+            @endif
+            @forelse ($budgets as $budget)
+                @php($spent = $budget->spent())
+                @php($pct = $budget->amount > 0 ? min(100, round(($spent / $budget->amount) * 100)) : 0)
+                <div class="mb-3">
+                    <div class="flex justify-between text-sm">
+                        <span>{{ $budget->category->name }}</span>
+                        <span data-fit-amount class="max-w-[58%] text-right"><span
+                                data-balance-value>{{ $rp($spent) }}</span> /
+                            <span data-balance-value>{{ $rp($budget->amount) }}</span></span>
+                    </div>
+                    <div class="h-2 rounded bg-gray-200">
+                        <div class="h-2 rounded {{ $pct >= 100 ? 'bg-red-500' : 'bg-emerald-500' }}"
+                            style="width: {{ $pct }}%"></div>
+                    </div>
+                </div>
+            @empty
+                <p class="text-sm text-nav/60">{{ __('ui.no_budget') }}</p>
+            @endforelse
+        </section>
+
         <section>
             <div class="mb-2 flex justify-between">
                 <h2 class="font-semibold">{{ __('ui.latest_transactions') }}</h2>
