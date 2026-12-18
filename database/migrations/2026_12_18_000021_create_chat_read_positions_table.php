@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
@@ -9,6 +10,10 @@ return new class extends Migration
     {
         if (DB::getDriverName() !== 'sqlite') {
             throw new RuntimeException('Consolidated migrations currently target SQLite.');
+        }
+
+        if (Schema::hasTable('chat_read_positions')) {
+            return;
         }
 
         DB::statement(<<<'SQL'
