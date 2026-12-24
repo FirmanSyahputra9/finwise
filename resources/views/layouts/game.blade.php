@@ -5,6 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="theme-color" content="#071c22">
+    <style>
+        html[data-balance-hidden="true"] [data-balance-value]:not([data-game-title]) { position: relative !important; color: transparent !important; -webkit-text-fill-color: transparent !important; }
+        html[data-balance-hidden="true"] [data-balance-value]:not([data-game-title])::after { content: "••••••"; position: absolute; inset: 0; overflow: hidden; color: var(--color-nav, #052224) !important; -webkit-text-fill-color: currentColor !important; white-space: nowrap; pointer-events: none; }
+    </style>
+    <script>
+        try { document.documentElement.dataset.balanceHidden = String(localStorage.getItem('finwise-balance-hidden') === 'true'); }
+        catch (_) { document.documentElement.dataset.balanceHidden = 'false'; }
+    </script>
     <link rel="icon" href="{{ asset('icons/finwise.svg') }}" type="image/svg+xml">
     <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('app/icons/finwise-180.png') }}">
     <script>

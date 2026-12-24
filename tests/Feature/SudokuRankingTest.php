@@ -1,11 +1,15 @@
 <?php
 
-use App\Livewire\Sudoku;
+use App\Livewire\Games\Sudoku;
 use App\Models\User;
 use App\Services\SudokuPuzzleGenerator;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
+
+it('registers Sudoku under its established Livewire name', function () {
+    expect(app('livewire.finder')->normalizeName(Sudoku::class))->toBe('sudoku');
+});
 
 it('switches between the best single game and cumulative Sudoku rankings', function () {
     $player = User::factory()->create(['name' => 'Pemain Sudoku']);
@@ -145,13 +149,14 @@ it('keeps completed scores but replaces a user’s old unfinished games when sta
         ->and(DB::table('sudoku_games')->where('id', $otherAbandonedId)->exists())->toBeTrue();
 });
 
-it('prunes legacy abandoned Sudoku rows while preserving active and completed games', function () {
+it('does not resume abandoned Sudoku rows and keeps them scoped until the owner starts a new game', function () {
     $user = User::factory()->create();
+    $otherUser = User::factory()->create();
     $puzzle = array_fill(0, 81, 0);
     $solution = array_fill(0, 81, 1);
-    foreach (['abandoned', 'playing', 'completed'] as $status) {
-        DB::table('sudoku_games')->insert([
-            'user_id' => $user->id,
+    $insertGame = function (int $userId, string $status) use ($puzzle, $solution): int {
+        return DB::table('sudoku_games')->insertGetId([
+            'user_id' => $userId,
             'difficulty' => 'easy',
             'puzzle' => json_encode($puzzle),
             'solution' => json_encode($solution),
@@ -163,11 +168,16 @@ it('prunes legacy abandoned Sudoku rows while preserving active and completed ga
             'created_at' => now(),
             'updated_at' => now(),
         ]);
-    }
+    };
+    $abandonedId = $insertGame($user->id, 'abandoned');
+    $completedId = $insertGame($user->id, 'completed');
+    $otherAbandonedId = $insertGame($otherUser->id, 'abandoned');
 
-    $migration = require database_path('migrations/2026_12_04_000001_prune_abandoned_sudoku_games.php');
-    $migration->up();
+    Livewire::actingAs($user)->test(Sudoku::class)
+        ->assertSet('gameId', $completedId)
+        ->assertSet('screen', 'home');
 
-    expect(DB::table('sudoku_games')->where('status', 'abandoned')->exists())->toBeFalse()
-        ->and(DB::table('sudoku_games')->whereIn('status', ['playing', 'completed'])->count())->toBe(2);
+    expect(DB::table('sudoku_games')->where('id', $abandonedId)->exists())->toBeTrue()
+        ->and(DB::table('sudoku_games')->where('id', $otherAbandonedId)->exists())->toBeTrue()
+        ->and(DB::table('sudoku_games')->where('id', $completedId)->exists())->toBeTrue();
 });

@@ -153,6 +153,7 @@ class MagangHubClient
     public function participantProfile(string $token): array
     {
         $response = Http::withToken($token)->timeout(8)->get(self::API.'/users/me');
+        $this->throwIfUnauthorized($response);
         if (! $response->successful()) {
             return ['participant_id' => null, 'name' => null, 'internship_start_date' => null, 'internship_end_date' => null, 'province_code' => null, 'regency_code' => null, 'off_days' => ['SATURDAY', 'SUNDAY']];
         }
@@ -206,6 +207,7 @@ class MagangHubClient
         }
 
         $response = Http::withToken($token)->get(self::API.'/daily-logs', $params);
+        $this->throwIfUnauthorized($response);
         if (! $response->successful()) {
             throw new RuntimeException(__('ui.maganghub_daily_log_error'));
         }
@@ -240,6 +242,9 @@ class MagangHubClient
 
             foreach ($dateChunk as $date) {
                 $response = $responses[$date] ?? null;
+                if ($response instanceof Response) {
+                    $this->throwIfUnauthorized($response);
+                }
                 if (! $response instanceof Response || ! $response->successful()) {
                     throw new RuntimeException(__('ui.maganghub_daily_log_error'));
                 }
@@ -289,6 +294,7 @@ class MagangHubClient
     public function holidays(string $token, ?string $provinceCode, ?string $regencyCode): array
     {
         $response = Http::withToken($token)->timeout(8)->get(self::API.'/holidays', ['page' => 1, 'limit' => 100]);
+        $this->throwIfUnauthorized($response);
         if (! $response->successful()) {
             throw new RuntimeException(__('ui.maganghub_daily_log_error'));
         }
@@ -329,5 +335,16 @@ class MagangHubClient
         }
 
         return $holidays;
+    }
+
+    private function throwIfUnauthorized(Response $response): void
+    {
+        $message = $response->json('message');
+        $messageExplicitlyRejectsAuthorization = is_string($message)
+            && preg_match('/unauthori[sz]ed|not authorized|no authority/i', $message) === 1;
+
+        if ($response->status() === 401 || $messageExplicitlyRejectsAuthorization) {
+            throw new MagangHubUnauthorizedException('MagangHub rejected the access token.');
+        }
     }
 }

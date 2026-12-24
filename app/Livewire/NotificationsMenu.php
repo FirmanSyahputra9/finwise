@@ -246,7 +246,7 @@ class NotificationsMenu extends Component
         $connection = DB::transaction(function () use ($connectionId, $userId, $accept, $notificationSenderId): ChatConnection {
             $connection = ChatConnection::query()->whereKey($connectionId)->lockForUpdate()->firstOrFail();
             abort_unless($connection->status === 'pending', 404);
-            abort_unless(in_array($userId, [(int) $connection->user_one_id, (int) $connection->user_two_id], true), 404);
+            abort_if((int) $connection->user_one_id !== $userId && (int) $connection->user_two_id !== $userId, 404);
             abort_unless((int) $connection->requested_by !== $userId, 403);
             abort_unless(! isset($notificationSenderId) || (int) $connection->requested_by === (int) $notificationSenderId, 404);
 
@@ -329,7 +329,7 @@ class NotificationsMenu extends Component
             $notification->data = $data;
         }
 
-        return view('livewire.notifications-menu', [
+        return view('livewire.shared.notifications-menu', [
             'unreadCount' => $this->nonReleaseNotificationsQuery()->whereNull('read_at')->count()
                 + (int) ($releaseNotification !== null && $releaseNotification->read_at === null),
             'notifications' => $notifications,

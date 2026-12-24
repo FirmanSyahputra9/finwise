@@ -19,7 +19,7 @@ return new class extends Migration
         DB::statement(<<<'SQL'
             CREATE TABLE "users" ("id" integer primary key autoincrement not null, "name" varchar not null, "email" varchar not null, "email_verified_at" datetime, "password" varchar not null, "remember_token" varchar, "created_at" datetime, "updated_at" datetime, "profile_photo_path" varchar);
             SQL);
-                    DB::statement(<<<'SQL'
+        DB::statement(<<<'SQL'
             CREATE UNIQUE INDEX "users_email_unique" on "users" ("email");
             SQL);
     }

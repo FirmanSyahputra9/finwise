@@ -3,7 +3,7 @@
 namespace App\Notifications\Channels;
 
 use App\Models\User;
-use App\Support\WebPushSender;
+use App\Support\WebPush\WebPushSender;
 use Illuminate\Notifications\Notification;
 use Throwable;
 

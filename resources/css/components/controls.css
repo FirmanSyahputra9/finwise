@@ -1,0 +1,52 @@
+/* Shared interaction and elevation styles for buttons and segmented controls. */
+button,
+a[wire\:navigate] {
+    transition: transform var(--duration-control-press) ease, filter var(--duration-control-press) ease, background-color var(--duration-control-state) ease, color var(--duration-control-state) ease;
+}
+button:active:not(:disabled) {
+    transform: scale(.97);
+}
+button:not(:disabled):hover {
+    filter: brightness(1.04);
+}
+.btn:not(:disabled):hover,
+.btn-soft:not(:disabled):hover {
+    box-shadow: var(--shadow-control-soft-hover);
+}
+button[class*="bg-"]:not([class~="bg-transparent"]):not(:disabled),
+button.btn:not(:disabled),
+button.btn-soft:not(:disabled),
+button.appearance-choice:not(:disabled) {
+    box-shadow: var(--shadow-control-raised);
+}
+button[class*="bg-"]:not([class~="bg-transparent"]):not(:disabled):hover,
+button.btn:not(:disabled):hover,
+button.btn-soft:not(:disabled):hover,
+button.appearance-choice:not(:disabled):hover {
+    box-shadow: var(--shadow-control-raised-hover);
+}
+button[class*="bg-"]:not([class~="bg-transparent"]):not(:disabled):active,
+.btn:not(:disabled):active,
+.btn-soft:not(:disabled):active,
+button.btn:not(:disabled):active,
+button.btn-soft:not(:disabled):active,
+button.appearance-choice:not(:disabled):active {
+    box-shadow: var(--shadow-control-raised-active);
+    transform: translateY(2px) scale(.98);
+}
+.segmented-control > button {
+    transition: transform var(--duration-control-segmented) ease, background-color var(--duration-control-state) ease, color var(--duration-control-state) ease, box-shadow var(--duration-control-state) ease;
+}
+.segmented-control > button[aria-pressed="true"] {
+    box-shadow: var(--shadow-control-segmented-active);
+}
+.btn:not(:disabled):hover,
+.btn-soft:not(:disabled):hover,
+button[class*="bg-"]:not([class~="bg-transparent"]):not(:disabled):hover,
+button.btn:not(:disabled):hover,
+button.btn-soft:not(:disabled):hover,
+button.appearance-choice:not(:disabled):hover,
+.segmented-control > button[aria-pressed="true"] { transform: translateY(-1px); }
+html[data-theme="dark"] .segmented-control > button[aria-pressed="true"] {
+    color: var(--color-on-control-selected);
+}

@@ -7,9 +7,20 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
+/**
+ * @phpstan-type GlobalLeaderboardEntry (object{
+ *     user_id: int,
+ *     name: mixed,
+ *     average_percentile: float,
+ *     average_rank: int|float,
+ *     quiz_count: int<3, max>,
+ *     display_name: string
+ * }&\stdClass)
+ * @phpstan-type QuizLeaderboardEntry (object{user_id: int, name: string, display_name: string, best_score: int, total_questions: int, attempts: int}&\stdClass)
+ */
 class QuizRankingQuery
 {
-    /** @return Collection<int, object> */
+    /** @return Collection<int, QuizLeaderboardEntry> */
     public static function forQuiz(int $quizId): Collection
     {
         return DB::table('quiz_attempts')
@@ -24,10 +35,18 @@ class QuizRankingQuery
             ->groupBy('users.id', 'users.name')
             ->orderByDesc('best_score')
             ->orderBy('users.name')
-            ->get();
+            ->get()
+            ->map(static fn (object $player): object => (object) [
+                'user_id' => (int) $player->user_id,
+                'name' => (string) $player->name,
+                'display_name' => (string) $player->name,
+                'best_score' => (int) $player->best_score,
+                'total_questions' => (int) $player->total_questions,
+                'attempts' => (int) $player->attempts,
+            ]);
     }
 
-    /** @return Collection<int, object> */
+    /** @return Collection<int, GlobalLeaderboardEntry> */
     public static function globalLeaderboard(): Collection
     {
         $attempts = DB::table('quiz_attempts')
@@ -89,6 +108,7 @@ class QuizRankingQuery
             ->map(fn (array $player): object => (object) [
                 'user_id' => $player['user_id'],
                 'name' => $player['name'],
+                'display_name' => (string) $player['name'],
                 'average_percentile' => $player['percentile_total'] / $player['quiz_count'],
                 'average_rank' => $player['rank_total'] / $player['quiz_count'],
                 'quiz_count' => $player['quiz_count'],

@@ -1,8 +1,11 @@
 <?php
 
-use App\Support\WebPushSettings;
+use App\Support\WebPush\WebPushSettings;
 use Illuminate\Support\Facades\Artisan;
 use Minishlink\WebPush\VAPID;
+use Tests\TestCase;
+
+uses(TestCase::class);
 
 it('parses VAPID keys and subject from environment file contents', function () {
     $settings = WebPushSettings::parse(<<<'ENV'

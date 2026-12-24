@@ -74,6 +74,6 @@ class AccountManager extends Component
 
     public function render(): View
     {
-        return view('livewire.account-manager', ['accounts' => Account::orderBy('name')->get()]);
+        return view('livewire.finance.account-manager', ['accounts' => Account::orderBy('name')->get()]);
     }
 }

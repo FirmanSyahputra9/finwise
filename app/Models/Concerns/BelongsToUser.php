@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Auth;
 /**
  * Otomatis isi user_id saat create dan batasi query ke data milik user login.
  *
- * @mixin \Illuminate\Database\Eloquent\Model
+ * @mixin Model
  */
 trait BelongsToUser
 {
@@ -30,6 +30,7 @@ trait BelongsToUser
         });
     }
 
+    /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

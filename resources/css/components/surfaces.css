@@ -1,0 +1,14 @@
+/* Shared card surfaces and their elevation states. */
+.card-3d {
+    border: 1px solid var(--color-card-border);
+    box-shadow: var(--shadow-card);
+}
+.card-3d-hover { transition: transform var(--duration-control-state) ease, box-shadow var(--duration-control-state) ease; }
+.card-3d-hover:hover { transform: translateY(-2px); box-shadow: var(--shadow-card-hover); }
+html[data-theme="dark"] .card-3d { border-color: var(--color-card-border-dark); box-shadow: var(--shadow-card-dark); }
+html[data-pattern] .app-shell .card-3d { background-color: var(--color-neutral-light-glass); }
+html[data-theme="dark"][data-pattern] .app-shell .card-3d { background-color: var(--color-neutral-dark-surface); }
+@media (prefers-reduced-motion: reduce) {
+    .card-3d-hover { transition: none; }
+    .card-3d-hover:hover { transform: none; }
+}

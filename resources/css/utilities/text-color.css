@@ -1,0 +1,48 @@
+/* Preferensi warna teks pengguna dan kontras aksi terpilih. */
+html[data-text-color="black"] { --user-text-color: var(--color-user-text-black); }
+html[data-text-color="white"] { --user-text-color: var(--color-user-text-white); }
+html[data-text-color="blue"] { --user-text-color: var(--color-user-text-blue); }
+html[data-text-color="pink"] { --user-text-color: var(--color-user-text-pink); }
+html[data-text-color="green"] { --user-text-color: var(--color-user-text-green); }
+html[data-theme="dark"][data-text-color="black"] { --user-text-color: var(--color-user-text-black-dark); }
+html[data-theme="dark"][data-text-color="white"] { --user-text-color: var(--color-user-text-white-dark); }
+html[data-theme="dark"][data-text-color="blue"] { --user-text-color: var(--color-user-text-blue-dark); }
+html[data-theme="dark"][data-text-color="pink"] { --user-text-color: var(--color-user-text-pink-dark); }
+html[data-theme="dark"][data-text-color="green"] { --user-text-color: var(--color-user-text-green-dark); }
+
+
+html[data-text-color] .user-text-color-control {
+    caret-color: var(--user-text-color) !important;
+}
+html[data-text-color] .user-text-color-control::placeholder {
+    color: color-mix(in srgb, var(--user-text-color) 55%, transparent) !important;
+    opacity: 1;
+}
+html[data-text-color] .user-text-color-control,
+html[data-text-color] input[type="date"].user-text-color-control::-webkit-datetime-edit,
+html[data-text-color] select.user-text-color-control option { color: var(--user-text-color) !important; }
+
+html[data-text-color]:not([data-text-color="default"]) .text-dark,
+html[data-text-color]:not([data-text-color="default"]) .text-ink,
+html[data-text-color]:not([data-text-color="default"]) .text-nav {
+    color: var(--user-text-color);
+}
+html[data-text-color]:not([data-text-color="default"]) [class~="text-dark/75"],
+html[data-text-color]:not([data-text-color="default"]) [class~="text-dark/70"],
+html[data-text-color]:not([data-text-color="default"]) [class~="text-nav/70"] {
+    color: color-mix(in srgb, var(--user-text-color) 78%, transparent);
+}
+html[data-text-color]:not([data-text-color="default"]) [class~="text-dark/60"],
+html[data-text-color]:not([data-text-color="default"]) [class~="text-dark/50"],
+html[data-text-color]:not([data-text-color="default"]) [class~="text-nav/60"] {
+    color: color-mix(in srgb, var(--user-text-color) 68%, transparent);
+}
+html[data-text-color]:not([data-text-color="default"]) [class~="placeholder:text-dark/50"]::placeholder {
+    color: color-mix(in srgb, var(--user-text-color) 55%, transparent);
+}
+
+
+html[data-theme="dark"][data-text-color] button.dark-contrast-action,
+html[data-theme="dark"][data-text-color] #bottom-navigation a[aria-current="page"] {
+    color: var(--color-user-text-on-action);
+}

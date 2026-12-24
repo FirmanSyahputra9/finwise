@@ -1,9 +1,13 @@
 <?php
 
-use App\Livewire\Mario;
+use App\Livewire\Games\Mario;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
+
+it('registers Mario under its established Livewire name', function () {
+    expect(app('livewire.finder')->normalizeName(Mario::class))->toBe('mario');
+});
 
 it('lists the Mario game in More and opens it inside the game layout', function () {
     $this->actingAs(User::factory()->create());
@@ -69,9 +73,9 @@ it('lists the Mario game in More and opens it inside the game layout', function 
         ->assertSee("searchParams.set('game_loader_style', loaderStyle)", false)
         ->assertSee(__('ui.mario_game'));
 
-    expect(file_get_contents(resource_path('css/app.css')))
+    expect(file_get_contents(resource_path('css/games/shell.css')))
         ->toContain('width: 96px; height: 96px')
-        ->toContain('launch-game-icon-exit 220ms')
+        ->toContain('.launch-game-icon-exit { animation: launch-game-icon-exit .22s ease-in forwards; }')
         ->toContain('.game-loading-screen:not([data-loader-synced="true"]) .game-loader-variant')
         ->toContain('html[data-game-loader-animated="false"] .game-loading-launch-icon { animation: none; }')
         ->toContain('display: none !important')
@@ -80,9 +84,12 @@ it('lists the Mario game in More and opens it inside the game layout', function 
         ->toContain('.game-loader-progress-complete .game-loader-1-bar')
         ->toContain('game-loading-progress-icon-arrive 650ms')
         ->toContain('--game-loading-icon-target-top: calc(50% - 68px)')
-        ->toContain('z-index: 10; width: 48px; height: 48px; visibility: visible; opacity: 1;')
-        ->toContain('.launch-game-overlay { background: var(--app-shell-background); color: var(--color-ink); }')
-        ->toContain('.game-launch-icon-tile { width: 100%; height: 100%; overflow: hidden; border-radius: 14px; background: var(--color-mint); color: var(--color-ink); }')
+        ->toContain('z-index: var(--z-index-game-loading-icon); visibility: visible; opacity: 1; width: 48px; height: 48px;')
+        ->toContain('.launch-game-overlay { background: var(--app-shell-background); }')
+        ->toContain('.game-launch-icon-tile { border-radius: 14px; background: var(--color-mint); }')
+        ->toContain('.game-launch-icon-tile, .game-loading-launch-icon img { width: 100%; height: 100%; }')
+        ->toContain('.game-launch-icon-tile, .game-loading-screen { overflow: hidden; }')
+        ->toContain('.game-panel, .game-launch-icon-tile, .launch-game-overlay,')
         ->toContain('game-loading-launch-icon-arrive')
         ->toContain('html[data-game-loader-style="2"] .game-loading-launch-icon { animation: game-loading-orbit-icon-arrive')
         ->toContain('html[data-game-loader-style="3"] .game-loading-launch-icon { display: none !important; }')
@@ -138,7 +145,7 @@ it('lists the Mario game in More and opens it inside the game layout', function 
 });
 
 it('supports WASD as aliases for Mario movement and jump keys', function () {
-    $source = file_get_contents(resource_path('js/mario-game.js'));
+    $source = file_get_contents(resource_path('js/features/games/mario-game.js'));
 
     expect($source)
         ->toContain("e.code === 'KeyW'")

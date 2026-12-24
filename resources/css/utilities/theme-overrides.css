@@ -1,0 +1,74 @@
+/* Global theme adaptations for Tailwind utility classes and shared surfaces. */
+/* Dark-mode shell, surface, text, and color utility overrides. */
+html[data-theme="dark"] body,
+html[data-theme="dark"] body > div.relative {
+    background-color: var(--color-shell-background-dark);
+}
+html[data-theme="dark"] .bg-white,
+html[data-theme="dark"] .bg-white\/70,
+html[data-theme="dark"] .bg-slate-50 {
+    background-color: var(--color-neutral-dark-surface);
+}
+html[data-pattern="fuzzy-duck-40"] [class~="bg-white/70"],
+html[data-pattern="rare-snake-68"] [class~="bg-white/70"] {
+    background-color: var(--color-game-white);
+}
+html[data-theme="dark"][data-pattern="fuzzy-duck-40"] [class~="bg-white/70"],
+html[data-theme="dark"][data-pattern="rare-snake-68"] [class~="bg-white/70"] {
+    background-color: var(--color-neutral-dark-surface);
+}
+html[data-pattern="fuzzy-duck-40"] [class~="bg-light/70"],
+html[data-pattern="rare-snake-68"] [class~="bg-light/70"] {
+    background-color: var(--color-light);
+}
+html[data-theme="dark"] .bg-light {
+    outline: 1px solid var(--color-neutral-dark-border-soft);
+    outline-offset: -1px;
+}
+html[data-theme="dark"] .dark-contrast-action,
+html[data-theme="dark"] .bg-main.text-ink,
+html[data-theme="dark"] .bg-main.text-nav,
+html[data-theme="dark"] .btn { color: var(--color-on-control-selected); }
+html[data-theme="dark"] .bg-sky {
+    background-color: var(--color-sky-surface-dark);
+}
+html[data-theme="dark"] .bg-blue {
+    background-color: var(--color-blue-surface-dark);
+}
+html[data-theme="dark"] .bg-ocean {
+    background-color: var(--color-ocean-surface-dark);
+}
+html[data-theme="dark"] .text-dark,
+html[data-theme="dark"] .text-ink,
+html[data-theme="dark"] .text-nav,
+html[data-theme="dark"] .text-mint {
+    color: var(--color-ink);
+}
+html[data-theme="dark"] [class~="text-mint/90"] {
+    color: var(--color-neutral-dark-text-high);
+}
+html[data-theme="dark"] [class~="text-dark/75"],
+html[data-theme="dark"] [class~="text-dark/70"] {
+    color: var(--color-neutral-dark-text-medium);
+}
+html[data-theme="dark"] [class~="text-dark/60"],
+html[data-theme="dark"] [class~="text-dark/50"],
+html[data-theme="dark"] [class~="text-nav/70"],
+html[data-theme="dark"] [class~="text-nav/60"] {
+    color: var(--color-neutral-dark-text-subtle);
+}
+html[data-theme="dark"] [class~="placeholder:text-dark/50"]::placeholder {
+    color: var(--color-neutral-dark-placeholder);
+}
+html[data-theme="dark"] .text-gray-500 {
+    color: var(--color-neutral-dark-text-muted);
+}
+html[data-theme="dark"] .border-dark\/10,
+html[data-theme="dark"] .divide-dark\/10,
+html[data-theme="dark"] .border-dark\/30,
+html[data-theme="dark"] .border-light {
+    border-color: var(--color-neutral-dark-border);
+}
+html[data-theme="dark"] .bg-red-50 {
+    background-color: var(--color-danger-surface-dark);
+}

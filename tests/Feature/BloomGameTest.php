@@ -1,10 +1,25 @@
 <?php
 
-use App\Livewire\BloomGame;
+use App\Livewire\Games\BloomGame;
 use App\Models\BloomFantasySave;
 use App\Models\BloomGardenSave;
 use App\Models\User;
 use Livewire\Livewire;
+
+it('registers Bloom under its established Livewire name', function () {
+    expect(app('livewire.finder')->normalizeName(BloomGame::class))->toBe('bloom-game');
+});
+
+function bloomViewSources(): string
+{
+    $files = array_merge(
+        [resource_path('views/livewire/games/bloom-game.blade.php')],
+        glob(resource_path('views/livewire/games/partials/bloom/*.blade.php')) ?: [],
+    );
+    sort($files);
+
+    return implode("\n", array_map(static fn (string $file): string => (string) file_get_contents($file), $files));
+}
 
 function bloomScriptSources(): string
 {
@@ -76,7 +91,7 @@ it('lists Bloom Garden in More and renders its Blade game with the database acco
 });
 
 it('offers a localized five-essence RPG pack for 250 coins and persists its reward in Bloom state', function () {
-    $view = file_get_contents(resource_path('views/livewire/bloom-game.blade.php'));
+    $view = bloomViewSources();
     $script = bloomScriptSources();
 
     expect($view)->toContain("__('ui.bloom_static.essence_shop')")
@@ -99,7 +114,7 @@ it('offers a localized five-essence RPG pack for 250 coins and persists its rewa
 
 it('supports spirit training through level 100 and keeps it aligned with save validation', function () {
     $script = bloomScriptSources();
-    $component = file_get_contents(app_path('Livewire/BloomGame.php'));
+    $component = file_get_contents(app_path('Livewire/Games/BloomGame.php'));
 
     expect($script)
         ->toContain('familiar.level >= 100')
@@ -184,7 +199,7 @@ it('supports spirit training through level 100 and keeps it aligned with save va
 it('provides Bloom interface translations for each supported application locale', function () {
     $player = User::factory()->create();
     expect(preg_match('/\p{Cyrillic}/u', bloomScriptSources()))->toBe(0)
-        ->and(preg_match('/\p{Cyrillic}/u', file_get_contents(resource_path('views/livewire/bloom-game.blade.php'))))->toBe(0)
+        ->and(preg_match('/\p{Cyrillic}/u', bloomViewSources()))->toBe(0)
         ->and(preg_match('/\p{Cyrillic}/u', bloomStyleSources()))->toBe(0);
     $translations = [
         'id' => ['Kebun', 'Panen semua', 'Jual hasil panen ini?', 'Panen hasil', '🌸 Bloom v0.5! 🌱 Garden Pass ada di menu kiri, 🎡💠 tersedia di Toko.'],
@@ -213,7 +228,7 @@ it('provides Bloom interface translations for each supported application locale'
 });
 
 it('uses named locale keys for Bloom field and tool labels', function () {
-    $view = file_get_contents(resource_path('views/livewire/bloom-game.blade.php'));
+    $view = bloomViewSources();
 
     expect($view)
         ->toContain("__('ui.bloom.beds')")
@@ -282,7 +297,7 @@ it('localizes Garden Pass crate names with named locale keys', function () {
 
 it('applies validated admin game settings to Bloom mechanics before loading a save', function () {
     $script = bloomScriptSources();
-    $view = file_get_contents(resource_path('views/livewire/bloom-game.blade.php'));
+    $view = bloomViewSources();
 
     expect($view)->toContain('data-game-settings=')
         ->and($script)->toContain('function applyBloomAdminSettings()')
@@ -335,7 +350,7 @@ it('uses named keys for Bloom copy catalogs in every locale', function () {
 });
 
 it('keeps the collect-all basket emoji rendered by Blade', function () {
-    $view = file_get_contents(resource_path('views/livewire/bloom-game.blade.php'));
+    $view = bloomViewSources();
     $script = bloomScriptSources();
 
     expect($view)
@@ -345,7 +360,7 @@ it('keeps the collect-all basket emoji rendered by Blade', function () {
 });
 
 it('keeps the garden seedling emoji rendered by Blade', function () {
-    $view = file_get_contents(resource_path('views/livewire/bloom-game.blade.php'));
+    $view = bloomViewSources();
     $script = bloomScriptSources();
 
     expect($view)
@@ -365,7 +380,7 @@ it('keeps the Bloom header visible without a hidden ready state', function () {
 
 it('removes the Bloom update compensation card and claim action', function () {
     $gameScript = bloomScriptSources();
-    $gameView = file_get_contents(resource_path('views/livewire/bloom-game.blade.php'));
+    $gameView = bloomViewSources();
     $gameStyles = bloomStyleSources();
 
     expect($gameScript)
@@ -410,7 +425,7 @@ it('keeps Bloom shop and leaderboard panels scrollable', function () {
 });
 
 it('puts Bloom weather in the former clock position and Garden Pass below the field tabs', function () {
-    $view = file_get_contents(resource_path('views/livewire/bloom-game.blade.php'));
+    $view = bloomViewSources();
     $script = bloomScriptSources();
 
     expect($view)
@@ -435,7 +450,7 @@ it('puts Bloom weather in the former clock position and Garden Pass below the fi
 it('shows the inventory in a compact popover whose icon follows the selected seed', function () {
     $styles = bloomStyleSources();
     $script = bloomScriptSources();
-    $view = file_get_contents(resource_path('views/livewire/bloom-game.blade.php'));
+    $view = bloomViewSources();
     preg_match('/#inventory-panel\s*\{([^}]*)\}/', $styles, $inventoryRule);
 
     expect($styles)
@@ -463,7 +478,7 @@ it('shows the inventory in a compact popover whose icon follows the selected see
 });
 
 it('caps the shared application shell at the requested 430-pixel layout width', function () {
-    expect(file_get_contents(resource_path('css/app.css')))
+    expect(file_get_contents(resource_path('css/layouts/shell.css')))
         ->toContain('.app-shell { width: min(100%, 430px); max-width: 430px;');
 });
 
@@ -495,7 +510,7 @@ it('sizes the starting Bloom plots to keep the garden view compact', function ()
 
 it('keeps Bloom tools pinned at the bottom of the game viewport', function () {
     $styles = bloomStyleSources();
-    $view = file_get_contents(resource_path('views/livewire/bloom-game.blade.php'));
+    $view = bloomViewSources();
 
     expect($styles)
         ->toContain('#tools-dock {')
@@ -568,7 +583,7 @@ it('saves Bloom progress without allowing the game to change the account profile
 
 it('keeps an account-scoped browser recovery snapshot and restores it when newer than the database', function () {
     $gameScript = bloomScriptSources();
-    $gameView = file_get_contents(resource_path('views/livewire/bloom-game.blade.php'));
+    $gameView = bloomViewSources();
 
     expect($gameScript)
         ->toContain('`finwise_bloom_${userId}_v6`')

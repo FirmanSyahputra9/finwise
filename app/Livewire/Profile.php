@@ -3,17 +3,18 @@
 namespace App\Livewire;
 
 use App\Models\User;
+use App\Notifications\PendingEmailChangeNotification;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
-use Illuminate\Support\Str;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
-use App\Notifications\PendingEmailChangeNotification;
 
 #[Layout('layouts.app')]
 class Profile extends Component
@@ -87,7 +88,7 @@ class Profile extends Component
                     ->notify(new PendingEmailChangeNotification($url));
             } catch (\Throwable $exception) {
                 report($exception);
-                \Illuminate\Support\Facades\Log::error('App profile email-change notification failed', [
+                Log::error('App profile email-change notification failed', [
                     'user_id' => $user->id,
                     'recipient_domain' => substr(strrchr($requestedEmail, '@') ?: '', 1),
                     'exception' => $exception::class,
@@ -179,7 +180,7 @@ class Profile extends Component
 
     public function render(): View
     {
-        return view('livewire.profile', ['user' => $this->authenticatedUser()]);
+        return view('livewire.profile.index', ['user' => $this->authenticatedUser()]);
     }
 
     private function authenticatedUser(): User

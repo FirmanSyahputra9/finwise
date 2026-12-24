@@ -4,6 +4,7 @@ namespace App\Livewire;
 
 use App\Support\DeletionRetention;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\View\View;
 use Livewire\Component;
 
 class DeletedItems extends Component
@@ -24,9 +25,9 @@ class DeletedItems extends Component
         $retention->permanentlyDeleteAll(Auth::user());
     }
 
-    public function render(DeletionRetention $retention)
+    public function render(DeletionRetention $retention): View
     {
-        return view('livewire.deleted-items', [
+        return view('livewire.profile.deleted-items', [
             'items' => $retention->recentlyDeleted(Auth::user()),
         ]);
     }

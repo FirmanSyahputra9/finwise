@@ -5,6 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="theme-color" content="#00D09E">
+    <style>
+        html[data-balance-hidden="true"] [data-balance-value]:not([data-game-title]) { position: relative !important; color: transparent !important; -webkit-text-fill-color: transparent !important; }
+        html[data-balance-hidden="true"] [data-balance-value]:not([data-game-title])::after { content: "••••••"; position: absolute; inset: 0; overflow: hidden; color: var(--color-nav, #052224) !important; -webkit-text-fill-color: currentColor !important; white-space: nowrap; pointer-events: none; }
+    </style>
+    <script>
+        try { document.documentElement.dataset.balanceHidden = String(localStorage.getItem('finwise-balance-hidden') === 'true'); }
+        catch (_) { document.documentElement.dataset.balanceHidden = 'false'; }
+    </script>
     <script>
         (() => {
             if (window.finwiseAppearance) return;
@@ -181,7 +189,7 @@
             </section>
         </div>
         @auth
-        @if ($pushPublicKey = app(\App\Support\WebPushSettings::class)->publicKey())
+        @if ($pushPublicKey = app(\App\Support\WebPush\WebPushSettings::class)->publicKey())
         <div data-push-first-prompt hidden class="fixed inset-0 z-[90] flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="push-first-title">
             <section class="w-full max-w-sm rounded-3xl bg-white p-6 text-dark shadow-2xl">
                 <div class="mx-auto grid size-14 place-items-center rounded-2xl bg-emerald-100 text-2xl" aria-hidden="true">🔔</div>

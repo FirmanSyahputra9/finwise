@@ -1,4 +1,4 @@
-<x-screen :title="__('ui.app_releases_admin_title')" :subtitle="__('ui.app_releases_admin_subtitle')">
+<x-layout.screen :title="__('ui.app_releases_admin_title')" :subtitle="__('ui.app_releases_admin_subtitle')">
     <div class="space-y-4">
         @if (session('status'))
             <p role="status" class="rounded-xl bg-white px-4 py-3 text-sm text-dark">{{ session('status') }}</p>
@@ -44,4 +44,4 @@
             {{ $releases->links() }}
         </section>
     </div>
-</x-screen>
+</x-layout.screen>

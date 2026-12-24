@@ -1,0 +1,69 @@
+/* Native select and theme-aware form control surfaces. */
+select:not([multiple]) {
+    -webkit-appearance: none;
+    appearance: none;
+    padding-right: 2.9rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='1' y='1' width='22' height='22' rx='8' fill='%2300D09E' fill-opacity='.2'/%3E%3Cpath d='m7 10 5 5 5-5' fill='none' stroke='%230E3E3E' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-position: right .75rem center;
+    background-repeat: no-repeat;
+    background-size: 1.375rem;
+}
+select:not([multiple]):disabled { opacity: .6; }
+html[data-theme="dark"] select:not([multiple]) {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='1' y='1' width='22' height='22' rx='8' fill='%233299FF' fill-opacity='.3'/%3E%3Cpath d='m7 10 5 5 5-5' fill='none' stroke='%23F1FFF3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+html[data-theme="dark"] .field,
+html[data-theme="dark"] .transaction-control,
+html[data-theme="dark"] input:not(.transaction-amount):not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="range"]),
+html[data-theme="dark"] select,
+html[data-theme="dark"] textarea {
+    border: 1px solid var(--color-neutral-dark-border-muted);
+    background-color: var(--color-form-surface-dark);
+    color: var(--color-ink);
+    caret-color: var(--color-ink);
+}
+html[data-theme="dark"] .transaction-amount { color: var(--color-ink); caret-color: var(--color-ink); }
+html[data-theme="dark"] .field::placeholder,
+html[data-theme="dark"] .transaction-control::placeholder,
+html[data-theme="dark"] input:not(.transaction-amount):not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="range"])::placeholder,
+html[data-theme="dark"] textarea::placeholder,
+html[data-theme="dark"] .transaction-amount::placeholder { color: var(--color-form-placeholder-dark); }
+
+html[data-text-color] input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="range"]),
+html[data-text-color] select,
+html[data-text-color] textarea {
+    color: var(--user-text-color);
+}
+html[data-text-color] input::placeholder,
+html[data-text-color] textarea::placeholder {
+    color: color-mix(in srgb, var(--user-text-color) 55%, transparent);
+}
+html[data-text-color] select option { color: var(--user-text-color); }
+
+/* Form controls keep theme-safe contrast regardless of the selected page text color. */
+html[data-text-color] {
+    --form-control-text: var(--color-landing-ink);
+    --form-control-placeholder: var(--color-form-control-placeholder-light);
+}
+html[data-theme="dark"][data-text-color] {
+    --form-control-text: var(--color-neutral-dark-on-surface);
+    --form-control-placeholder: var(--color-form-control-placeholder-dark);
+}
+html[data-text-color] input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="range"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="color"]):not([type="file"]),
+html[data-text-color] select,
+html[data-text-color] textarea {
+    color: var(--form-control-text);
+    caret-color: var(--form-control-text);
+}
+html[data-text-color] input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="range"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="color"]):not([type="file"])::placeholder,
+html[data-text-color] textarea::placeholder {
+    color: var(--form-control-placeholder);
+}
+html[data-theme="dark"] .field::placeholder,
+html[data-theme="dark"] .transaction-control::placeholder,
+html[data-theme="dark"] input:not(.transaction-amount):not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="range"])::placeholder,
+html[data-theme="dark"] textarea::placeholder,
+html[data-theme="dark"] .transaction-amount::placeholder,
+html[data-text-color] input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="range"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="color"]):not([type="file"])::placeholder,
+html[data-text-color] textarea::placeholder { opacity: 1; }
+html[data-text-color] select option { color: var(--form-control-text); }

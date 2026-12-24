@@ -1,0 +1,26 @@
+/* Bottom navigation and persisted install prompt positioning. */
+body:has([data-screen-variant="quiz-game"]) #bottom-navigation { display: none; }
+#bottom-navigation {
+    position: fixed !important;
+    inset-block-end: 0 !important;
+    bottom: 0 !important;
+    height: calc(88px + env(safe-area-inset-bottom)) !important;
+    padding-bottom: env(safe-area-inset-bottom);
+    view-transition-name: app-bottom-navigation;
+}
+#pwa-install-prompt {
+    right: max(calc((100vw - 430px) / 2 + 1rem), 1rem);
+    bottom: calc(88px + env(safe-area-inset-bottom) + .75rem);
+    view-transition-name: app-pwa-install-prompt;
+}
+html[data-theme="dark"] #bottom-navigation {
+    border: 1px solid var(--color-navigation-border-dark);
+    border-bottom: 0;
+    box-shadow: var(--shadow-navigation-bar-dark);
+}
+html[data-theme="dark"] #bottom-navigation a { border: 1px solid transparent; }
+html[data-theme="dark"] #bottom-navigation a[aria-current="page"] {
+    border-color: var(--color-navigation-active-border-dark);
+    box-shadow: var(--shadow-navigation-active-dark);
+    color: var(--color-on-control-selected);
+}

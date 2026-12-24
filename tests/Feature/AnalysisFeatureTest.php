@@ -1,6 +1,6 @@
 <?php
 
-use App\Livewire\Analysis;
+use App\Livewire\Finance\Analysis;
 use App\Models\Account;
 use App\Models\Category;
 use App\Models\Transaction;
@@ -13,13 +13,14 @@ it('renders the analysis page with daily chart buckets', function () {
 
     $analysis = Livewire::test(Analysis::class)->assertOk();
 
-    expect($analysis->html())->toMatch('/data-summary-card\s+class="card-3d mx-5 my-7 /');
+    expect($analysis->html())->toMatch('/data-summary-card\s+class="card-3d mx-5 mt-7 /');
 
     $analysis
         ->assertSee('data-summary-card', false)
         ->assertSee(__('ui.total_balance'))
-        ->assertSee(__('ui.expense_status_safe'))
-        ->assertSee(__('ui.average_income_expense'))
+        ->assertSee(__('ui.expense_status_no_income'))
+        ->assertSee(__('ui.average_income_period'))
+        ->assertSee(__('ui.average_expense_period'))
         ->assertSee('Budget Bulan Ini');
 });
 

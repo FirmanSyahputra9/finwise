@@ -7,10 +7,12 @@ use App\Models\ChatGroup;
 use App\Models\ChatMessage;
 use App\Models\User;
 use App\Support\ActiveUsers;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\View\View;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -136,7 +138,7 @@ class Users extends Component
     {
         $this->authorizeAdmin();
         $user = User::query()->findOrFail($userId);
-        $user->email_verified_at = $user->email_verified_at ? null : now();
+        $user->email_verified_at = $user->email_verified_at ? null : Carbon::instance(now());
         $user->save();
 
         session()->flash('status', $user->email_verified_at ? __('ui.admin_user_marked_verified') : __('ui.admin_user_marked_unverified'));
@@ -156,7 +158,7 @@ class Users extends Component
         $this->resetValidation();
     }
 
-    public function render()
+    public function render(): View
     {
         $this->authorizeAdmin();
         $users = User::query()

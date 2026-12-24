@@ -1,37 +1,37 @@
 <?php
 
-use App\Http\Controllers\AuthController;
-use App\Http\Controllers\ChatAttachmentController;
-use App\Http\Controllers\ChatCallController;
-use App\Http\Controllers\OfflineTransactionSyncController;
-use App\Http\Controllers\ProfilePhotoController;
-use App\Http\Controllers\ProfileEmailChangeController;
-use App\Http\Controllers\PushSubscriptionController;
-use App\Http\Controllers\QuizImageController;
+use App\Http\Controllers\Auth\AuthController;
+use App\Http\Controllers\Chat\ChatAttachmentController;
+use App\Http\Controllers\Chat\ChatCallController;
+use App\Http\Controllers\Profile\ProfileEmailChangeController;
+use App\Http\Controllers\Profile\ProfilePhotoController;
+use App\Http\Controllers\Push\PushSubscriptionController;
+use App\Http\Controllers\Quiz\QuizImageController;
+use App\Http\Controllers\Transactions\OfflineTransactionSyncController;
 use App\Livewire\Admin\BloomGarden as AdminBloomGarden;
 use App\Livewire\Admin\Database as AdminDatabase;
 use App\Livewire\Admin\Users as AdminUsers;
-use App\Livewire\Analysis;
 use App\Livewire\AppUpdates;
-use App\Livewire\BloomGame;
-use App\Livewire\Categories;
 use App\Livewire\Chat;
-use App\Livewire\Dashboard;
-use App\Livewire\Mario;
+use App\Livewire\Finance\Analysis;
+use App\Livewire\Finance\Categories;
+use App\Livewire\Finance\Dashboard as DashboardPage;
+use App\Livewire\Finance\SavingsGoals;
+use App\Livewire\Games\BloomGame;
+use App\Livewire\Games\Mario;
+use App\Livewire\Games\Sudoku;
 use App\Livewire\More;
 use App\Livewire\Profile;
-use App\Livewire\Quiz;
-use App\Livewire\QuizRoomPage;
-use App\Livewire\QuizRooms;
-use App\Livewire\QuizTeamGame;
-use App\Livewire\QuizTeams;
-use App\Livewire\SavingsGoals;
-use App\Livewire\Sudoku;
+use App\Livewire\Quiz\Quiz as QuizPage;
+use App\Livewire\Quiz\QuizRoomPage;
+use App\Livewire\Quiz\QuizRooms;
+use App\Livewire\Quiz\QuizTeamGame;
+use App\Livewire\Quiz\QuizTeams;
 use App\Livewire\Transactions\Index as TransactionsIndex;
 use App\Models\User;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', fn () => view('landing', ['userCount' => User::query()->count()]))->name('home');
+Route::get('/', fn () => view('landing.index', ['userCount' => User::query()->count()]))->name('home');
 Route::get('/manifest.webmanifest', fn () => response()->json(config('pwa.manifest'))
     ->header('Content-Type', 'application/manifest+json; charset=utf-8')
     ->header('Cache-Control', 'no-cache, must-revalidate'))
@@ -62,7 +62,7 @@ Route::middleware('auth')->group(function () {
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/notifications/push-subscription', [PushSubscriptionController::class, 'store'])->middleware('throttle:10,1')->name('notifications.push-subscription.store');
     Route::delete('/notifications/push-subscription', [PushSubscriptionController::class, 'destroy'])->middleware('throttle:10,1')->name('notifications.push-subscription.destroy');
-    Route::get('/dashboard', Dashboard::class)->name('dashboard');
+    Route::get('/dashboard', DashboardPage::class)->name('dashboard');
     Route::get('/analysis', Analysis::class)->name('analysis');
     Route::get('/transactions', TransactionsIndex::class)->name('transactions');
     Route::get('/categories', Categories::class)->name('categories');
@@ -70,7 +70,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/sudoku', Sudoku::class)->name('sudoku');
     Route::get('/mario', Mario::class)->name('mario');
     Route::get('/bloom', BloomGame::class)->name('bloom');
-    Route::get('/quiz', Quiz::class)->name('quiz');
+    Route::get('/quiz', QuizPage::class)->name('quiz');
     Route::get('/quiz/images/{uuid}', QuizImageController::class)->whereUuid('uuid')->name('quiz.image.show');
     Route::get('/quiz/rooms', QuizRooms::class)->name('quiz.rooms');
     Route::get('/quiz/rooms/create/{quiz}', QuizRooms::class)->whereNumber('quiz')->name('quiz.rooms.create');

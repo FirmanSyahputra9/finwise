@@ -1,0 +1,405 @@
+#mario-game {
+    position: relative;
+    
+    height: 100dvh;
+    min-height: 100svh;
+    max-width: 430px;
+    margin-inline: auto;
+    overflow: hidden;
+    isolation: isolate;
+    font-family: ui-monospace, monospace;
+    background-image: var(--mario-bg);
+    background-position: center;
+    background-size: cover;
+    --primary-color: #e52521;
+    --secondary-color: #fbd000;
+    --text-color: var(--color-white);
+    --background-dark: #000000;
+    --accent-color: #43b047;
+}
+
+#mario-game {
+    background-color: var(--background-dark);
+}
+
+#mario-game,
+#mario-game canvas,
+#mario-game #container,
+#mario-game #gameover,
+#mario-game #pause-menu,
+#mario-game #mobile-controls,
+#mario-game .pause-content button { width: 100%; }
+#mario-game canvas,
+#mario-game #gameover,
+#mario-game #pause-menu { height: 100%; }
+#mario-game #audio,
+#mario-game #score,
+#mario-game #lives,
+#mario-game #retry-btn,
+#mario-game #resume-btn,
+#mario-game #restart-btn,
+#mario-game #main-menu-btn { border-radius: 8px; }
+#mario-game #score,
+#mario-game .final-score-container,
+#mario-game .direction-buttons button,
+#mario-game .jump-button button { border: 3px solid var(--secondary-color); }
+#mario-game #gameover,
+#mario-game #pause-menu,
+#mario-game .direction-buttons button,
+#mario-game .jump-button button { justify-content: center; }
+#mario-game #audio .audio-waves,
+#mario-game #gameover,
+#mario-game #pause-menu { display: none; }
+
+#mario-game #audio,
+#mario-game canvas,
+#mario-game #container,
+#mario-game #gameover,
+#mario-game #pause-menu,
+#mario-game #mobile-controls { position: absolute; }
+#mario-game #container,
+#mario-game #score,
+#mario-game #lives,
+#mario-game .pause-content,
+#mario-game .direction-buttons button,
+#mario-game .jump-button button { display: flex; align-items: center; }
+#mario-game #mobile-controls,
+#mario-game .direction-buttons { display: flex; }
+#mario-game #gameover,
+#mario-game #pause-menu { align-items: center; }
+#mario-game #score,
+#mario-game #lives,
+#mario-game #nofl,
+#mario-game #retry-btn,
+#mario-game #resume-btn,
+#mario-game #restart-btn,
+#mario-game #main-menu-btn,
+#mario-game .direction-buttons button,
+#mario-game .jump-button button { color: var(--text-color); }
+#mario-game #container,
+#mario-game #gameover > p,
+#mario-game .pause-content h2 { text-align: center; }
+
+#mario-game .mario-menu-header {
+    background-color: rgb(5 21 27 / 22%);
+    font-family: var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+}
+
+html[data-theme="light"] #mario-game .mario-menu-header {
+    background-color: rgb(255 255 255 / 62%);
+    border-color: rgb(14 62 62 / 10%);
+}
+
+#mario-game #audio {
+    top: calc(20vh + env(safe-area-inset-top));
+    right: 12px;
+    display: grid;
+    width: 44px;
+    height: 44px;
+    place-items: center;
+    border: none;
+    background-color: var(--secondary-color);
+    color: var(--background-dark);
+    font-weight: bold;
+    cursor: pointer;
+    box-shadow: 0 4px 0 #b18904;
+    transition: all var(--duration-standard);
+    z-index: var(--z-index-game-overlay);
+    padding: 10px;
+}
+
+#mario-game #audio-icon {
+    width: 24px;
+    height: 24px;
+}
+
+#mario-game #audio[aria-pressed="true"] .audio-waves {
+    display: initial;
+}
+
+#mario-game #audio:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 0 #b18904;
+}
+
+#mario-game #audio:active {
+    transform: translateY(2px);
+    box-shadow: 0 2px 0 #b18904;
+}
+
+#mario-game canvas {
+    top: 50%;
+    left: 50%;
+    max-width: none;
+    transform: translate(-50%, -50%);
+    background-image: var(--mario-bg);
+    background-size: cover;
+    display: block;
+    
+}
+
+#mario-game #container {
+    justify-content: space-between;
+    
+    height: 20vh;
+    top: 1%;
+    padding: 0 20px;
+}
+
+#mario-game #score, #mario-game #lives {
+    width: fit-content;
+    background-color: rgba(0, 0, 0, 0.5);
+    padding: 10px 15px;
+}
+
+#mario-game #score {
+    gap: 0.45rem;
+    min-height: 48px;
+    font-size: clamp(1.15rem, 5vw, 1.75rem);
+    text-align: left;
+    margin-left: 2%;
+    text-shadow: 2px 2px 0 #000, -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000;
+    
+    
+}
+
+#mario-game .score-icon {
+    width: 1.15em;
+    height: 1.15em;
+    flex: none;
+    color: var(--secondary-color);
+}
+
+#mario-game #lives {
+    height: 12vh;
+    font-size: 3rem;
+    margin-right: 2%;
+    
+    border: 3px solid var(--primary-color);
+}
+
+#mario-game #liveicon {
+    height: 45px;
+    width: 45px;
+    margin-right: 10px;
+    animation: bounce 0.8s infinite alternate;
+}
+
+@keyframes bounce {
+    from { transform: translateY(0); }
+    to { transform: translateY(-4px); }
+}
+
+#mario-game #nofl {
+    font-size: 2.5rem;
+}
+
+#mario-game #gameover {
+    
+    top: 0;
+    left: 0;
+    
+    
+    background-color: rgba(0, 0, 0, 0.9);
+    
+    flex-direction: column;
+    color: var(--primary-color);
+    z-index: var(--z-index-game-overlay);
+}
+
+#mario-game #gameover > p {
+    max-width: calc(100% - 2rem);
+    font-size: clamp(2rem, 11vw, 3.75rem);
+    line-height: 1.1;
+    margin-bottom: 1rem;
+    animation: blink 1s infinite alternate;
+    text-shadow: 4px 4px 0 #000;
+}
+
+#mario-game .final-score-container {
+    background-color: rgba(0, 0, 0, 0.7);
+    
+    border-radius: 10px;
+    padding: 20px;
+    margin: 20px 0;
+}
+
+#mario-game #final-score {
+    font-size: 2.5em !important;
+    color: var(--secondary-color) !important;
+    margin: 0 !important;
+    animation: none !important;
+}
+
+@keyframes blink {
+    from { opacity: 0.7; }
+    to { opacity: 1; }
+}
+
+#mario-game #gameover > #restart {
+    font-size: 1.5em;
+    color: var(--secondary-color);
+    margin-top: 20px;
+    padding: 15px;
+}
+
+#mario-game #retry-btn, #mario-game #resume-btn, #mario-game #restart-btn, #mario-game #main-menu-btn {
+    background-color: var(--accent-color);
+    border: none;
+    padding: 15px 30px;
+    margin-top: 30px;
+    
+    cursor: pointer;
+    box-shadow: 0 4px 0 #2a702d;
+    transition: all var(--duration-standard);
+}
+#mario-game #retry-btn, #mario-game #resume-btn, #mario-game #restart-btn, #mario-game #main-menu-btn,
+#mario-game .jump-button button { font-size: 1.2em; }
+
+#mario-game #retry-btn:hover, #mario-game #resume-btn:hover, #mario-game #restart-btn:hover, #mario-game #main-menu-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 0 #2a702d;
+}
+
+#mario-game #retry-btn:active, #mario-game #resume-btn:active, #mario-game #restart-btn:active, #mario-game #main-menu-btn:active {
+    transform: translateY(2px);
+    box-shadow: 0 2px 0 #2a702d;
+}
+
+#mario-game #pause-menu {
+    
+    top: 0;
+    left: 0;
+    
+    
+    background-color: rgba(0, 0, 0, 0.8);
+    
+    z-index: var(--z-index-game-modal);
+}
+
+#mario-game .pause-content {
+    background-color: rgba(0, 0, 0, 0.9);
+    padding: 40px;
+    border-radius: 15px;
+    border: 4px solid var(--secondary-color);
+    flex-direction: column;
+    box-shadow: 0 0 30px rgba(251, 208, 0, 0.3);
+}
+
+#mario-game .pause-content h2 {
+    color: var(--primary-color);
+    font-size: 3em;
+    margin-bottom: 40px;
+    text-shadow: 3px 3px 0 #000;
+}
+
+#mario-game .pause-content button {
+    margin-bottom: 20px;
+}
+
+#mario-game #mobile-controls {
+    bottom: calc(18px + env(safe-area-inset-bottom));
+    
+    justify-content: space-between;
+    padding: 0 20px;
+    z-index: var(--z-index-game-controls);
+}
+
+#mario-game .mario-back {
+    top: calc(0.75rem + env(safe-area-inset-top));
+    left: max(0.75rem, env(safe-area-inset-left));
+}
+
+#mario-game .mario-intro {
+    min-height: 100%;
+    padding-top: 0;
+}
+
+#mario-game .mario-intro > .game-header {
+    position: fixed;
+    top: 0 !important;
+    margin-top: 0 !important;
+}
+
+#mario-game .direction-buttons {
+    gap: 20px;
+}
+
+#mario-game .direction-buttons button, #mario-game .jump-button button {
+    background-color: rgba(251, 208, 0, 0.6);
+    
+    width: 70px;
+    height: 70px;
+    border-radius: 50%;
+    font-size: 1.8em;
+    
+    text-shadow: 2px 2px 0 #000;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5);
+}
+
+#mario-game .jump-button button {
+    width: 100px;
+    height: 100px;
+}
+
+#mario-game .direction-buttons button:active, #mario-game .jump-button button:active {
+    transform: scale(0.95);
+    background-color: rgba(251, 208, 0, 0.8);
+}
+
+/* Hide mobile controls on desktop */
+@media (min-width: 1024px) {
+    #mario-game .hide-on-desktop {
+        display: none !important;
+    }
+}
+
+/* Responsive styles */
+@media (max-width: 768px) {
+    #mario-game #score {
+        font-size: clamp(1.1rem, 5vw, 1.5rem);
+    }
+    
+    #mario-game #lives {
+        font-size: 2rem;
+    }
+    
+    #mario-game #liveicon {
+        height: 35px;
+        width: 35px;
+    }
+    
+    #mario-game #nofl {
+        font-size: 2rem;
+    }
+    
+    #mario-game #gameover > p {
+        font-size: clamp(2rem, 11vw, 3.75rem);
+    }
+    
+    #mario-game #final-score {
+        font-size: 2em !important;
+    }
+    
+    #mario-game .pause-content h2 {
+        font-size: clamp(1.25rem, 6vw, 2rem);
+    }
+}
+
+@media (max-height: 600px) {
+    #mario-game #container {
+        height: 25vh;
+    }
+
+    #mario-game #score,
+    #mario-game #lives {
+        height: auto;
+        padding: 6px 8px;
+    }
+
+    #mario-game #audio {
+        top: calc(25vh + env(safe-area-inset-top));
+    }
+}

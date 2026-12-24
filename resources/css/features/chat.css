@@ -1,0 +1,25 @@
+/* Chat composer, retention controls, and sticker picker. */
+.chat-composer, .chat-sticker-picker { background-color: var(--color-chat-surface); }
+.chat-composer { border-color: var(--color-chat-composer-border); }
+.chat-retention-control { color: var(--color-dark); }
+html[data-theme="dark"] .chat-retention-control { border-color: var(--color-chat-retention-control-border-dark); background-color: var(--color-light); color: var(--color-ink); }
+html[data-theme="dark"] .chat-retention-options { border-color: var(--color-neutral-dark-border-subtle); background-color: var(--color-neutral-dark-surface); }
+html[data-theme="dark"] .chat-retention-option { color: var(--color-ink); }
+html[data-theme="dark"] .chat-retention-option:hover,
+html[data-theme="dark"] .chat-retention-option[aria-selected="true"] { background-color: var(--color-game-action); color: var(--color-game-action-text); }
+.chat-composer-action { color: var(--color-chat-action); }
+.chat-composer-action:hover { background-color: var(--color-chat-action-hover); }
+.chat-composer-input { color: var(--color-chat-input-text); }
+.chat-composer-input::placeholder { color: var(--color-chat-placeholder); }
+.chat-composer-error { color: var(--color-chat-error); }
+.chat-composer-input, .chat-sticker-option { background-color: var(--color-chat-input); }
+.chat-sticker-option:hover { background-color: var(--color-chat-option-hover); }
+html[data-theme="dark"] .chat-composer, html[data-theme="dark"] .chat-sticker-picker { background-color: var(--color-chat-surface-dark); }
+html[data-theme="dark"] .chat-composer { border-color: var(--color-chat-composer-border-dark); }
+html[data-theme="dark"] .chat-composer-action { color: var(--color-chat-action-dark); }
+html[data-theme="dark"] .chat-composer-action:hover { background-color: var(--color-chat-action-hover-dark); }
+html[data-theme="dark"] .chat-composer-input, html[data-theme="dark"] .chat-sticker-option { background-color: var(--color-chat-input-dark); }
+html[data-theme="dark"] .chat-composer-input { border: 0; color: var(--color-chat-input-text-dark); }
+html[data-theme="dark"] .chat-composer-input::placeholder { color: var(--color-chat-placeholder-dark); }
+html[data-theme="dark"] .chat-composer-error { color: var(--color-chat-error-dark); }
+html[data-theme="dark"] .chat-sticker-option:hover { background-color: var(--color-chat-option-hover-dark); }

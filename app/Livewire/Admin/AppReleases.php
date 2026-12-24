@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Notifications\AppReleaseNotification;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
+use Illuminate\View\View;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -116,7 +117,7 @@ class AppReleases extends Component
         $this->resetValidation();
     }
 
-    public function render()
+    public function render(): View
     {
         $this->authorizeAdmin();
         $releases = AppRelease::query()->latest('published_at')->paginate(10);
@@ -139,12 +140,12 @@ class AppReleases extends Component
     /** @return list<string> */
     private function lines(string $text): array
     {
-        return collect(preg_split('/\R/u', trim($text)) ?: [])
+        return array_values(collect(preg_split('/\R/u', trim($text)) ?: [])
             ->map(fn (string $line): string => trim($line))
             ->filter(fn (string $line): bool => $line !== '')
             ->take(30)
             ->values()
-            ->all();
+            ->all());
     }
 
     private function authorizeAdmin(): void

@@ -12,7 +12,7 @@
             @csrf
             <label class="block text-sm font-medium">{{ __('ui.email') }}<input class="field mt-2" type="email" name="email" value="{{ old('email') }}" required autofocus autocomplete="email"></label>
             <label for="password" class="block text-sm font-medium">{{ __('ui.current_password') }}</label>
-            <x-password-input id="password" name="password" required autocomplete="current-password" class="field mt-2 w-full" />
+            <x-forms.password-input id="password" name="password" required autocomplete="current-password" class="field mt-2 w-full" />
             @error('email')<p class="text-sm text-red-600">{{ $message }}</p>@enderror
             <label class="flex items-center gap-2 text-sm"><input id="remember-me" type="checkbox" name="remember" value="1" autocomplete="off"> {{ __('ui.remember_me') }}</label>
             <button class="btn w-full">{{ __('ui.login') }}</button>

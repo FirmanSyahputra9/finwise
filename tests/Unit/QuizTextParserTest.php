@@ -1,6 +1,6 @@
 <?php
 
-use App\Support\QuizTextParser;
+use App\Support\Quiz\QuizTextParser;
 
 it('parses categorized quizzes, multiline content, varied choices, rules, and multiple answers', function () {
     $text = <<<'QUIZ'

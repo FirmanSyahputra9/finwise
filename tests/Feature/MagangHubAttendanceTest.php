@@ -1,14 +1,26 @@
 <?php
 
-use App\Livewire\Dashboard;
+use App\Livewire\Finance\Dashboard;
 use App\Models\MagangHubConnection;
 use App\Models\User;
 use App\Services\MagangHubClient;
+use App\Services\MagangHubUnauthorizedException;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
+
+function livewireMagangHubDashboard()
+{
+    return Livewire::withCookies(['finwise_maganghub_visibility' => '1'])->test(Dashboard::class);
+}
+
+beforeEach(function () {
+    $this->travelTo(Carbon::parse('2026-12-15 12:00:00'));
+});
 
 it('stores an encrypted Monev token for its owner', function () {
     $client = Mockery::mock(MagangHubClient::class);
@@ -17,6 +29,7 @@ it('stores an encrypted Monev token for its owner', function () {
     $client->shouldReceive('participantProfile')->once()->with('private-monev-token')
         ->andReturn([
             'participant_id' => '24e8aaa8-d2ac-45e0-981e-0e268ba94f20',
+            'name' => 'Firman Syahputra',
             'internship_start_date' => '2026-09-21',
             'internship_end_date' => '2027-03-20',
             'off_days' => ['SATURDAY', 'SUNDAY'],
@@ -28,7 +41,7 @@ it('stores an encrypted Monev token for its owner', function () {
     $this->withUnencryptedCookies(['finwise_maganghub_visibility' => '1'])
         ->actingAs(User::factory()->create());
 
-    Livewire::withCookies(['finwise_maganghub_visibility' => '1'])->test(Dashboard::class)
+    livewireMagangHubDashboard()
         ->set('magangHubUsername', 'firman@example.test')
         ->set('magangHubPassword', 'secret-password')
         ->call('connectMagangHub')
@@ -40,8 +53,62 @@ it('stores an encrypted Monev token for its owner', function () {
     $connection = MagangHubConnection::query()->firstOrFail();
     $stored = DB::table('maganghub_connections')->where('id', $connection->id)->first();
     expect($connection->access_token)->toBe('private-monev-token')
+        ->and($connection->participant_name)->toBe('Firman Syahputra')
+        ->and($connection->internship_start_date->toDateString())->toBe('2026-09-21')
+        ->and($connection->internship_end_date->toDateString())->toBe('2027-03-20')
         ->and($stored->access_token)->not->toBe('private-monev-token')
         ->and($stored->access_token)->not->toContain('secret-password');
+});
+
+it('keeps the participant name and period navigation after reload when the profile endpoint fails', function () {
+    Cache::flush();
+
+    $user = User::factory()->create();
+    $participantId = '24e8aaa8-d2ac-45e0-981e-0e268ba94f20';
+    $user->magangHubConnection()->create([
+        'participant_id' => $participantId,
+        'participant_name' => 'Firman Syahputra',
+        'internship_start_date' => '2026-09-21',
+        'internship_end_date' => '2027-03-20',
+        'access_token' => 'owner-token',
+        'token_type' => 'Bearer',
+    ]);
+
+    $client = Mockery::mock(MagangHubClient::class);
+    $client->shouldReceive('participantProfile')->once()->with('owner-token')->andReturn([
+        'participant_id' => null,
+        'name' => null,
+        'internship_start_date' => null,
+        'internship_end_date' => null,
+        'province_code' => null,
+        'regency_code' => null,
+        'off_days' => ['SATURDAY', 'SUNDAY'],
+    ]);
+    $client->shouldReceive('holidays')->once()->andReturn([]);
+    $client->shouldReceive('dailyLogsForDates')->twice()->andReturn([]);
+    app()->instance(MagangHubClient::class, $client);
+
+    Cache::put('maganghub:profile:'.$participantId, [
+        'participant_id' => null,
+        'name' => null,
+        'internship_start_date' => null,
+        'internship_end_date' => null,
+    ]);
+
+    $this->withUnencryptedCookies(['finwise_maganghub_visibility' => '1'])->actingAs($user);
+
+    livewireMagangHubDashboard()
+        ->assertSee('Firman Syahputra')
+        ->assertDontSee($participantId)
+        ->assertSee(__('ui.maganghub_period_number', ['number' => 3]))
+        ->call('previousMagangHubPeriod')
+        ->assertSet('magangHubPeriodOffset', -1)
+        ->assertSee(__('ui.maganghub_period_number', ['number' => 2]))
+        ->call('nextMagangHubPeriod')
+        ->assertSet('magangHubPeriodOffset', 0)
+        ->assertSee(__('ui.maganghub_period_number', ['number' => 3]));
+
+    expect(Cache::has('maganghub:profile:'.$participantId))->toBeFalse();
 });
 
 it('gets the participant ID and internship dates from the authenticated Monev profile', function () {
@@ -75,6 +142,59 @@ it('gets the participant ID and internship dates from the authenticated Monev pr
             'regency_code' => '1271',
             'off_days' => ['SATURDAY', 'SUNDAY'],
         ]);
+});
+
+it('identifies an unauthorized Monev profile token separately from temporary failures', function () {
+    Http::fake(fn (Request $request) => str_ends_with($request->url(), '/users/me')
+        ? Http::response(['message' => 'Unauthorized'], 401)
+        : Http::response([], 404));
+
+    expect(fn () => app(MagangHubClient::class)->participantProfile('expired-token'))
+        ->toThrow(MagangHubUnauthorizedException::class);
+});
+
+it('recognizes an explicit no-authority response without treating other forbidden responses as expired tokens', function () {
+    Http::fakeSequence()
+        ->push(['message' => 'No authority to access this resource'], 403)
+        ->push(['message' => 'Feature unavailable'], 403);
+
+    $client = app(MagangHubClient::class);
+    expect(fn () => $client->participantProfile('expired-token'))
+        ->toThrow(MagangHubUnauthorizedException::class)
+        ->and($client->participantProfile('valid-token')['participant_id'])->toBeNull();
+});
+
+it('disconnects the unauthorized MagangHub account without logging out finWise', function () {
+    Cache::flush();
+
+    $user = User::factory()->create();
+    $participantId = '24e8aaa8-d2ac-45e0-981e-0e268ba94f20';
+    $user->magangHubConnection()->create([
+        'participant_id' => $participantId,
+        'access_token' => 'expired-token',
+        'token_type' => 'Bearer',
+    ]);
+    Cache::put('maganghub:profile:'.$participantId, [
+        'participant_id' => $participantId,
+        'name' => 'Firman Syahputra',
+        'internship_start_date' => '2026-09-21',
+        'internship_end_date' => '2027-03-20',
+        'off_days' => ['SATURDAY', 'SUNDAY'],
+    ]);
+
+    $client = Mockery::mock(MagangHubClient::class);
+    $client->shouldReceive('holidays')->once()->andThrow(new MagangHubUnauthorizedException);
+    app()->instance(MagangHubClient::class, $client);
+
+    $this->withUnencryptedCookies(['finwise_maganghub_visibility' => '1'])->actingAs($user);
+    livewireMagangHubDashboard()
+        ->call('initializeMagangHubCalendar')
+        ->assertSet('magangHubNeedsReconnect', true)
+        ->assertSee(__('ui.maganghub_reconnect_required'))
+        ->assertSee('maganghub-username');
+
+    expect(auth()->id())->toBe($user->id)
+        ->and(MagangHubConnection::query()->where('user_id', $user->id)->exists())->toBeFalse();
 });
 
 it('follows the Monev login redirect and exchanges the SIAPKerja authorization code', function () {

@@ -209,6 +209,7 @@ class BloomGarden extends Component
         }
     }
 
+    /** @param array<string, mixed> $gameState */
     private function fillResources(array $gameState): void
     {
         $this->coins = (int) ($gameState['coins'] ?? 0);
@@ -254,15 +255,21 @@ class BloomGarden extends Component
             $selectedSave = $this->selectedSaveId
                 ? BloomGardenSave::query()->with('user')->find($this->selectedSaveId)
                 : null;
-            $gameState = $selectedSave?->game_state ?? [];
-            $fields = collect($gameState['fields'] ?? [])->map(fn (array $field, int $index): array => [
-                'name' => __('ui.admin_bloom_field_number', ['number' => $index + 1]),
-                'plots' => count($field['plots'] ?? []),
-                'planted' => collect($field['plots'] ?? [])->filter()->count(),
-                'unlocked' => (bool) ($field['unlocked'] ?? $index === 0),
-                'level' => (int) ($field['level'] ?? 0),
-            ])->values();
-            $inventory = collect($gameState['inventory'] ?? [])
+            $gameState = $selectedSave->game_state ?? [];
+            $fieldStates = is_array($gameState['fields'] ?? null) ? $gameState['fields'] : [];
+            $fields = collect($fieldStates)->map(function (array $field, int $index): array {
+                $plots = is_array($field['plots'] ?? null) ? $field['plots'] : [];
+
+                return [
+                    'name' => __('ui.admin_bloom_field_number', ['number' => $index + 1]),
+                    'plots' => count($plots),
+                    'planted' => collect($plots)->filter()->count(),
+                    'unlocked' => (bool) ($field['unlocked'] ?? $index === 0),
+                    'level' => (int) ($field['level'] ?? 0),
+                ];
+            })->values();
+            $inventoryItems = is_array($gameState['inventory'] ?? null) ? $gameState['inventory'] : [];
+            $inventory = collect($inventoryItems)
                 ->filter(fn ($count): bool => is_numeric($count) && (int) $count > 0)
                 ->map(fn ($count, $item): array => ['name' => str($item)->replace('_', ' ')->headline()->toString(), 'count' => (int) $count])
                 ->values();
@@ -270,7 +277,9 @@ class BloomGarden extends Component
         $locale = in_array(app()->getLocale(), ['id', 'en', 'ja'], true) ? app()->getLocale() : 'id';
         $translations = require lang_path($locale.'/ui.php');
         $plantNameKeys = array_flip($translations['bloom_text_sources'] ?? []);
-        $plantNames = collect($this->gameSettings['plants'])->mapWithKeys(function (array $plant, string $key) use ($translations, $plantNameKeys): array {
+        $plants = $this->gameSettings['plants'] ?? [];
+        $plants = is_array($plants) ? $plants : [];
+        $plantNames = collect($plants)->mapWithKeys(function (array $plant, string $key) use ($translations, $plantNameKeys): array {
             $sourceName = $plant['name'] ?? str($key)->headline()->toString();
             $translationKey = $plantNameKeys[$sourceName] ?? null;
 

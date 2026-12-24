@@ -1,6 +1,6 @@
 <?php
 
-use App\Livewire\Analysis;
+use App\Livewire\Finance\Analysis;
 use App\Models\Budget;
 use App\Models\Category;
 use App\Models\User;

@@ -1,6 +1,9 @@
 <?php
 
-use App\Livewire\Dashboard;
+use App\Livewire\Finance\Analysis;
+use App\Livewire\Finance\Categories;
+use App\Livewire\Finance\Dashboard;
+use App\Livewire\Finance\SavingsGoals;
 use App\Models\Account;
 use App\Models\Budget;
 use App\Models\Category;
@@ -8,6 +11,17 @@ use App\Models\Transaction;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
+
+it('registers finance pages under their established Livewire names', function () {
+    foreach ([
+        Dashboard::class => 'dashboard',
+        Analysis::class => 'analysis',
+        Categories::class => 'categories',
+        SavingsGoals::class => 'savings-goals',
+    ] as $component => $name) {
+        expect(app('livewire.finder')->normalizeName($component))->toBe($name);
+    }
+});
 
 it('shows how much of the monthly budget remains after expenses', function () {
     $user = User::factory()->create();
@@ -31,7 +45,7 @@ it('shows how much of the monthly budget remains after expenses', function () {
 });
 
 it('applies the selected text color to the dashboard budget summary', function () {
-    expect(file_get_contents(resource_path('css/app.css')))
+    expect(file_get_contents(resource_path('css/features/finance.css')))
         ->toContain('html[data-text-color] .dashboard-budget-card { color: var(--user-text-color); }');
 });
 
@@ -133,7 +147,8 @@ it('shows a closable PWA install prompt above the bottom navigation', function (
 
 it('limits the PWA install prompt to uninstalled apps and the active session', function () {
     $offlineScript = file_get_contents(public_path('offline.js'));
-    $styles = file_get_contents(resource_path('css/app.css'));
+    $navigationStyles = file_get_contents(resource_path('css/layouts/navigation.css'));
+    $screenStyles = file_get_contents(resource_path('css/layouts/screen.css'));
 
     expect($offlineScript)
         ->toContain("window.addEventListener('beforeinstallprompt'")
@@ -146,8 +161,11 @@ it('limits the PWA install prompt to uninstalled apps and the active session', f
         ->toContain('sessionStorage.removeItem(installDismissalKey)')
         ->toContain("getAttribute('wire:click') === 'logout'");
 
-    expect($styles)
-        ->toContain('#pwa-install-prompt { view-transition-name: app-pwa-install-prompt; }')
+    expect($navigationStyles)
+        ->toContain('#pwa-install-prompt {')
+        ->toContain('view-transition-name: app-pwa-install-prompt;');
+
+    expect($screenStyles)
         ->toContain('::view-transition-new(app-pwa-install-prompt)')
         ->toContain('animation: none !important;');
 });

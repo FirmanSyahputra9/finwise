@@ -658,6 +658,7 @@ trait PlaysSoloQuizAttempt
             && now()->timestamp >= $this->activeCategoryTimerEndAt();
     }
 
+    /** @return array{active_category_index: int, active_started_at: int|null, elapsed_seconds_by_category: array<int, int>} */
     private function categoryTimerState(): array
     {
         return [
@@ -873,6 +874,15 @@ trait PlaysSoloQuizAttempt
 
         $this->activeAttemptId = $attempt->id;
         $this->attemptSettings = $settings;
+        $this->maxScorePointsHundredths = array_sum(array_map(static function (array $question): int {
+            if (! isset($question['choice_points'])) {
+                return QuizScoring::pointsToHundredths($question['points']);
+            }
+            $correctAnswers = $question['correct_answers'] ?? [];
+            $correctPoints = array_map(static fn (string $choiceId): int => QuizScoring::pointsToHundredths((string) ($question['choice_points'][$choiceId] ?? '0')), $correctAnswers);
+
+            return ($question['choice_selection_mode'] ?? 'single') === 'single' && $correctPoints !== [] ? max($correctPoints) : array_sum($correctPoints);
+        }, $attemptQuestions));
         $this->attemptQuestions = array_map(static function (array $question): array {
             unset($question['correct_answers'], $question['choice_points'], $question['explanation'], $question['selected_answers'], $question['answer_checked']);
 
@@ -883,14 +893,6 @@ trait PlaysSoloQuizAttempt
             $this->categoryElapsedSecondsByIndex = [];
             $this->persistCategoryTimerState();
         }
-        $this->maxScorePointsHundredths = array_sum(array_map(static function (array $question): int {
-            if (! isset($question['choice_points'])) {
-                return QuizScoring::pointsToHundredths($question['points']);
-            }
-            $correctPoints = array_map(static fn (string $choiceId): int => QuizScoring::pointsToHundredths((string) ($question['choice_points'][$choiceId] ?? '0')), $question['correct_answers']);
-
-            return ($question['choice_selection_mode'] ?? 'single') === 'single' ? max($correctPoints) : array_sum($correctPoints);
-        }, $attemptQuestions));
         $this->answerChecked = false;
     }
 
@@ -1044,7 +1046,7 @@ trait PlaysSoloQuizAttempt
                 : ($correct ? QuizScoring::pointsToHundredths((string) $question['points']) : 0);
             if (isset($question['choice_points'])) {
                 $correctPoints = array_map(static fn (string $choiceId): int => QuizScoring::pointsToHundredths((string) ($question['choice_points'][$choiceId] ?? '0')), $question['correct_answers'] ?? []);
-                $max = ($question['choice_selection_mode'] ?? 'single') === 'single' ? max($correctPoints) : array_sum($correctPoints);
+                $max = ($question['choice_selection_mode'] ?? 'single') === 'single' && $correctPoints !== [] ? max($correctPoints) : array_sum($correctPoints);
             } else {
                 $max = QuizScoring::pointsToHundredths((string) $question['points']);
             }

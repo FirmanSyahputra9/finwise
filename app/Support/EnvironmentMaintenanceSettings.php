@@ -23,7 +23,7 @@ class EnvironmentMaintenanceSettings
         return [
             'enabled' => $enabled,
             'message' => $message !== '' ? $message : null,
-            'retryAfter' => $retry !== false && $retry !== null && $retry > 0 ? $retry : null,
+            'retryAfter' => $retry !== false && $retry > 0 ? $retry : null,
         ];
     }
 }

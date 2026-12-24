@@ -15,10 +15,10 @@
             <label class="block text-sm font-medium">{{ __('ui.email') }}<input class="field mt-2" type="email" name="email" value="{{ old('email') }}" required autocomplete="email"></label>
             @error('email')<p class="text-sm text-red-600">{{ $message }}</p>@enderror
             <label for="password" class="block text-sm font-medium">{{ __('ui.new_password') }}</label>
-            <x-password-input id="password" name="password" required autocomplete="new-password" class="field mt-2 w-full" />
+            <x-forms.password-input id="password" name="password" required autocomplete="new-password" class="field mt-2 w-full" />
             @error('password')<p class="text-sm text-red-600">{{ $message }}</p>@enderror
             <label for="password_confirmation" class="block text-sm font-medium">{{ __('ui.repeat_password_short') }}</label>
-            <x-password-input id="password_confirmation" name="password_confirmation" required autocomplete="new-password" class="field mt-2 w-full" />
+            <x-forms.password-input id="password_confirmation" name="password_confirmation" required autocomplete="new-password" class="field mt-2 w-full" />
             <button class="btn w-full">{{ __('ui.register') }}</button>
         </form>
         <p class="auth-muted mt-6 text-center text-sm">{{ __('ui.already_account') }} <a class="auth-link font-semibold" href="{{ route('login') }}">{{ __('ui.login') }}</a></p>

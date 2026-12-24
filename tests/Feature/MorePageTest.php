@@ -14,8 +14,8 @@ it('shows the custom quiz icon on the more page', function () {
         ->assertSee('viewBox="0 0 240 240"', false)
         ->assertSee('fill="#534AB7"', false)
         ->assertSee('data-game-icon="bloom"', false)
-        ->assertSee('data-fit-amount data-fit-min-size="10" class="block min-w-0 flex-1 whitespace-nowrap">Bloom Garden</span>', false)
-        ->assertSee('data-fit-amount data-fit-min-size="10" class="block min-w-0 flex-1 whitespace-nowrap">'.e(__('ui.mario_game')).'</span>', false);
+        ->assertSee('data-fit-amount data-game-title data-fit-min-size="10" class="block min-w-0 flex-1 whitespace-nowrap">'.e(__('ui.bloom_game')).'</span>', false)
+        ->assertSee('data-fit-amount data-game-title data-fit-min-size="10" class="block min-w-0 flex-1 whitespace-nowrap">'.e(__('ui.mario_game')).'</span>', false);
 });
 
 it('shows the unfinished active room count on the quiz shortcut', function () {

@@ -1,0 +1,76 @@
+/* Preferensi tampilan pengguna: ukuran teks, font, aksen, dan tema. */
+html[data-font-size="14"] { font-size: 14px; }
+html[data-font-size="16"] { font-size: 16px; }
+html[data-font-size="18"] { font-size: 18px; }
+html[data-font-size="20"] { font-size: 20px; }
+
+html[data-font="system"] {
+    --font-poppins: ui-sans-serif, system-ui, sans-serif;
+    --font-spartan: ui-sans-serif, system-ui, sans-serif;
+}
+html[data-font="arial"] {
+    --font-poppins: Arial, Helvetica, sans-serif;
+    --font-spartan: Arial, Helvetica, sans-serif;
+}
+html[data-font="georgia"] {
+    --font-poppins: Georgia, 'Times New Roman', serif;
+    --font-spartan: Georgia, 'Times New Roman', serif;
+}
+
+html[data-accent="green"] {
+    --color-main: #00d09e;
+    --color-ocean: #008f72;
+    --color-blue: #00a982;
+    --color-sky: #62daba;
+}
+html[data-accent="blue"] {
+    --color-main: #3984d8;
+    --color-ocean: #1559aa;
+    --color-blue: #3377c0;
+    --color-sky: #5f9ddd;
+}
+html[data-accent="pink"] {
+    --color-main: #e779ad;
+    --color-ocean: #bc4e83;
+    --color-blue: #cf5b91;
+    --color-on-blue: #071512;
+    --color-sky: #e895bb;
+}
+html[data-accent="purple"] {
+    --color-main: #9272dc;
+    --color-ocean: #6848b4;
+    --color-blue: #7658c3;
+    --color-sky: #aa91e4;
+}
+html[data-accent="orange"] {
+    --color-main: #f0a24d;
+    --color-ocean: #c87827;
+    --color-blue: #d78737;
+    --color-sky: #f2b66f;
+}
+html[data-accent="red"] {
+    --color-main: #e66e70;
+    --color-ocean: #bd4549;
+    --color-blue: #c64a4e;
+    --color-sky: #e58b8d;
+}
+
+html[data-theme="dark"] {
+    color-scheme: dark;
+    --color-mint: #10191d;
+    --color-light: #1b292e;
+    --color-dark: #24383e;
+    --color-ink: #e5eff0;
+    --color-nav: #e5eff0;
+    --color-on-sky: #f1fff3;
+    --color-on-nav: #071512;
+    --color-pagination-surface: rgb(16 25 29 / 78%);
+    --app-shell-background: radial-gradient(ellipse at 50% 0, color-mix(in srgb, var(--color-main) 12%, var(--color-shell-glow-dark)) 0, var(--color-shell-pattern-dark) 57%, var(--color-shell-background-dark) 100%);
+}
+
+html[data-accent="green"], html[data-accent="orange"] { --color-on-blue: #093030; }
+html[data-accent="green"], html[data-accent="orange"], html[data-accent="pink"] { --color-on-main: #093030; }
+html[data-accent="blue"], html[data-accent="purple"], html[data-accent="red"] { --color-on-main: #071512; }
+html[data-accent="green"], html[data-accent="orange"], html[data-theme="dark"] { --color-on-ocean: #071512; }
+html[data-accent="blue"], html[data-accent="pink"], html[data-accent="purple"], html[data-accent="red"] { --color-on-ocean: var(--color-white); }
+html[data-accent="blue"], html[data-accent="purple"], html[data-accent="red"], html[data-theme="dark"] { --color-on-blue: var(--color-white); }

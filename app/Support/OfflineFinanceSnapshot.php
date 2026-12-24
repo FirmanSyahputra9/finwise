@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\DB;
 
 class OfflineFinanceSnapshot
 {
+    /** @return array<string, mixed> */
     public static function forCurrentUser(): array
     {
         $now = now();

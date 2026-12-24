@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -125,13 +126,42 @@ class Database extends Component
             $pdo = DB::connection()->getPdo();
             $pdo->exec('PRAGMA query_only = ON');
             $statement = $pdo->query(rtrim($normalized, ';'));
+            if ($statement === false) {
+                throw new \RuntimeException('SQL query did not return a statement.');
+            }
+            $resultColumns = [];
+            for ($index = 0; $index < $statement->columnCount(); $index++) {
+                $metadata = $statement->getColumnMeta($index);
+                if (is_array($metadata)) {
+                    $resultColumns[] = $metadata['name'];
+                }
+            }
             $rows = $statement->fetchAll(\PDO::FETCH_ASSOC);
-            $this->sqlColumns = array_values(array_keys($rows[0] ?? []));
-            $this->sqlRows = array_slice($rows, 0, 100);
+            $this->sqlRows = [];
+            foreach (array_slice($rows, 0, 100) as $row) {
+                if (! is_array($row)) {
+                    continue;
+                }
+
+                $normalizedRow = [];
+                foreach ($row as $column => $value) {
+                    if (is_string($column)) {
+                        $normalizedRow[$column] = $value;
+                    }
+                }
+                $this->sqlRows[] = $normalizedRow;
+            }
+            $this->sqlColumns = array_keys($this->sqlRows[0] ?? []);
+            if ($this->sqlColumns === []) {
+                $this->sqlColumns = $resultColumns;
+            }
+            $this->sqlResultsActive = true;
             $this->detectSqlAction();
             if ($this->sqlActionTable !== null) {
                 $this->selectedTable = $this->sqlActionTable;
-                $this->sqlResultsActive = true;
+            } else {
+                $this->selectedTable = null;
+                $this->cancelEdit();
             }
         } catch (\Throwable $exception) {
             $this->sqlError = $exception->getMessage();
@@ -161,8 +191,14 @@ class Database extends Component
             return;
         }
 
-        $table = $match[1] ?: ($match[2] ?: ($match[3] ?: ($match[4] ?? null)));
-        if (! is_string($table) || ! in_array($table, $this->tables(), true)) {
+        $table = null;
+        foreach (array_slice($match, 1) as $candidate) {
+            if ($candidate !== '') {
+                $table = $candidate;
+                break;
+            }
+        }
+        if (! in_array($table, $this->tables(), true)) {
             return;
         }
 
@@ -327,7 +363,7 @@ class Database extends Component
         $this->resetValidation();
     }
 
-    public function render()
+    public function render(): View
     {
         $this->authorizeAdmin();
         $tables = $this->tables();
@@ -469,12 +505,12 @@ class Database extends Component
     /** @return list<string> */
     private function tables(): array
     {
-        return collect(Schema::getTables())
+        return array_values(collect(Schema::getTables())
             ->pluck('name')
             ->filter(fn (string $name): bool => ! in_array($name, self::HIDDEN_TABLES, true) && preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $name) === 1)
             ->sort()
             ->values()
-            ->all();
+            ->all());
     }
 
     /** @return list<string> */
@@ -493,16 +529,16 @@ class Database extends Component
             }
 
             foreach (Schema::getColumns($table) as $column) {
-                if (str_contains(mb_strtolower((string) ($column['name'] ?? '')), $term)) {
+                if (str_contains(mb_strtolower($column['name']), $term)) {
                     return true;
                 }
             }
 
             foreach (Schema::getIndexes($table) as $index) {
-                if (str_contains(mb_strtolower((string) ($index['name'] ?? '')), $term)) {
+                if (str_contains(mb_strtolower($index['name']), $term)) {
                     return true;
                 }
-                foreach ($index['columns'] ?? [] as $column) {
+                foreach ($index['columns'] as $column) {
                     if (str_contains(mb_strtolower((string) $column), $term)) {
                         return true;
                     }
@@ -511,10 +547,10 @@ class Database extends Component
 
             foreach (Schema::getForeignKeys($table) as $foreignKey) {
                 $foreignText = implode(' ', [
-                    (string) ($foreignKey['name'] ?? ''),
-                    (string) ($foreignKey['foreign_table'] ?? ''),
-                    implode(' ', $foreignKey['columns'] ?? []),
-                    implode(' ', $foreignKey['foreign_columns'] ?? []),
+                    (string) $foreignKey['name'],
+                    $foreignKey['foreign_table'],
+                    implode(' ', $foreignKey['columns']),
+                    implode(' ', $foreignKey['foreign_columns']),
                 ]);
                 if (str_contains(mb_strtolower($foreignText), $term)) {
                     return true;
@@ -541,7 +577,7 @@ class Database extends Component
 
     private function primaryKey(string $table): ?string
     {
-        $primary = collect(Schema::getIndexes($table))->first(fn (array $index): bool => $index['primary'] ?? false);
+        $primary = collect(Schema::getIndexes($table))->first(fn (array $index): bool => $index['primary']);
         $columns = $primary['columns'] ?? [];
 
         return count($columns) === 1 ? $columns[0] : null;
@@ -554,7 +590,7 @@ class Database extends Component
 
         return array_values(array_filter(Schema::getColumns($table), fn (array $column): bool => $column['name'] !== $primaryKey
             && $column['name'] !== 'deleted_at'
-            && ! ($column['auto_increment'] ?? false)
+            && ! $column['auto_increment']
             && $this->isVisibleColumn($column['name'])));
     }
 
@@ -596,13 +632,13 @@ class Database extends Component
         }
 
         foreach (Schema::getTables() as $candidate) {
-            $candidateName = $candidate['name'] ?? null;
-            if (! is_string($candidateName) || preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $candidateName) !== 1) {
+            $candidateName = $candidate['name'];
+            if (preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $candidateName) !== 1) {
                 continue;
             }
 
             foreach (Schema::getForeignKeys($candidateName) as $foreignKey) {
-                if (($foreignKey['foreign_table'] ?? null) === $table) {
+                if ($foreignKey['foreign_table'] === $table) {
                     return false;
                 }
             }
@@ -618,13 +654,13 @@ class Database extends Component
         }
 
         foreach (Schema::getTables() as $candidate) {
-            $candidateName = $candidate['name'] ?? null;
-            if (! is_string($candidateName) || preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $candidateName) !== 1) {
+            $candidateName = $candidate['name'];
+            if (preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $candidateName) !== 1) {
                 continue;
             }
 
             foreach (Schema::getForeignKeys($candidateName) as $foreignKey) {
-                if (($foreignKey['foreign_table'] ?? null) === $table) {
+                if ($foreignKey['foreign_table'] === $table) {
                     return false;
                 }
             }

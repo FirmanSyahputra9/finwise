@@ -4,6 +4,7 @@ namespace App\Livewire;
 
 use App\Support\DeletionRetention;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\View\View;
 use Livewire\Attributes\On;
 use Livewire\Component;
 
@@ -37,8 +38,8 @@ class DeletionUndo extends Component
         $this->dispatch('deletion-undone');
     }
 
-    public function render()
+    public function render(): View
     {
-        return view('livewire.deletion-undo');
+        return view('livewire.shared.deletion-undo');
     }
 }

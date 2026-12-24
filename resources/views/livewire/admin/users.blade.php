@@ -1,4 +1,4 @@
-<x-screen :title="__('ui.admin_users')" :subtitle="__('ui.admin_users_subtitle')" :exit-to-more="true">
+<x-layout.screen :title="__('ui.admin_users')" :subtitle="__('ui.admin_users_subtitle')" :exit-to-more="true">
     <div wire:poll.15s class="space-y-4">
         @if (session('status'))
             <p class="flex items-center gap-2 rounded-xl bg-white px-4 py-3 text-sm text-dark"><x-icon name="check" class="size-4 shrink-0 text-nav" />{{ session('status') }}</p>
@@ -8,7 +8,7 @@
             <div class="flex items-center justify-between gap-2">
                 <div><h2 class="font-semibold">{{ __('ui.admin_active_users') }}</h2><p class="text-xs text-dark/60">{{ __('ui.admin_active_user_count', ['count' => $onlineUsers->count()]) }}</p></div>
                 @if ($sessionControlAvailable)
-                    <button type="button" wire:click="endOtherSessions" wire:loading.attr="disabled" wire:target="endOtherSessions" data-confirm="{{ __('ui.admin_end_sessions_confirm') }}" class="button-danger rounded-xl px-3 py-2 text-xs font-semibold disabled:opacity-50">{{ __('ui.admin_end_sessions') }}</button>
+                    <x-ui.button type="button" variant="danger" wire:click="endOtherSessions" wire:loading.attr="disabled" wire:target="endOtherSessions" data-confirm="{{ __('ui.admin_end_sessions_confirm') }}" class="rounded-xl px-3 py-2 text-xs font-semibold disabled:opacity-50">{{ __('ui.admin_end_sessions') }}</x-ui.button>
                 @endif
             </div>
             @if (! $sessionControlAvailable)
@@ -34,8 +34,8 @@
                 <h2 class="flex items-center gap-2 font-semibold"><x-icon name="{{ $creating ? 'user-plus' : 'edit' }}" class="size-4 text-nav" />{{ $creating ? __('ui.admin_user_create') : __('ui.admin_user_edit') }}</h2>
                 <label class="block text-sm">{{ __('ui.name') }}<input id="admin-edit-name" name="name" wire:model="name" class="field mt-1 w-full">@error('name')<span class="text-xs text-red-600">{{ $message }}</span>@enderror</label>
                 <label class="block text-sm">{{ __('ui.email') }}<input id="admin-edit-email" name="email" type="email" wire:model="email" class="field mt-1 w-full">@error('email')<span class="text-xs text-red-600">{{ $message }}</span>@enderror</label>
-                <div class="block text-sm"><label for="admin-user-password">{{ __('ui.admin_user_password') }}</label><x-password-input id="admin-user-password" wire:model="password" autocomplete="new-password" class="field mt-1 w-full" />@error('password')<span class="text-xs text-red-600">{{ $message }}</span>@enderror</div>
-                <div class="block text-sm"><label for="admin-user-password-confirmation">{{ __('ui.admin_user_password_confirmation') }}</label><x-password-input id="admin-user-password-confirmation" wire:model="passwordConfirmation" autocomplete="new-password" class="field mt-1 w-full" />@error('passwordConfirmation')<span class="text-xs text-red-600">{{ $message }}</span>@enderror</div>
+                <div class="block text-sm"><label for="admin-user-password">{{ __('ui.admin_user_password') }}</label><x-forms.password-input id="admin-user-password" wire:model="password" autocomplete="new-password" class="field mt-1 w-full" />@error('password')<span class="text-xs text-red-600">{{ $message }}</span>@enderror</div>
+                <div class="block text-sm"><label for="admin-user-password-confirmation">{{ __('ui.admin_user_password_confirmation') }}</label><x-forms.password-input id="admin-user-password-confirmation" wire:model="passwordConfirmation" autocomplete="new-password" class="field mt-1 w-full" />@error('passwordConfirmation')<span class="text-xs text-red-600">{{ $message }}</span>@enderror</div>
                 @if ($editingUserId)<p class="text-xs text-dark/60">{{ __('ui.admin_user_password_hint') }}</p>@endif
                 <div class="flex gap-2"><button class="primary-button inline-flex size-11 items-center justify-center" type="submit" aria-label="{{ __('ui.save') }}" title="{{ __('ui.save') }}"><x-icon name="check" class="size-5" /></button><button class="secondary-button inline-flex size-11 items-center justify-center" type="button" wire:click="cancelEdit" aria-label="{{ __('ui.cancel') }}" title="{{ __('ui.cancel') }}"><x-icon name="close" class="size-5" /></button></div>
             </form>
@@ -54,4 +54,4 @@
         </div>
         <div>{{ $users->links() }}</div>
     </div>
-</x-screen>
+</x-layout.screen>

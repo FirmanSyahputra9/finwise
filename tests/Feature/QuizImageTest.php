@@ -1,6 +1,6 @@
 <?php
 
-use App\Livewire\Quiz as QuizLibrary;
+use App\Livewire\Quiz\Quiz as QuizLibrary;
 use App\Models\Quiz;
 use App\Models\QuizImage;
 use App\Models\User;
@@ -98,7 +98,9 @@ it('requires one uploaded image for each image token when saving a quiz', functi
         ->set('questions.0.choices.D', 'Opsi D')
         ->set('questions.0.answers', ['A'])
         ->call('saveQuiz')
-        ->assertHasErrors(['questions.0.prompt']);
+        ->assertDispatched('app-toast', message: __('ui.quiz_image_missing'), type: 'error');
+
+    expect(Quiz::query()->where('title', 'Token tanpa gambar')->exists())->toBeFalse();
 });
 
 it('renders multiple image tokens in order as inline images', function () {

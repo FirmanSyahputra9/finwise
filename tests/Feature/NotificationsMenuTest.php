@@ -115,11 +115,12 @@ it('formats notification time in the application timezone before rendering', fun
     $this->actingAs($user);
     config(['app.display_timezone' => 'Asia/Jakarta']);
 
-    $notification = $user->notifications()->first();
-    $notification->forceFill(['created_at' => now('UTC')->setTime(5, 7)])->save();
+    $notification = $user->notifications()->where('type', FinanceActivityNotification::class)->firstOrFail();
+    $createdAt = now('UTC')->subDay()->setTime(5, 7);
+    $notification->forceFill(['created_at' => $createdAt])->save();
 
     Livewire::test(NotificationsMenu::class)
-        ->assertSee('12:07')
+        ->assertSee('title="'.$createdAt->copy()->timezone('Asia/Jakarta')->translatedFormat('j M Y, H:i').'"', false)
         ->assertSee('datetime="'.$notification->created_at->toIso8601String().'"', false);
 });
 

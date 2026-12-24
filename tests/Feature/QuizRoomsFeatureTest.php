@@ -1,8 +1,10 @@
 <?php
 
-use App\Livewire\Quiz as QuizLibrary;
-use App\Livewire\QuizRoomPage;
-use App\Livewire\QuizRooms;
+use App\Livewire\Quiz\Quiz as QuizLibrary;
+use App\Livewire\Quiz\QuizRoomPage;
+use App\Livewire\Quiz\QuizRooms;
+use App\Livewire\Quiz\QuizTeamGame;
+use App\Livewire\Quiz\QuizTeams;
 use App\Models\Quiz;
 use App\Models\QuizAttempt;
 use App\Models\QuizRoom;
@@ -10,6 +12,18 @@ use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
+
+it('registers quiz pages under their established Livewire names', function () {
+    foreach ([
+        QuizLibrary::class => 'quiz',
+        QuizRoomPage::class => 'quiz-room-page',
+        QuizRooms::class => 'quiz-rooms',
+        QuizTeams::class => 'quiz-teams',
+        QuizTeamGame::class => 'quiz-team-game',
+    ] as $component => $name) {
+        expect(app('livewire.finder')->normalizeName($component))->toBe($name);
+    }
+});
 
 function roomQuiz(User $owner, string $title = 'Room quiz'): Quiz
 {
@@ -495,7 +509,7 @@ it('paginates room participants and leaderboard and places my result above them'
     expect(strpos($html, __('ui.quiz_room_my_result')))->toBeLessThan(strpos($html, __('ui.quiz_room_members')))
         ->and(substr_count($html, 'wire:key="room-member-'))->toBe(5)
         ->and(substr_count($html, 'sticky bottom-[96px]'))->toBe(2)
-        ->and(substr_count($html, 'bg-white/95'))->toBe(2)
+        ->and(substr_count($html, 'bg-pagination-surface'))->toBe(2)
         ->and($members)->toHaveCount(12);
 
     $component->call('gotoPage', 2, 'membersPage')

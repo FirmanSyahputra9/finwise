@@ -1,0 +1,29 @@
+/* Struktur shell aplikasi dan layer pattern latar. */
+html[data-pattern="fuzzy-duck-40"] body,
+html[data-pattern="rare-snake-68"] body {
+    background-color: var(--pattern-accent) !important;
+}
+html[data-pattern="fuzzy-duck-40"] body > div.relative,
+html[data-pattern="rare-snake-68"] body > div.relative {
+    background-color: transparent !important;
+}
+html[data-pattern="fuzzy-duck-40"] body,
+html[data-pattern="rare-snake-68"] body,
+html[data-pattern="fuzzy-duck-40"] body > div.relative,
+html[data-pattern="rare-snake-68"] body > div.relative { isolation: isolate; }
+html[data-pattern="fuzzy-duck-40"] body > div.relative::before,
+html[data-pattern="rare-snake-68"] body > div.relative::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    min-height: 100dvh;
+    z-index: -1;
+    pointer-events: none;
+}
+
+
+.app-shell { width: min(100%, 430px); max-width: 430px; margin-inline: auto; background: var(--app-shell-background) !important; }
+html[data-pattern] .app-shell { background: transparent !important; }
+html[data-pattern] .app-shell::before { opacity: .1; }
+html[data-theme="dark"][data-pattern] body { background-color: var(--color-shell-pattern-dark) !important; }
+html[data-theme="dark"][data-pattern] .app-shell::before { opacity: .14; }

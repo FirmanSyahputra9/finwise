@@ -13,6 +13,7 @@ use App\Support\OfflineFinanceSnapshot;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
+use Illuminate\View\View;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -57,6 +58,7 @@ class Index extends Component
         $this->account_id = Account::value('id');
     }
 
+    /** @return array<string, array<int, mixed>> */
     protected function rules(): array
     {
         return [
@@ -217,7 +219,7 @@ class Index extends Component
         }
     }
 
-    public function render()
+    public function render(): View
     {
         $accounts = Account::all();
         $allCategories = Category::orderBy('name')->get();

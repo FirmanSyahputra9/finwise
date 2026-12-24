@@ -4,7 +4,7 @@ use Illuminate\Support\Facades\File;
 
 it('gives every Blade form field an id or name', function () {
     foreach (File::allFiles(resource_path('views')) as $view) {
-        if ($view->getFilename() === 'password-input.blade.php') {
+        if (in_array($view->getFilename(), ['input.blade.php', 'password-input.blade.php', 'select.blade.php'], true)) {
             continue;
         }
 
@@ -17,9 +17,31 @@ it('gives every Blade form field an id or name', function () {
     }
 });
 
+it('passes an id or name to every select component', function () {
+    foreach (File::allFiles(resource_path('views')) as $view) {
+        preg_match_all('/<x-forms\.select\b(?:(?!>).)*>/is', File::get($view->getPathname()), $components);
+
+        foreach ($components[0] as $component) {
+            expect(preg_match('/\s(?:id|name)\s*=/i', $component))
+                ->toBe(1, $view->getRelativePathname().' has a select component without id or name: '.$component);
+        }
+    }
+});
+
+it('passes an id or name to every generic input component', function () {
+    foreach (File::allFiles(resource_path('views')) as $view) {
+        preg_match_all('/<x-forms\.input\b(?:(?!>).)*>/is', File::get($view->getPathname()), $components);
+
+        foreach ($components[0] as $component) {
+            expect(preg_match('/\s(?:id|name)\s*=/i', $component))
+                ->toBe(1, $view->getRelativePathname().' has a generic input component without id or name: '.$component);
+        }
+    }
+});
+
 it('passes an id or name to every password input component', function () {
     foreach (File::allFiles(resource_path('views')) as $view) {
-        preg_match_all('/<x-password-input\b(?:(?!>).)*>/is', File::get($view->getPathname()), $components);
+        preg_match_all('/<x-forms\.password-input\b(?:(?!>).)*>/is', File::get($view->getPathname()), $components);
 
         foreach ($components[0] as $component) {
             expect(preg_match('/\s(?:id|name)\s*=/i', $component))

@@ -8,7 +8,11 @@ use App\Models\Transaction;
 
 trait HasSummary
 {
-    /** Saldo total + pemasukan/pengeluaran bulan ini, dipakai header beberapa halaman. */
+    /**
+     * Saldo total + pemasukan/pengeluaran bulan ini, dipakai header beberapa halaman.
+     *
+     * @return array{balance: int, income: int, expense: int}
+     */
     protected function summary(): array
     {
         $now = now();

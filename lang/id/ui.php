@@ -1634,6 +1634,7 @@ return [
     'maganghub_connect' => 'Hubungkan dan periksa absensi',
     'maganghub_login_error' => 'Tidak dapat login atau membaca absensi MagangHub. Periksa akun dan coba lagi.',
     'maganghub_daily_log_error' => 'Catatan harian belum dapat dimuat. Coba lagi nanti.',
+    'maganghub_reconnect_required' => 'Akses absensi MagangHub ditolak. Hubungkan ulang akun MagangHub untuk melanjutkan.',
     'maganghub_error_start' => 'Monev tidak mengarahkan ke halaman login SIAPKerja. Coba lagi nanti.',
     'maganghub_error_sso_page' => 'Halaman login SIAPKerja tidak dapat dibaca. Alur login mungkin berubah.',
     'maganghub_error_login' => 'Login SIAPKerja gagal. Periksa akun atau verifikasi tambahan.',

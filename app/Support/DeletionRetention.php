@@ -36,6 +36,7 @@ class DeletionRetention
         });
     }
 
+    /** @return Collection<int, array{type: string, id: int|string, label: string, deletedAt: mixed}> */
     public function recentlyDeleted(User $user): Collection
     {
         $cutoff = now()->subDays(self::GRACE_DAYS);
@@ -64,6 +65,7 @@ class DeletionRetention
         return $items->sortByDesc('deletedAt')->values();
     }
 
+    /** @return array{type: string, id: int|string, label: string, deletedAt: mixed} */
     private function item(string $type, int|string $id, string $label, mixed $deletedAt): array
     {
         return compact('type', 'id', 'label', 'deletedAt');

@@ -10,8 +10,9 @@ use App\Models\ChatMessage;
 use App\Models\ChatReadPosition;
 use App\Models\User;
 use App\Notifications\ChatActivityNotification;
+use App\Notifications\ChatMentionNotification;
 use App\Support\ActiveUsers;
-use App\Support\ChatConversationUuid;
+use App\Support\Chat\ChatConversationUuid;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -36,7 +37,7 @@ it('sends a connection request using the formatted account ID', function () {
         ->assertDispatched('app-toast');
 
     expect(ChatConnection::query()->where('requested_by', $sender->id)->where('status', 'pending')->exists())->toBeTrue()
-        ->and($receiver->notifications()->first()->data)->toMatchArray([
+        ->and($receiver->notifications()->where('type', ChatActivityNotification::class)->firstOrFail()->data)->toMatchArray([
             'type' => 'chat_connection_request',
             'title_key' => 'chat_connection_request_title',
             'message_key' => 'chat_connection_request_message',
@@ -160,13 +161,13 @@ it('adds in-app notifications for individually mentioned and all group members',
         ->call('send')
         ->assertHasNoErrors();
 
-    expect($mira->notifications()->count())->toBe(1)
-        ->and($mira->notifications()->first()->data)->toMatchArray([
+    expect($mira->notifications()->where('type', ChatMentionNotification::class)->count())->toBe(1)
+        ->and($mira->notifications()->where('type', ChatMentionNotification::class)->firstOrFail()->data)->toMatchArray([
             'title_key' => 'chat_mention_title',
             'message_key' => 'chat_mention_message',
             'message_params' => ['sender' => $owner->name, 'conversation' => $group->name],
         ])
-        ->and($budi->notifications()->count())->toBe(0);
+        ->and($budi->notifications()->where('type', ChatMentionNotification::class)->count())->toBe(0);
 
     Livewire::actingAs($owner)->test(Chat::class)
         ->set('selectedGroup', $group->id)
@@ -174,10 +175,10 @@ it('adds in-app notifications for individually mentioned and all group members',
         ->call('send')
         ->assertHasNoErrors();
 
-    expect($mira->notifications()->count())->toBe(2)
-        ->and($budi->notifications()->count())->toBe(1)
-        ->and($owner->notifications()->count())->toBe(0)
-        ->and($outsider->notifications()->count())->toBe(0);
+    expect($mira->notifications()->where('type', ChatMentionNotification::class)->count())->toBe(2)
+        ->and($budi->notifications()->where('type', ChatMentionNotification::class)->count())->toBe(1)
+        ->and($owner->notifications()->where('type', ChatActivityNotification::class)->count())->toBe(0)
+        ->and($outsider->notifications()->where('type', ChatActivityNotification::class)->count())->toBe(0);
 });
 
 it('allows text chat only after the recipient accepts the connection', function () {
@@ -214,7 +215,7 @@ it('allows text chat only after the recipient accepts the connection', function 
 
     expect($requestNotification->fresh()->read_at)->not->toBeNull();
 
-    expect($sender->notifications()->first()->data)->toMatchArray([
+    expect($sender->notifications()->where('type', ChatActivityNotification::class)->firstOrFail()->data)->toMatchArray([
         'title_key' => 'chat_connection_accepted_title',
         'message_key' => 'chat_connection_accepted_message',
         'message_params' => ['actor' => $receiver->name],
@@ -431,7 +432,7 @@ it('creates a group with connected contacts and allows members to send encrypted
     $group = ChatGroup::where('name', 'Keluarga')->firstOrFail();
     expect($group->members()->whereKey($admin->id)->first()->pivot->role)->toBe('admin')
         ->and($group->members()->whereKey($member->id)->exists())->toBeTrue()
-        ->and($member->notifications()->first()->data)->toMatchArray([
+        ->and($member->notifications()->where('type', ChatActivityNotification::class)->firstOrFail()->data)->toMatchArray([
             'title_key' => 'chat_group_added_title',
             'message_key' => 'chat_group_added_message',
             'message_params' => ['actor' => $admin->name, 'group' => $group->name],
@@ -480,7 +481,7 @@ it('lets group admins manage members and delete the complete group history', fun
         ->call('inviteToGroup', $group->id)
         ->assertHasNoErrors();
     expect($group->members()->whereKey($member->id)->exists())->toBeTrue()
-        ->and($member->notifications()->first()->data)->toMatchArray([
+        ->and($member->notifications()->where('type', ChatActivityNotification::class)->firstOrFail()->data)->toMatchArray([
             'title_key' => 'chat_group_added_title',
             'message_key' => 'chat_group_added_message',
             'message_params' => ['actor' => $admin->name, 'group' => $group->name],
@@ -490,7 +491,7 @@ it('lets group admins manage members and delete the complete group history', fun
         ->call('removeGroupMember', $group->id, $member->id)
         ->assertHasNoErrors();
     expect($group->members()->whereKey($member->id)->exists())->toBeFalse()
-        ->and($member->notifications()->count())->toBe(2)
+        ->and($member->notifications()->where('type', ChatActivityNotification::class)->count())->toBe(2)
         ->and($member->notifications()->where('data->message_key', 'chat_group_removed_message')->first()->data)->toMatchArray([
             'title_key' => 'chat_group_removed_title',
             'message_key' => 'chat_group_removed_message',

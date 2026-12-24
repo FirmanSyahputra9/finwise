@@ -4,8 +4,8 @@ use App\Livewire\NotificationsMenu;
 use App\Models\PushSubscription;
 use App\Models\User;
 use App\Notifications\FinanceActivityNotification;
-use App\Support\WebPushSender;
-use App\Support\WebPushSettings;
+use App\Support\WebPush\WebPushSender;
+use App\Support\WebPush\WebPushSettings;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 

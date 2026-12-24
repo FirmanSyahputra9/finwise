@@ -41,4 +41,7 @@ yarn-error.log
 /opencode.jsonc
 /catatan.log
 /docs
+!/docs/
+/docs/*
+/docs/modularization/
 /.htaccess

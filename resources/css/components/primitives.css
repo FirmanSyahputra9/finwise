@@ -1,0 +1,77 @@
+@layer components {
+    .menu-link {
+        @apply flex items-center gap-3 rounded-2xl p-4 text-sm font-medium;
+        background-color: var(--color-mint);
+    }
+    .empty-state {
+        @apply rounded-xl p-4 text-sm;
+        background-color: color-mix(in srgb, var(--color-light) 70%, var(--color-mint));
+    }
+    .menu-link,
+    .empty-state { color: var(--user-text-color); }
+    .summary-amount {
+        @apply block w-full min-w-0 max-w-full overflow-hidden whitespace-nowrap text-center leading-tight;
+    }
+    .modal-backdrop {
+        @apply fixed inset-0 z-40 grid place-items-center bg-black/50 px-6;
+    }
+    .button-primary {
+        @apply bg-main text-on-main;
+    }
+    .button-secondary {
+        @apply bg-light text-dark;
+    }
+    .button-danger {
+        @apply bg-red-50 text-red-700;
+    }
+    .button-icon {
+        @apply grid place-items-center rounded-full;
+    }
+    .button-icon-primary {
+        @apply bg-main text-on-main;
+    }
+    .button-icon-neutral {
+        @apply bg-light text-dark;
+    }
+    .button-icon-danger {
+        @apply bg-red-100 text-red-700;
+    }
+    .quiz-choice-card {
+        @apply flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm;
+        border-color: color-mix(in srgb, var(--color-ink) 28%, transparent);
+    }
+    .quiz-choice-correct {
+        @apply border-emerald-500 bg-emerald-50 text-emerald-950;
+    }
+    .quiz-choice-incorrect {
+        @apply border-red-400 bg-red-50 text-red-950;
+    }
+    .profile-action {
+        @apply flex w-full items-center gap-4 text-left;
+    }
+    .profile-action-icon {
+        @apply grid h-[53px] w-14 place-items-center rounded-[22px] bg-sky;
+    }
+    .profile-action-label {
+        @apply text-[15px] font-medium text-ink;
+    }
+    .field {
+        @apply h-12 w-full min-w-0 max-w-full rounded-[16px] bg-light px-3 text-base text-dark outline-none placeholder:text-dark/50;
+    }
+    .transaction-amount {
+        @apply h-14 w-full min-w-0 max-w-full flex-1 border-0 bg-transparent p-0 text-right font-semibold tabular-nums text-dark outline-none placeholder:font-normal placeholder:text-dark/45;
+        font-size: clamp(1.125rem, 5vw, 1.5rem);
+    }
+    .transaction-control {
+        @apply h-12 w-full min-w-0 max-w-full rounded-[16px] bg-light px-3 text-base text-dark outline-none;
+    }
+    .label {
+        @apply mb-1.5 mt-4 block text-[15px] font-medium text-ink;
+    }
+    .btn {
+        @apply h-9 rounded-full bg-main px-10 text-[15px] font-medium text-on-main;
+    }
+    .btn-soft {
+        @apply h-9 rounded-full bg-light px-10 text-[15px] font-medium text-dark;
+    }
+}

@@ -1,0 +1,27 @@
+/* Guest authentication shell and account access surfaces. */
+.auth-shell { --app-shell-background: radial-gradient(ellipse at 50% 0, color-mix(in srgb, var(--color-main) 10%, var(--color-game-white)) 0, var(--color-auth-shell-mid) 57%, var(--color-auth-shell-end) 100%); }
+html[data-theme="dark"] .auth-shell { --app-shell-background: radial-gradient(ellipse at 50% 0, color-mix(in srgb, var(--color-main) 14%, var(--color-auth-shell-glow-dark)) 0, var(--color-auth-shell-mid-dark) 57%, var(--color-auth-shell-end-dark) 100%); }
+html[data-theme="dark"][data-pattern] body.auth-page { background-color: var(--color-auth-shell-mid-dark) !important; }
+.auth-title { color: var(--color-landing-ink); }
+.auth-home-link { border-color: var(--color-auth-home-border); background: var(--color-game-white); box-shadow: var(--shadow-auth-home); transition: transform .2s ease, background-color .2s ease, border-color .2s ease; }
+.auth-home-link:hover { transform: translateY(-2px); border-color: var(--color-auth-action-hover); background: var(--color-landing-accent-soft); }
+.auth-home-link:focus-visible { outline: 3px solid var(--color-auth-action-hover); outline-offset: 3px; }
+.auth-muted { color: var(--color-auth-muted); }
+.auth-link { text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: .2em; }
+.auth-brand, .auth-home-link, .auth-link { color: var(--color-auth-action); }
+.auth-card { border-color: var(--color-auth-card-border); background-color: var(--color-game-white); box-shadow: var(--shadow-auth-card); }
+.auth-card label { color: var(--color-auth-label); }
+.auth-card .field { border: 1px solid var(--color-auth-home-border); background-color: var(--color-game-white); color: var(--color-landing-ink); }
+.auth-card .field:focus { border-color: var(--color-auth-action-hover); outline: 3px solid var(--color-auth-focus-ring); outline-offset: 1px; }
+html[data-theme="dark"] .auth-title,
+html[data-theme="dark"] .auth-card .field { color: var(--color-neutral-dark-on-surface); }
+html[data-theme="dark"] .auth-brand,
+html[data-theme="dark"] .auth-link,
+html[data-theme="dark"] .auth-home-link { color: var(--color-auth-action-dark); }
+html[data-theme="dark"] .auth-home-link { border-color: var(--color-neutral-dark-border-subtle); background: var(--color-auth-surface-dark); }
+html[data-theme="dark"] .auth-home-link:hover { border-color: var(--color-auth-action-hover-dark); background: var(--color-neutral-dark-accent); }
+html[data-theme="dark"] .auth-muted { color: var(--color-auth-muted-dark); }
+html[data-theme="dark"] .auth-card { border-color: var(--color-auth-card-border-dark); background-color: var(--color-auth-surface-dark); box-shadow: var(--shadow-auth-card-dark); }
+html[data-theme="dark"] .auth-card label { color: var(--color-ink); }
+html[data-theme="dark"] .auth-card .field { border-color: var(--color-neutral-dark-border-subtle); background-color: var(--color-auth-field-dark); }
+html[data-theme="dark"] .auth-card .field:focus { border-color: var(--color-auth-action-hover-dark); outline-color: var(--color-auth-focus-ring-dark); }

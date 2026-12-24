@@ -1634,6 +1634,7 @@ return [
     'maganghub_password' => 'SIAPKerja パスワード',
     'maganghub_connect' => '接続して出席を確認', 'maganghub_login_error' => 'ログインまたは出席データを取得できませんでした。アカウントを確認してください。',
     'maganghub_daily_log_error' => '日次記録を読み込めませんでした。後でもう一度お試しください。',
+    'maganghub_reconnect_required' => 'MagangHubが出席情報へのアクセスを拒否しました。続行するにはMagangHubアカウントを再接続してください。',
     'maganghub_error_start' => 'Monev から SIAPKerja ログインへ移動できませんでした。後でもう一度お試しください。',
     'maganghub_error_sso_page' => 'SIAPKerja ログインページを読み込めません。ログイン手順が変更された可能性があります。',
     'maganghub_error_login' => 'SIAPKerja にログインできません。アカウントまたは追加認証を確認してください。',

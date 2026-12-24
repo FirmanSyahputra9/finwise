@@ -1,9 +1,9 @@
 <?php
 
 use App\Livewire\NotificationsMenu;
-use App\Livewire\Quiz as QuizPage;
-use App\Livewire\QuizTeamGame;
-use App\Livewire\QuizTeams;
+use App\Livewire\Quiz\Quiz as QuizPage;
+use App\Livewire\Quiz\QuizTeamGame;
+use App\Livewire\Quiz\QuizTeams;
 use App\Models\ChatConnection;
 use App\Models\ChatContactNickname;
 use App\Models\Quiz;

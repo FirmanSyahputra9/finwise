@@ -5,8 +5,8 @@ namespace App\Livewire\Concerns\Quiz;
 use App\Models\Quiz as QuizModel;
 use App\Support\Quiz\CategorizedQuizSerializer;
 use App\Support\Quiz\QuizImageStorage;
-use App\Support\QuizTextImporter;
-use App\Support\QuizTextParser;
+use App\Support\Quiz\QuizTextImporter;
+use App\Support\Quiz\QuizTextParser;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -612,7 +612,7 @@ trait ManagesQuizEditor
             'advancedCategories' => ['required', 'array', 'min:1'],
             'advancedCategories.*.name' => ['required', 'string', 'max:120'],
             'advancedCategories.*.show_count' => ['nullable', 'integer', 'min:0'],
-            'advancedCategories.*.duration_minutes' => [($this->advancedSettings['custom_category_duration'] ?? false) ? 'required' : 'nullable', 'integer', 'min:1', 'max:180'],
+            'advancedCategories.*.duration_minutes' => [$this->advancedSettings['custom_category_duration'] ? 'required' : 'nullable', 'integer', 'min:1', 'max:180'],
             'advancedCategories.*.points_mode' => ['required', 'in:fixed,set'],
             'advancedCategories.*.points_value' => ['nullable', 'numeric', 'min:0', 'decimal:0,2'],
             'advancedCategories.*.choice_label' => ['nullable', 'in:inherit,ABC,123,abc'],
@@ -739,11 +739,19 @@ trait ManagesQuizEditor
                     $question['points_per_choice'] = false;
                     $question['choice_points'] = [];
                 } else {
-                    $question['points'] = (string) ($question['points_per_choice']
-                        ? (($question['choice_selection_mode'] === 'single')
-                            ? max(array_intersect_key($question['choice_points'], array_flip($question['answers'])))
-                            : array_sum(array_intersect_key($question['choice_points'], array_flip($question['answers']))))
-                        : $question['points']);
+                    if ($question['points_per_choice']) {
+                        $correctPoints = array_values(array_intersect_key($question['choice_points'], array_flip($question['answers'])));
+                        if ($correctPoints === []) {
+                            throw ValidationException::withMessages([
+                                "advancedCategories.{$categoryIndex}.questions.{$questionIndex}.choice_points" => __('ui.quiz_import_choice_points_correct_required'),
+                            ]);
+                        }
+                        $question['points'] = (string) ($question['choice_selection_mode'] === 'single'
+                            ? max($correctPoints)
+                            : array_sum($correctPoints));
+                    } else {
+                        $question['points'] = (string) $question['points'];
+                    }
                 }
             }
             unset($question);
@@ -880,7 +888,7 @@ trait ManagesQuizEditor
     private function persistImageField(
         QuizModel $quiz,
         string $text,
-        mixed $existing,
+        array $existing,
         string $propertyPath,
         QuizImageStorage $imageStorage,
         array &$createdPaths,
@@ -891,7 +899,6 @@ trait ManagesQuizEditor
             return [];
         }
 
-        $existing = is_array($existing) ? $existing : [];
         $references = [];
         for ($index = 0; $index < $tokenCount; $index++) {
             $upload = data_get($this->quizImageUploads, $propertyPath.'.'.$index);

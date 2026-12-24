@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use Illuminate\View\View;
 use Livewire\Component;
 
 class LandingLanguage extends Component
@@ -26,8 +27,8 @@ class LandingLanguage extends Component
         $this->redirect(route('home'), navigate: true);
     }
 
-    public function render()
+    public function render(): View
     {
-        return view('livewire.landing-language');
+        return view('livewire.landing.language');
     }
 }

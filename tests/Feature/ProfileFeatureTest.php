@@ -2,11 +2,13 @@
 
 use App\Livewire\Profile;
 use App\Models\User;
+use App\Notifications\PendingEmailChangeNotification;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Notification;
-use App\Notifications\PendingEmailChangeNotification;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 use Livewire\Livewire;
 
 it('keeps the old profile email until the new email is verified', function () {
@@ -23,6 +25,21 @@ it('keeps the old profile email until the new email is verified', function () {
     expect($user->fresh()->email)->toBe('old@example.com')
         ->and($user->fresh()->name)->toBe('Updated Name');
     Notification::assertSentOnDemand(PendingEmailChangeNotification::class);
+});
+
+it('confirms a signed pending profile email change through the profile controller', function () {
+    $user = User::factory()->create(['email' => 'old@example.com', 'email_verified_at' => null]);
+    $token = 'profile-email-change-test-token';
+    Cache::put('profile-email-change:'.$token, [
+        'user_id' => $user->id,
+        'email' => 'new@example.com',
+    ], now()->addHour());
+    $url = URL::temporarySignedRoute('profile.email-change.confirm', now()->addMinutes(10), ['token' => $token]);
+
+    $this->actingAs($user)->get($url)->assertRedirect(route('profile'));
+
+    expect($user->fresh()->email)->toBe('new@example.com')
+        ->and($user->fresh()->email_verified_at)->not->toBeNull();
 });
 
 it('builds the profile ID from registration time and same-second sequence', function () {
@@ -157,11 +174,14 @@ it('groups appearance controls without removing any settings', function () {
         ->assertSee(__('ui.game_loader_sound_hint'))
         ->assertSee(__('ui.game_loader_animated'))
         ->assertSee(__('ui.game_loader_animated_hint'))
+        ->assertSee('x-show="appearance.gameLoaderAnimated"', false)
         ->assertSee(__('ui.game_loader_style'))
         ->assertSee(__('ui.game_loader_style_hint'))
         ->assertSee(__('ui.game_loader_style_1'))
         ->assertSee(__('ui.game_loader_style_2'))
         ->assertSee(__('ui.game_loader_style_3'))
+        ->assertSee('class="cat-twitch"', false)
+        ->assertSee('class="cat-ball-x"', false)
         ->assertSee('appearance.gameLoaderStyle =', false)
         ->assertSee('appearanceGroup: null', false)
         ->assertSee("appearanceGroup === 'colors'", false)
@@ -191,10 +211,15 @@ it('groups appearance controls without removing any settings', function () {
         ->assertSee('gameLoaderStyleVersion: 2', false)
         ->assertSee('appearance.gameLoaderSound.toString()', false);
 
-    expect(file_get_contents(resource_path('views/livewire/profile.blade.php')))
+    expect(implode('\n', array_map(static fn (string $file): string => file_get_contents($file), glob(resource_path('views/livewire/profile/partials/appearance-*.blade.php')) ?: [])))
         ->toContain('<x-game.loader-1 />')
         ->toContain('<x-game.loader-2 />')
         ->toContain('<x-game.loader-3 />');
+
+    expect(file_get_contents(resource_path('views/livewire/finance/partials/dashboard-hero.blade.php')))
+        ->toContain('<x-mascot.cat id="dashboard-cat"')
+        ->and(file_get_contents(resource_path('views/livewire/profile/partials/appearance-settings.blade.php')))
+        ->toContain('<x-mascot.cat id="profile-cat-preview"');
 });
 
 it('shows selectable click effects, particle counts, and colors in profile appearance settings', function () {

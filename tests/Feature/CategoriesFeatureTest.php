@@ -1,6 +1,6 @@
 <?php
 
-use App\Livewire\Categories;
+use App\Livewire\Finance\Categories;
 use App\Livewire\Transactions\Index;
 use App\Models\Account;
 use App\Models\Category;

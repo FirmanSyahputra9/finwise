@@ -1,6 +1,6 @@
 <?php
 
-use App\Support\QuizTextImporter;
+use App\Support\Quiz\QuizTextImporter;
 
 it('parses the legacy numbered format with a Pertanyaan marker and multiline explanation', function () {
     $text = <<<'QUIZ'

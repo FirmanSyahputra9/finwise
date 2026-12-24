@@ -1,11 +1,11 @@
 <?php
 
 use App\Livewire\AccountManager;
-use App\Livewire\Analysis;
-use App\Livewire\Categories;
 use App\Livewire\DeletedItems;
 use App\Livewire\DeletionUndo;
-use App\Livewire\SavingsGoals;
+use App\Livewire\Finance\Analysis;
+use App\Livewire\Finance\Categories;
+use App\Livewire\Finance\SavingsGoals;
 use App\Livewire\Transactions\Index as Transactions;
 use App\Models\Account;
 use App\Models\Budget;

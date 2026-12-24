@@ -1,0 +1,61 @@
+/* Utilitas dasar global, aksesibilitas, dan transisi navigasi. */
+[x-cloak] { display: none !important; }
+
+
+
+:where(
+    button:not(:disabled):not([aria-disabled="true"]),
+    a[href]:not([aria-disabled="true"]),
+    summary,
+    label[for],
+    select:not(:disabled),
+    input[type="checkbox"]:not(:disabled),
+    input[type="radio"]:not(:disabled),
+    input[type="range"]:not(:disabled),
+    [role="button"]:not([aria-disabled="true"]),
+    [role="link"]:not([aria-disabled="true"]),
+    [role="switch"]:not([aria-disabled="true"]),
+    [role="tab"]:not([aria-disabled="true"]),
+    [wire\:click]:not([disabled]):not([aria-disabled="true"]),
+    [x-on\:click]:not([aria-disabled="true"]),
+    [onclick]:not([aria-disabled="true"])
+) { cursor: pointer; }
+
+
+[data-fit-amount] { min-width: 0; max-width: 100%; white-space: nowrap; }
+
+
+
+@keyframes page-content-out {
+    to { opacity: 0; transform: translateY(-0.4rem); }
+}
+@keyframes page-content-in {
+    from { opacity: 0; transform: translateY(0.65rem); }
+}
+@supports (view-transition-name: none) {
+    html:active-view-transition-type(navigate)::view-transition-old(livewire-navigate) {
+        animation: page-content-out 140ms ease-in both;
+    }
+    html:active-view-transition-type(navigate)::view-transition-new(livewire-navigate) {
+        animation: page-content-in 220ms cubic-bezier(.2, .75, .25, 1) both;
+    }
+}
+
+button:focus-visible,
+a:focus-visible,
+select:focus-visible,
+input:focus-visible {
+    outline: 2px solid var(--color-ocean);
+    outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        scroll-behavior: auto !important;
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+    }
+}

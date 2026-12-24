@@ -28,6 +28,20 @@ it('runs only read-only SQL console statements', function () {
         ->assertSet('sqlColumns', ['id', 'email']);
 });
 
+it('renders SQL results that do not map to a browsable table', function () {
+    $admin = User::factory()->create(['id' => 1]);
+
+    Livewire::actingAs($admin)
+        ->test(AdminDatabase::class)
+        ->set('sqlQuery', "SELECT 'db-result' AS result")
+        ->call('runSqlQuery')
+        ->assertSet('sqlResultsActive', true)
+        ->assertSet('sqlActionTable', null)
+        ->assertSet('sqlRows', [['result' => 'db-result']])
+        ->assertSeeHtml('data-sql-results')
+        ->assertSee('db-result');
+});
+
 it('offers SQL console rows edit actions for direct single-table queries', function () {
     $admin = User::factory()->create(['id' => 1]);
 

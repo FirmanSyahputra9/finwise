@@ -1,7 +1,8 @@
 <?php
 
-test('redirects unauthenticated visitors to login', function () {
+test('shows the public landing page to unauthenticated visitors', function () {
     $response = $this->get('/');
 
-    $response->assertRedirect(route('login'));
+    $response->assertOk()
+        ->assertSee(route('login'));
 });

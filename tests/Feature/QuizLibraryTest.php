@@ -1,13 +1,29 @@
 <?php
 
-use App\Livewire\Quiz as QuizLibrary;
+use App\Livewire\Quiz\Quiz as QuizLibrary;
+use App\Livewire\Quiz\QuizRoomPage;
+use App\Livewire\Quiz\QuizRooms;
+use App\Livewire\Quiz\QuizTeamGame;
+use App\Livewire\Quiz\QuizTeams;
 use App\Models\Quiz;
 use App\Models\QuizAttempt;
 use App\Models\QuizTeam;
 use App\Models\User;
-use App\Support\QuizTextParser;
+use App\Support\Quiz\QuizTextParser;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
+
+it('registers Quiz pages under their established Livewire names', function () {
+    foreach ([
+        QuizLibrary::class => 'quiz',
+        QuizRooms::class => 'quiz-rooms',
+        QuizRoomPage::class => 'quiz-room-page',
+        QuizTeams::class => 'quiz-teams',
+        QuizTeamGame::class => 'quiz-team-game',
+    ] as $component => $name) {
+        expect(app('livewire.finder')->normalizeName($component))->toBe($name);
+    }
+});
 
 it('toggles the quiz text and manual import panels', function () {
     $user = User::factory()->create();
@@ -280,7 +296,7 @@ it('paginates popular quizzes three at a time independently', function () {
         ->assertDontSee('Kuis populer 4')
         ->assertSee(__('ui.quiz_pagination_progress', ['shown' => 3, 'total' => 7, 'items' => __('ui.quiz_pagination_items_quizzes')]))
         ->assertSeeHtml('sticky bottom-[96px] z-20')
-        ->assertSeeHtml('bg-white/95')
+        ->assertSeeHtml('bg-pagination-surface')
         ->assertSeeHtml('wire:click="nextPopularPage"')
         ->assertSeeHtml('wire:target="nextPopularPage"');
 
@@ -491,6 +507,8 @@ it('shows question number navigation and restores standard quiz answers when nav
 
 it('groups categorized question navigation by category', function () {
     $owner = User::factory()->create();
+    $startedAt = now()->startOfSecond();
+    $this->travelTo($startedAt);
     $question = fn (string $prompt, int $number): array => [
         'number' => $number,
         'prompt' => $prompt,
@@ -547,16 +565,16 @@ it('groups categorized question navigation by category', function () {
         ])
         ->assertDontSee(__('ui.quiz_navigate_question', ['number' => 3]));
 
-    $this->travel(20)->seconds();
+    $this->travelTo($startedAt->copy()->addSeconds(20));
     $component->set('selectedAnswer', 'A')
         ->call('navigateToQuestion', 1);
-    $this->travel(15)->seconds();
+    $this->travelTo($startedAt->copy()->addSeconds(35));
     $component->set('selectedAnswer', 'B')
         ->call('advanceToNextCategory')
         ->assertSet('activeQuestionIndex', 2)
         ->assertSet('categoryElapsedSecondsByIndex.0', 35);
 
-    $this->travel(10)->seconds();
+    $this->travelTo($startedAt->copy()->addSeconds(45));
     $component->set('selectedAnswer', 'A')
         ->call('advanceToNextCategory')
         ->assertSet('quizFinished', true)

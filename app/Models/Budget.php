@@ -19,6 +19,7 @@ class Budget extends Model
         return ['amount' => 'integer'];
     }
 
+    /** @return BelongsTo<Category, $this> */
     public function category(): BelongsTo
     {
         return $this->belongsTo(Category::class);
