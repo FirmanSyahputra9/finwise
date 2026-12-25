@@ -6,6 +6,9 @@ use App\Models\Quiz as QuizModel;
 use App\Models\QuizAttempt;
 use App\Models\QuizRoom;
 use App\Models\QuizRoomMember;
+use App\Models\User;
+use App\Services\QuizAttemptService;
+use App\Services\QuizAttemptSnapshotService;
 use App\Support\Quiz\QuizScoring;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -98,44 +101,21 @@ trait PlaysSoloQuizAttempt
         $this->historyQuizId = null;
         $this->historyAttemptId = null;
 
-        DB::transaction(function () use ($quiz, $userId): void {
-            DB::table('quiz_participants')->insertOrIgnore([
-                'quiz_id' => $quiz->id,
-                'user_id' => $userId,
-                'created_at' => now(),
-            ]);
-            if ($this->categorizedAttempt) {
-                $this->startCategorizedAttempt($quiz, (int) $userId);
-
-                return;
+        $started = app(QuizAttemptService::class)->startSolo(
+            User::query()->findOrFail($userId),
+            $quiz,
+            $this->activeRoomId,
+        );
+        $this->activeAttemptId = (int) $started['attempt']->id;
+        if ($this->categorizedAttempt) {
+            $this->attemptQuestions = app(QuizAttemptSnapshotService::class)->livewireQuestions($started['snapshot']);
+            $this->maxScorePointsHundredths = $started['max_score_points_hundredths'];
+            if ($this->usesSeparateCategoryDurations()) {
+                $this->activeCategoryTimerStartedAt = (int) now()->timestamp;
+                $this->categoryElapsedSecondsByIndex = [];
+                $this->persistCategoryTimerState();
             }
-            $attempt = QuizAttempt::query()->create([
-                'quiz_id' => $quiz->id,
-                'quiz_room_id' => $this->activeRoomId,
-                'user_id' => $userId,
-                'score' => 0,
-                'total_questions' => count($quiz->questions),
-                'status' => 'in_progress',
-                'result_snapshot' => [
-                    'version' => 1,
-                    'quiz_title' => $quiz->title,
-                    'questions' => array_map(static function (array $question): array {
-                        $answers = $question['answers'] ?? (isset($question['answer']) ? [$question['answer']] : []);
-
-                        return [
-                            'prompt' => (string) ($question['prompt'] ?? ''),
-                            'choices' => array_map(static fn (string|int $id, mixed $text): array => ['id' => (string) $id, 'label' => (string) $id, 'text' => (string) $text], array_keys($question['choices'] ?? []), array_values($question['choices'] ?? [])),
-                            'selected_answers' => [],
-                            'correct_answers' => array_values(array_map('strval', $answers)),
-                            'explanation' => (string) ($question['explanation'] ?? ''),
-                            'images' => $question['_images'] ?? [],
-                            'is_correct' => false,
-                        ];
-                    }, $quiz->questions ?? []),
-                ],
-            ]);
-            $this->activeAttemptId = $attempt->id;
-        });
+        }
 
         $this->dispatch('quiz-game-started');
     }
@@ -776,124 +756,6 @@ trait PlaysSoloQuizAttempt
         return $this->quizDurationMinutes === null
             ? max(0, $elapsed)
             : min(max(0, $elapsed), $this->quizDurationMinutes * 60);
-    }
-
-    private function startCategorizedAttempt(QuizModel $quiz, int $userId): void
-    {
-        $settings = $quiz->settings ?? [];
-        $bank = $quiz->question_bank ?? [];
-        $attemptQuestions = [];
-        foreach ($bank as $categoryIndex => $category) {
-            $categoryQuestions = array_values($category['questions'] ?? []);
-            $showCount = isset($category['show_count']) ? (int) $category['show_count'] : null;
-            if ($showCount === 0) {
-                continue;
-            }
-            if (($settings['randomize_questions'] ?? false) === true) {
-                shuffle($categoryQuestions);
-            }
-            if (is_int($showCount)) {
-                $categoryQuestions = array_slice($categoryQuestions, 0, $showCount);
-            }
-            foreach ($categoryQuestions as $question) {
-                $labelStyle = (string) ($settings['choice_label'] ?? 'ABC');
-                if (! ($settings['same_choice_label'] ?? true)) {
-                    $categoryLabel = (string) ($category['choice_label'] ?? 'inherit');
-                    $questionLabel = (string) ($question['choice_label'] ?? 'inherit');
-                    $labelStyle = in_array($questionLabel, ['ABC', '123', 'abc'], true)
-                        ? $questionLabel
-                        : (in_array($categoryLabel, ['ABC', '123', 'abc'], true) ? $categoryLabel : $labelStyle);
-                }
-                $choices = [];
-                foreach (($question['choices'] ?? []) as $choiceId => $text) {
-                    $choices[] = ['id' => (string) $choiceId, 'text' => (string) $text];
-                }
-                if (($settings['randomize_choices'] ?? false) === true) {
-                    shuffle($choices);
-                }
-                foreach ($choices as $choiceIndex => &$choice) {
-                    $choice['label'] = QuizScoring::choiceDisplayLabel($choiceIndex, $labelStyle);
-                }
-                unset($choice);
-
-                $correctAnswers = array_values(array_map('strval', $question['answers'] ?? []));
-                if (($question['choice_points'] ?? []) !== []) {
-                    $originalAnswerOrder = array_flip($correctAnswers);
-                    usort($correctAnswers, static function (string $left, string $right) use ($question, $originalAnswerOrder): int {
-                        $scoreOrder = QuizScoring::pointsToHundredths((string) ($question['choice_points'][$right] ?? '0'))
-                            <=> QuizScoring::pointsToHundredths((string) ($question['choice_points'][$left] ?? '0'));
-
-                        return $scoreOrder !== 0 ? $scoreOrder : ($originalAnswerOrder[$left] <=> $originalAnswerOrder[$right]);
-                    });
-                }
-                $attemptQuestions[] = [
-                    'category' => (string) $category['name'],
-                    'category_index' => (int) $categoryIndex,
-                    'category_duration_minutes' => isset($category['duration_minutes']) ? (int) $category['duration_minutes'] : null,
-                    'number' => (int) $question['number'],
-                    'prompt' => (string) $question['prompt'],
-                    'choices' => $choices,
-                    'multiple' => ($question['choice_points'] ?? []) !== []
-                        ? ($question['choice_selection_mode'] ?? 'single') === 'multiple'
-                        : count($correctAnswers) > 1,
-                    'correct_answers' => $correctAnswers,
-                    'choice_selection_mode' => $question['choice_selection_mode'] ?? 'single',
-                    'explanation' => (string) ($question['explanation'] ?? ''),
-                    'images' => $question['_images'] ?? [],
-                    'points' => (string) ($question['points'] ?? '1'),
-                    'selected_answers' => [],
-                    'answer_checked' => false,
-                ];
-                if (($question['choice_points'] ?? []) !== []) {
-                    $attemptQuestions[array_key_last($attemptQuestions)]['choice_points'] = array_map('strval', $question['choice_points']);
-                }
-            }
-        }
-
-        abort_if($attemptQuestions === [], 422, 'Kuis ini tidak memiliki soal yang dipilih untuk attempt.');
-        $snapshot = [
-            'version' => 1,
-            'quiz_title' => $quiz->title,
-            'duration_minutes' => $quiz->duration_minutes,
-            'settings' => $settings,
-            'categories' => array_map(static fn (array $category): string => (string) $category['name'], $bank),
-            'questions' => $attemptQuestions,
-        ];
-        $attempt = QuizAttempt::query()->create([
-            'quiz_id' => $quiz->id,
-            'quiz_room_id' => $this->activeRoomId,
-            'user_id' => $userId,
-            'score' => 0,
-            'total_questions' => count($attemptQuestions),
-            'status' => 'in_progress',
-            'duration_seconds' => null,
-            'score_points' => 0,
-            'max_score_points' => 0,
-            'result_snapshot' => $snapshot,
-        ]);
-
-        $this->activeAttemptId = $attempt->id;
-        $this->attemptSettings = $settings;
-        $this->maxScorePointsHundredths = array_sum(array_map(static function (array $question): int {
-            if (! isset($question['choice_points'])) {
-                return QuizScoring::pointsToHundredths($question['points']);
-            }
-            $correctAnswers = $question['correct_answers'] ?? [];
-            $correctPoints = array_map(static fn (string $choiceId): int => QuizScoring::pointsToHundredths((string) ($question['choice_points'][$choiceId] ?? '0')), $correctAnswers);
-
-            return ($question['choice_selection_mode'] ?? 'single') === 'single' && $correctPoints !== [] ? max($correctPoints) : array_sum($correctPoints);
-        }, $attemptQuestions));
-        $this->attemptQuestions = array_map(static function (array $question): array {
-            unset($question['correct_answers'], $question['choice_points'], $question['explanation'], $question['selected_answers'], $question['answer_checked']);
-
-            return $question;
-        }, $attemptQuestions);
-        if ($this->usesSeparateCategoryDurations()) {
-            $this->activeCategoryTimerStartedAt = (int) now()->timestamp;
-            $this->categoryElapsedSecondsByIndex = [];
-            $this->persistCategoryTimerState();
-        }
-        $this->answerChecked = false;
     }
 
     /** @return list<string> */

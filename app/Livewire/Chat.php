@@ -9,8 +9,9 @@ use App\Models\ChatGroup;
 use App\Models\ChatMessage;
 use App\Models\ChatReadPosition;
 use App\Models\User;
-use App\Notifications\ChatActivityNotification;
 use App\Notifications\ChatMentionNotification;
+use App\Services\ChatConnectionService;
+use App\Services\ChatMessageService;
 use App\Support\ActiveUsers;
 use App\Support\Chat\ChatConversationUuid;
 use Illuminate\Support\Carbon;
@@ -117,26 +118,12 @@ class Chat extends Component
             return;
         }
 
-        $me = (int) Auth::id();
-        $first = min($me, (int) $target->id);
-        $second = max($me, (int) $target->id);
-        $connection = ChatConnection::firstOrCreate(
-            ['user_one_id' => $first, 'user_two_id' => $second],
-            ['requested_by' => $me, 'status' => 'pending'],
-        );
-
-        if ($connection->wasRecentlyCreated) {
-            $target->notify(new ChatActivityNotification('connection_request', [
-                'sender' => $this->authenticatedUser()->name,
-                'connection_id' => $connection->id,
-                'sender_id' => $me,
-            ]));
-        }
+        $connection = app(ChatConnectionService::class)->request($this->authenticatedUser(), $target)['connection'];
 
         if ($connection->status === 'accepted') {
             $this->redirectRoute('chat.conversation', ['type' => 'direct', 'id' => ChatConversationUuid::from('direct', $connection->id)], navigate: true);
             $this->notice = __('ui.chat_already_connected');
-        } elseif ($connection->requested_by === $me) {
+        } elseif ($connection->requested_by === Auth::id()) {
             $this->notice = __('ui.chat_request_sent');
         } else {
             $this->notice = __('ui.chat_request_received');
@@ -149,39 +136,15 @@ class Chat extends Component
 
     public function respond(int $connectionId, bool $accept): void
     {
-        $connection = ChatConnection::query()->whereKey($connectionId)
-            ->where('status', 'pending')
-            ->where(function ($query) {
-                $query->where('user_one_id', Auth::id())->orWhere('user_two_id', Auth::id());
-            })->firstOrFail();
-
-        if ($connection->requested_by === Auth::id()) {
-            abort(403);
-        }
+        $connection = app(ChatConnectionService::class)->respond($this->authenticatedUser(), $connectionId, $accept);
 
         if ($accept) {
-            $connection->update(['status' => 'accepted']);
-            User::query()->findOrFail($connection->requested_by)->notify(new ChatActivityNotification(
-                'connection_accepted',
-                ['actor' => $this->authenticatedUser()->name],
-            ));
             $this->redirectRoute('chat.conversation', ['type' => 'direct', 'id' => ChatConversationUuid::from('direct', $connection->id)], navigate: true);
             $this->notice = __('ui.chat_connected');
         } else {
-            $connection->delete();
             $this->notice = __('ui.chat_request_declined');
         }
-        $this->markConnectionRequestNotificationsRead($connection->id);
         $this->dispatch('app-toast', message: $this->notice);
-    }
-
-    private function markConnectionRequestNotificationsRead(int $connectionId): void
-    {
-        $this->authenticatedUser()->unreadNotifications()
-            ->where('data->type', 'chat_connection_request')
-            ->where('data->connection_id', $connectionId)
-            ->get()
-            ->each->markAsRead();
     }
 
     public function open(int $connectionId): void
@@ -221,16 +184,13 @@ class Chat extends Component
         $this->validate(['contactNickname' => ['nullable', 'string', 'max:50']]);
 
         if ($this->contactNickname === '') {
-            ChatContactNickname::query()->where('owner_id', Auth::id())->where('contact_id', $contact->id)->delete();
+            app(ChatConnectionService::class)->clearNickname($this->authenticatedUser(), $connection->id);
             $this->dispatch('app-toast', message: __('ui.chat_nickname_cleared'));
 
             return;
         }
 
-        ChatContactNickname::query()->updateOrCreate(
-            ['owner_id' => Auth::id(), 'contact_id' => $contact->id],
-            ['nickname' => $this->contactNickname],
-        );
+        app(ChatConnectionService::class)->setNickname($this->authenticatedUser(), $connection->id, $this->contactNickname);
         $this->dispatch('app-toast', message: __('ui.chat_nickname_saved'));
     }
 
@@ -283,23 +243,16 @@ class Chat extends Component
             return;
         }
 
-        $lastVisibleIncomingId = $conversation->messages()
-            ->whereIn('id', $ids)
-            ->where('sender_id', '!=', Auth::id())
-            ->max('id');
-        if (! $lastVisibleIncomingId) {
+        $lastReadId = app(ChatMessageService::class)->markRead(
+            $this->authenticatedUser(),
+            $this->selectedConnection ? 'direct' : 'group',
+            (int) $conversation->id,
+            array_values($ids->all()),
+        );
+        if (! $lastReadId) {
             return;
         }
-
-        $identity = ['user_id' => Auth::id()];
-        $identity[$this->selectedConnection ? 'connection_id' : 'group_id'] = $conversation->id;
-        $position = ChatReadPosition::query()->firstOrNew($identity);
-        if ((int) ($position->last_read_message_id ?? 0) < (int) $lastVisibleIncomingId) {
-            $position->last_read_message_id = $lastVisibleIncomingId;
-            $position->save();
-        }
-
-        if ($this->openedAtUnreadMessageId !== null && $lastVisibleIncomingId >= $this->openedAtUnreadMessageId) {
+        if ($this->openedAtUnreadMessageId !== null && $lastReadId >= $this->openedAtUnreadMessageId) {
             $this->unreadMarkerVisible = false;
         }
     }
@@ -323,13 +276,14 @@ class Chat extends Component
 
     public function updateRetentionDays(int $days): void
     {
-        abort_unless(in_array($days, [1, 3, 5, 7, 15, 30], true), 422);
         if ($this->selectedConnection) {
-            $conversation = $this->authorizedConnection($this->selectedConnection);
+            $type = 'direct';
+            $id = $this->selectedConnection;
         } else {
-            $conversation = $this->authorizedGroup((int) $this->selectedGroup, admin: true);
+            $type = 'group';
+            $id = (int) $this->selectedGroup;
         }
-        $conversation->update(['retention_days' => $days]);
+        app(ChatMessageService::class)->updateRetention($this->authenticatedUser(), $type, $id, $days);
         $this->dispatch('app-toast', message: __('ui.chat_retention_updated'));
     }
 
@@ -384,28 +338,38 @@ class Chat extends Component
             $conversation = $this->authorizedGroup($this->selectedGroup);
         }
 
-        $body = $this->message;
-        if ($this->photos !== []) {
-            $paths = [];
-            $dimensions = [];
-            foreach ($this->photos as $photo) {
-                $extension = strtolower($photo->extension() ?: '');
-                abort_unless($extension === 'webp', 422);
-                $imageSize = @getimagesize($photo->getRealPath());
-                abort_unless(is_array($imageSize) && $imageSize[0] > 0 && $imageSize[1] > 0, 422);
-                $path = 'chat-attachments/'.Str::uuid().'.webp';
-                $storedPath = $photo->storeAs('chat-attachments', basename($path), 'local');
-                abort_unless($storedPath !== false, 500);
-                $paths[] = $storedPath;
-                $dimensions[] = ['width' => $imageSize[0], 'height' => $imageSize[1]];
-            }
-            $body = json_encode([
-                '__finwise_attachment' => 'images',
-                'items' => $paths,
-                'dimensions' => $dimensions,
-                'caption' => $this->message,
-            ], JSON_THROW_ON_ERROR);
+        if ($this->photos === []) {
+            app(ChatMessageService::class)->sendText(
+                $this->authenticatedUser(),
+                $conversation instanceof ChatConnection ? 'direct' : 'group',
+                (int) $conversation->id,
+                $this->message,
+            );
+            $this->reset('message', 'photos');
+            $this->dispatch('chat-photos-sent');
+
+            return;
         }
+
+        $paths = [];
+        $dimensions = [];
+        foreach ($this->photos as $photo) {
+            $extension = strtolower($photo->extension() ?: '');
+            abort_unless($extension === 'webp', 422);
+            $imageSize = @getimagesize($photo->getRealPath());
+            abort_unless(is_array($imageSize) && $imageSize[0] > 0 && $imageSize[1] > 0, 422);
+            $path = 'chat-attachments/'.Str::uuid().'.webp';
+            $storedPath = $photo->storeAs('chat-attachments', basename($path), 'local');
+            abort_unless($storedPath !== false, 500);
+            $paths[] = $storedPath;
+            $dimensions[] = ['width' => $imageSize[0], 'height' => $imageSize[1]];
+        }
+        $body = json_encode([
+            '__finwise_attachment' => 'images',
+            'items' => $paths,
+            'dimensions' => $dimensions,
+            'caption' => $this->message,
+        ], JSON_THROW_ON_ERROR);
 
         $data = [
             'sender_id' => Auth::id(),

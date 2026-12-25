@@ -18,7 +18,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon $started_at
  * @property Carbon|null $finished_at
  * @property array<int, array{id: int, name: string}> $roster_snapshot
- * @property array<int, array{prompt: string, choices: array<string, string>, answer?: string, answers?: array<int, string>, explanation?: string}> $questions_snapshot
+ * @property array<int, array{prompt: string, choices: array<string, string>, answer?: string, answers?: array<int, string>, explanation?: string, _images?: array{prompt?: list<string>, choices?: array<array-key, list<string>>, explanation?: list<string>}}> $questions_snapshot
  * @property string $roster_key
  * @property array<int, string>|null $final_answers
  * @property array<int, array<int, string>> $answer_selections

@@ -114,7 +114,7 @@ it('offers a localized five-essence RPG pack for 250 coins and persists its rewa
 
 it('supports spirit training through level 100 and keeps it aligned with save validation', function () {
     $script = bloomScriptSources();
-    $component = file_get_contents(app_path('Livewire/Games/BloomGame.php'));
+    $component = file_get_contents(app_path('Services/BloomProgressService.php'));
 
     expect($script)
         ->toContain('familiar.level >= 100')

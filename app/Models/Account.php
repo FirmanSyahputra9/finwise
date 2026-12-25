@@ -7,7 +7,18 @@ use App\Models\Concerns\BelongsToUser;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Carbon;
 
+/**
+ * @property int $id
+ * @property int $user_id
+ * @property string $name
+ * @property AccountType $type
+ * @property int $opening_balance
+ * @property int $balance
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ */
 class Account extends Model
 {
     use BelongsToUser, SoftDeletes;

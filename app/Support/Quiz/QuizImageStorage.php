@@ -4,14 +4,14 @@ namespace App\Support\Quiz;
 
 use App\Models\Quiz;
 use App\Models\QuizImage;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 
 class QuizImageStorage
 {
     /** @param array<int, string> $createdPaths */
-    public function store(Quiz $quiz, TemporaryUploadedFile $upload, array &$createdPaths): string
+    public function store(Quiz $quiz, UploadedFile $upload, array &$createdPaths): string
     {
         $realPath = $upload->getRealPath();
         $image = @getimagesize($realPath);
@@ -31,7 +31,9 @@ class QuizImageStorage
 
         $uuid = (string) Str::uuid();
         $path = 'quiz-images/'.$uuid.'.webp';
-        $upload->storeAs('quiz-images', $uuid.'.webp', 'local');
+        if (! $upload->storeAs('quiz-images', $uuid.'.webp', 'local')) {
+            throw new \RuntimeException('Quiz image storage failed.');
+        }
         $createdPaths[] = $path;
         QuizImage::query()->create(['id' => $uuid, 'quiz_id' => $quiz->id, 'path' => $path]);
 

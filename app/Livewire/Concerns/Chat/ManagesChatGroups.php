@@ -2,13 +2,9 @@
 
 namespace App\Livewire\Concerns\Chat;
 
-use App\Models\ChatGroup;
-use App\Models\ChatMessage;
-use App\Models\User;
-use App\Notifications\ChatActivityNotification;
+use App\Services\ChatGroupService;
 use App\Support\Chat\ChatConversationUuid;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 
 trait ManagesChatGroups
 {
@@ -29,20 +25,7 @@ trait ManagesChatGroups
             return;
         }
 
-        $group = DB::transaction(function () use ($data, $inviteIds) {
-            $group = ChatGroup::create(['name' => $data['groupName'], 'creator_id' => Auth::id()]);
-            $group->members()->attach(Auth::id(), ['role' => 'admin']);
-            if ($inviteIds !== []) {
-                $group->members()->attach(collect($inviteIds)->mapWithKeys(fn (int $id): array => [$id => ['role' => 'member']])->all());
-            }
-
-            return $group;
-        });
-
-        User::query()->whereKey($inviteIds)->get()->each(fn (User $member) => $member->notify(new ChatActivityNotification(
-            'group_added',
-            ['actor' => $this->authenticatedUser()->name, 'group' => $group->name],
-        )));
+        $group = app(ChatGroupService::class)->create($this->authenticatedUser(), $data['groupName'], $inviteIds);
 
         $this->selectedGroup = $group->id;
         $this->selectedConnection = null;
@@ -77,34 +60,20 @@ trait ManagesChatGroups
 
     public function inviteToGroup(int $groupId): void
     {
-        $group = $this->authorizedGroup($groupId, admin: true);
         $data = $this->validate(['inviteUserId' => ['required', 'integer']]);
         $userId = (int) $data['inviteUserId'];
-        abort_unless($this->connectedUsers()->contains('id', $userId), 403);
-        abort_if($group->members()->whereKey($userId)->exists(), 409);
-        $group->members()->attach($userId, ['role' => 'member']);
-        User::query()->findOrFail($userId)->notify(new ChatActivityNotification(
-            'group_added',
-            ['actor' => $this->authenticatedUser()->name, 'group' => $group->name],
-        ));
+        app(ChatGroupService::class)->invite($this->authenticatedUser(), $groupId, $userId);
         $this->reset('inviteUserId');
         $this->dispatch('app-toast', message: __('ui.chat_group_invited'));
     }
 
     public function removeGroupMember(int $groupId, int $userId): void
     {
-        $group = $this->authorizedGroup($groupId, admin: true);
-        $member = $group->members()->whereKey($userId)->firstOrFail();
-        if ($member->pivot->getAttribute('role') === 'admin' && $group->members()->wherePivot('role', 'admin')->count() <= 1) {
+        if (! app(ChatGroupService::class)->removeMember($this->authenticatedUser(), $groupId, $userId)) {
             $this->addError('groupMembers', __('ui.chat_group_last_admin'));
 
             return;
         }
-        $member->notify(new ChatActivityNotification(
-            'group_removed',
-            ['actor' => $this->authenticatedUser()->name, 'group' => $group->name],
-        ));
-        $group->members()->detach($userId);
         if ($userId === (int) Auth::id()) {
             $this->redirectRoute('chat', navigate: true);
         }
@@ -112,9 +81,7 @@ trait ManagesChatGroups
 
     public function deleteGroup(int $groupId): void
     {
-        $group = $this->authorizedGroup($groupId, admin: true);
-        ChatMessage::query()->where('group_id', $group->id)->get()->each(fn (ChatMessage $message) => $message->deleteAttachmentFile());
-        $group->delete();
+        app(ChatGroupService::class)->delete($this->authenticatedUser(), $groupId);
         if ($this->selectedGroup === $groupId) {
             $this->redirectRoute('chat', navigate: true);
         }

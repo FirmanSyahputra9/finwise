@@ -3,7 +3,8 @@
 namespace App\Livewire\Games;
 
 use App\Models\SudokuGame as SudokuGameModel;
-use App\Services\SudokuPuzzleGenerator;
+use App\Models\User;
+use App\Services\SudokuGameService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
@@ -66,35 +67,7 @@ class Sudoku extends Component
 
     public function startGame(string $difficulty): void
     {
-        abort_unless(isset(self::GRID_CONFIGS[$difficulty]), 422);
-        $configuration = self::GRID_CONFIGS[$difficulty];
-        $generated = app(SudokuPuzzleGenerator::class)->generate(
-            $configuration['size'],
-            $configuration['box_rows'],
-            $configuration['box_columns'],
-            $configuration['blank_target'],
-        );
-
-        $game = DB::transaction(function () use ($difficulty, $configuration, $generated) {
-            SudokuGameModel::query()
-                ->where('user_id', Auth::id())
-                ->whereIn('status', ['playing', 'abandoned'])
-                ->delete();
-
-            return SudokuGameModel::query()->create([
-                'user_id' => Auth::id(),
-                'difficulty' => $difficulty,
-                'puzzle' => $generated['puzzle'],
-                'solution' => $generated['solution'],
-                'board' => $generated['puzzle'],
-                'grid_size' => $configuration['size'],
-                'box_rows' => $configuration['box_rows'],
-                'box_columns' => $configuration['box_columns'],
-                'status' => 'playing',
-                'started_at' => now(),
-                'active_since' => now(),
-            ]);
-        });
+        $game = app(SudokuGameService::class)->start($this->authenticatedUser(), $difficulty);
 
         $this->gameId = $game->id;
         $this->selectedCell = null;
@@ -209,12 +182,8 @@ class Sudoku extends Component
 
     public function resumeGame(): void
     {
-        $game = $this->currentGame();
+        $game = $this->gameId ? app(SudokuGameService::class)->resume($this->authenticatedUser(), $this->gameId) : null;
         if ($game?->status === 'playing') {
-            if ($game->active_since === null) {
-                $game->active_since = now();
-                $game->save();
-            }
             $this->screen = 'game';
             $this->notice = '';
         }
@@ -239,50 +208,13 @@ class Sudoku extends Component
             return;
         }
 
-        DB::transaction(function () use ($number) {
-            $game = $this->lockedPlayingGame();
-            if (! $game) {
-                return;
-            }
-
-            $index = $this->selectedCell;
-            abort_unless($number <= (int) $game->grid_size, 422);
-            if ($index < 0 || $index >= ((int) $game->grid_size ** 2)) {
-                return;
-            }
-            if (($game->puzzle[$index] ?? 0) !== 0) {
-                $this->notice = __('ui.sudoku_fixed_cell');
-
-                return;
-            }
-
-            if (($game->solution[$index] ?? 0) !== $number) {
-                $game->mistakes = min(999, $game->mistakes + 1);
-                $game->save();
-                $this->notice = __('ui.sudoku_wrong_number');
-
-                return;
-            }
-
-            $board = $game->board;
-            $board[$index] = $number;
-            $game->board = $board;
-            $this->notice = '';
-
-            if (! in_array(0, $board, true) && $board === $game->solution) {
-                $elapsedSeconds = (int) $game->elapsed_seconds + $this->activeGameSeconds($game);
-                $baseScore = self::BASE_SCORES[$game->difficulty];
-                $timeBonus = min(60, intdiv(max(0, 3600 - $elapsedSeconds), 60));
-                $game->status = 'completed';
-                $game->elapsed_seconds = $elapsedSeconds;
-                $game->active_since = null;
-                $game->completed_at = now();
-                $game->score = max(10, $baseScore + $timeBonus - ($game->mistakes * 10));
-                $this->notice = __('ui.sudoku_completed');
-            }
-
-            $game->save();
-        });
+        $result = app(SudokuGameService::class)->enterNumber($this->authenticatedUser(), $this->gameId, $this->selectedCell, $number)['result'];
+        $this->notice = match ($result) {
+            'fixed' => __('ui.sudoku_fixed_cell'),
+            'wrong' => __('ui.sudoku_wrong_number'),
+            'completed' => __('ui.sudoku_completed'),
+            default => '',
+        };
     }
 
     public function clearCell(): void
@@ -291,27 +223,8 @@ class Sudoku extends Component
             return;
         }
 
-        DB::transaction(function () {
-            $game = $this->lockedPlayingGame();
-            if (! $game) {
-                return;
-            }
-            if ($this->selectedCell >= ((int) $game->grid_size ** 2)) {
-                return;
-            }
-
-            if (($game->puzzle[$this->selectedCell] ?? 0) !== 0) {
-                $this->notice = __('ui.sudoku_fixed_cell');
-
-                return;
-            }
-
-            $board = $game->board;
-            $board[$this->selectedCell] = 0;
-            $game->board = $board;
-            $game->save();
-            $this->notice = '';
-        });
+        $result = app(SudokuGameService::class)->clearCell($this->authenticatedUser(), $this->gameId, $this->selectedCell)['result'];
+        $this->notice = $result === 'fixed' ? __('ui.sudoku_fixed_cell') : '';
     }
 
     private function currentGame(): ?SudokuGameModel
@@ -325,32 +238,22 @@ class Sudoku extends Component
 
     private function activeGameSeconds(SudokuGameModel $game): int
     {
-        return $game->active_since ? (int) $game->active_since->diffInSeconds(now()) : 0;
+        return app(SudokuGameService::class)->elapsedSeconds($game) - (int) $game->elapsed_seconds;
     }
 
     private function pauseGameTimer(): void
     {
-        $game = $this->currentGame();
-        if ($game?->status !== 'playing' || $game->active_since === null) {
-            return;
+        if ($this->gameId) {
+            app(SudokuGameService::class)->pause($this->authenticatedUser(), $this->gameId);
         }
-
-        $game->elapsed_seconds = (int) $game->elapsed_seconds + $this->activeGameSeconds($game);
-        $game->active_since = null;
-        $game->save();
     }
 
-    private function lockedPlayingGame(): ?SudokuGameModel
+    private function authenticatedUser(): User
     {
-        if (! $this->gameId) {
-            return null;
-        }
+        $user = Auth::user();
+        abort_unless($user instanceof User, 403);
 
-        return SudokuGameModel::query()
-            ->where('user_id', Auth::id())
-            ->where('status', 'playing')
-            ->lockForUpdate()
-            ->find($this->gameId);
+        return $user;
     }
 
     public function render(): View

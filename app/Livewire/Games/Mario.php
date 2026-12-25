@@ -2,9 +2,10 @@
 
 namespace App\Livewire\Games;
 
+use App\Models\User;
+use App\Services\MarioScoreService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Validator;
 use Illuminate\View\View;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
@@ -48,13 +49,9 @@ class Mario extends Component
     public function saveScore(int $score): void
     {
         abort_unless($this->gameStarted && ! $this->scoreSaved, 403);
-        Validator::make(['score' => $score], ['score' => ['required', 'integer', 'min:0', 'max:1000000']])->validate();
-        DB::table('mario_scores')->insert([
-            'user_id' => Auth::id(),
-            'score' => $score,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
+        $user = Auth::user();
+        abort_unless($user instanceof User, 403);
+        app(MarioScoreService::class)->record($user, $score);
         $this->scoreSaved = true;
     }
 
